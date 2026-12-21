@@ -381,7 +381,7 @@ var ClockworkFold = (function () {
     to = Math.floor(to / 60) * 60;
     return to - from >= MIN_SLOT ? { from: from, to: to } : null;
   }
-  var offered = null;
+  var offered = null, making = null, made = false;
   function offer(e) {
     offered = free((e.clientY - track.getBoundingClientRect().top) * 3600 / zoom);
     slot.hidden = !offered;
@@ -389,9 +389,10 @@ var ClockworkFold = (function () {
     slot.style.top = px(offered.from) + 1 + "px";
     slot.style.height = px(offered.to - offered.from) - 2 + "px";
   }
-  track.addEventListener("pointermove", function (e) { if (!drag) offer(e); });
+  track.addEventListener("pointermove", function (e) { if (!drag && !making) offer(e); });
   track.addEventListener("pointerleave", function () { slot.hidden = true; });
   track.addEventListener("click", function (e) {
+    if (made) { made = false; return; } // the end of a drag, not a click
     if (e.target.closest(".calblock")) return;
     offer(e);
     if (offered) open(offered);
@@ -416,6 +417,11 @@ var ClockworkFold = (function () {
     return best;
   }
   function secAt(e) { return (e.clientY - track.getBoundingClientRect().top) * 3600 / zoom; }
+  function scrollNear(e) { // dragging near the top or bottom scrolls
+    var box = scroll.getBoundingClientRect();
+    if (e.clientY < box.top + 24) scroll.scrollTop -= 12;
+    else if (e.clientY > box.bottom - 24) scroll.scrollTop += 12;
+  }
   function lengthText(sec) {
     var m = Math.floor(sec / 60), h = Math.floor(m / 60);
     return (h ? h + "h " : "") + (m % 60 || !h ? m % 60 + "m" : "");
@@ -449,9 +455,7 @@ var ClockworkFold = (function () {
         b.el.classList.add("dragging");
         slot.hidden = true;
       }
-      var box = scroll.getBoundingClientRect();
-      if (e.clientY < box.top + 24) scroll.scrollTop -= 12;
-      else if (e.clientY > box.bottom - 24) scroll.scrollTop += 12;
+      scrollNear(e);
       var by = secAt(e) - drag.at, last = now() === null ? DAY : Math.floor(now());
       drag.from = b.from;
       drag.to = b.to;
@@ -490,6 +494,59 @@ var ClockworkFold = (function () {
     // Letting go after a drag must not open Review.
     b.el.addEventListener("click", function (e) { if (dragged || saving) { e.preventDefault(); dragged = false; } });
   });
+
+  // Dragging across empty space draws a new block, between the entries either
+  // side and no later than now, then asks which task it is for.
+  var ghost = document.getElementById("calnew");
+  function gap(sec) {
+    var from = 0, to = now() === null ? DAY - 60 : Math.min(now(), DAY - 60);
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (b.from <= sec && sec < b.to) return null;
+      if (b.to <= sec) from = Math.max(from, b.to);
+      else to = Math.min(to, b.from);
+    }
+    from = Math.ceil(from / 60) * 60;
+    to = Math.floor(to / 60) * 60;
+    return sec <= to && to > from ? { from: from, to: to } : null;
+  }
+  function stopMaking() { making = null; ghost.hidden = true; }
+  track.addEventListener("pointerdown", function (e) {
+    made = false;
+    // Touching empty space scrolls the page; a tap still offers the "+".
+    if (e.button !== 0 || saving || e.pointerType === "touch" || e.target.closest(".calblock")) return;
+    var at = secAt(e), room = gap(at);
+    if (!room) return;
+    making = { id: e.pointerId, y: e.clientY, at: at, room: room, on: false };
+    track.setPointerCapture(e.pointerId);
+  });
+  track.addEventListener("pointermove", function (e) {
+    if (!making || e.pointerId !== making.id) return;
+    if (!making.on) {
+      if (Math.abs(e.clientY - making.y) < 4) return;
+      making.on = made = true;
+      slot.hidden = true;
+      ghost.hidden = false;
+    }
+    scrollNear(e);
+    function fit(sec) { return Math.max(making.room.from, Math.min(making.room.to, snap(sec, null))); }
+    var a = fit(making.at), b = fit(secAt(e));
+    making.from = Math.ceil(Math.min(a, b) / 60) * 60;
+    making.to = Math.floor(Math.max(a, b) / 60) * 60;
+    ghost.style.top = px(making.from) + 1 + "px";
+    ghost.style.height = Math.max(px(making.to - making.from) - 2, 2) + "px";
+    ghost.firstElementChild.textContent = clock(making.from) + "–" + clock(making.to) + " · " + lengthText(making.to - making.from);
+  });
+  track.addEventListener("pointerup", function (e) {
+    if (!making || e.pointerId !== making.id) return;
+    var m = making;
+    making = null;
+    if (m.on && m.to - m.from >= SHORTEST) open(m); // the block stays drawn behind the form
+    else ghost.hidden = true;
+  });
+  track.addEventListener("pointercancel", stopMaking);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && making) stopMaking(); });
+  dialog.addEventListener("close", function () { ghost.hidden = true; });
 
   function open(s) {
     if (s) {
