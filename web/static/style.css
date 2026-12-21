@@ -73,6 +73,7 @@ footer .ver { margin-left: 8px; }
 .status { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--bg); color: var(--muted); white-space: nowrap; }
 .status.s-in-progress { color: var(--accent); }
 .status.s-on-hold { color: var(--warn); }
+.status.s-standing { color: var(--run); }
 .ttime { color: var(--muted); font-size: 13px; text-align: right; }
 .now { color: var(--run); font-weight: 600; font-size: 13px; text-align: center; }
 button { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid transparent; padding: 5px 14px; }

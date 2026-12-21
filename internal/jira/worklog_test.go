@@ -138,3 +138,28 @@ func TestTeamWorklogs(t *testing.T) {
 		t.Errorf("second = %+v", ws[1])
 	}
 }
+
+func TestMyOpenWorkIncludesStandingTasks(t *testing.T) {
+	var jqls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		json.NewDecoder(r.Body).Decode(&req)
+		jql := req["jql"].(string)
+		jqls = append(jqls, jql)
+		if strings.Contains(jql, GeneralEpic) {
+			w.WriteHeader(http.StatusBadRequest) // e.g. the epic isn't visible
+			return
+		}
+		w.Write([]byte(`{"isLast":true,"issues":[]}`))
+	}))
+	defer srv.Close()
+	if _, err := New(srv.URL, "a@b.c", "t").MyOpenWork(); err != nil {
+		t.Fatal(err)
+	}
+	if len(jqls) != 2 || !strings.Contains(jqls[0], "parent = "+GeneralEpic+" AND assignee is EMPTY") || strings.Contains(jqls[1], GeneralEpic) {
+		t.Fatalf("jqls = %q", jqls)
+	}
+	if !(Issue{ParentKey: GeneralEpic}).Standing() || (Issue{ParentKey: "INS-1"}).Standing() {
+		t.Fatal("Standing")
+	}
+}

@@ -70,7 +70,7 @@ func Build(issues []jira.Issue, last map[string]time.Time, historyFrom time.Time
 	s := Screen{Days: days, HistoryFrom: historyFrom}
 	cutoff := now.AddDate(0, 0, -days)
 	for _, is := range issues {
-		if is.IsEpic || is.StatusCategory == "done" || strings.EqualFold(is.Status, HoldStatus) {
+		if is.IsEpic || is.Standing() || is.StatusCategory == "done" || strings.EqualFold(is.Status, HoldStatus) {
 			continue
 		}
 		if is.ProjectKey == jira.ProtectedProject {
