@@ -5,8 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/InlexEngineering/clockwork/internal/today"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
 // WeekStart returns midnight on the Monday of day's week, in day's location.
@@ -19,8 +18,8 @@ func WeekStart(day time.Time) time.Time {
 // DayBar is one day of the week chart. Geometry is in SVG units.
 type DayBar struct {
 	Date      time.Time
-	Tagged    time.Duration // entries whose description starts with a Jira key
-	Untagged  time.Duration
+	Tagged    time.Duration // time already logged in Jira
+	Untagged  time.Duration // time not in Jira yet (running, waiting or failed)
 	Selected  bool
 	Future    bool
 	X         float64 // left edge of the bar
@@ -58,7 +57,7 @@ const (
 
 // BuildWeek totals the entries per day for the week starting at start
 // (a Monday at midnight, local time).
-func BuildWeek(entries []toggldesktop.Entry, start, selected, now time.Time) Week {
+func BuildWeek(entries []timelog.Entry, start, selected, now time.Time) Week {
 	w := Week{Width: weekWidth, Height: weekHeight, Baseline: plotBottom, BarWidth: barWidth}
 	loc := start.Location()
 	for i := 0; i < 7; i++ {
@@ -78,10 +77,10 @@ func BuildWeek(entries []toggldesktop.Entry, start, selected, now time.Time) Wee
 				break
 			}
 		}
-		if today.KeyOf(e.Description) != "" {
-			w.Days[i].Tagged += e.Duration
+		if e.WorklogID != "" {
+			w.Days[i].Tagged += e.Duration(now)
 		} else {
-			w.Days[i].Untagged += e.Duration
+			w.Days[i].Untagged += e.Duration(now)
 		}
 	}
 	top := 8 * time.Hour

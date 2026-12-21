@@ -12,8 +12,7 @@ import (
 
 	"github.com/InlexEngineering/clockwork/internal/config"
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/togglapi"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 	"github.com/InlexEngineering/clockwork/internal/update"
 )
 
@@ -27,6 +26,10 @@ type fakeJira struct {
 	noTransition bool
 	roadmap      map[int]string
 	infoCalls    int
+	worklogs     []string
+	worklogErr   error
+	lastWorklogs map[string]time.Time
+	opened       int // times the Clockwork window was brought up
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -66,63 +69,54 @@ func (f *fakeJira) TransitionTo(key, project, status string) (bool, error) {
 	return true, nil
 }
 
-type fakeToggl struct {
-	calls   int64
-	started []string
-	stopped []int64
-	project []int64
-	tagged  map[string][]int64
-}
-
-func (f *fakeToggl) SetDescription(wid int64, ids []int64, desc string) (map[int64]string, error) {
-	f.calls++
-	if f.tagged == nil {
-		f.tagged = map[string][]int64{}
+func (f *fakeJira) AddWorklog(key string, start time.Time, d time.Duration) (string, error) {
+	if f.worklogErr != nil {
+		return "", f.worklogErr
 	}
-	f.tagged[desc] = append(f.tagged[desc], ids...)
-	return map[int64]string{}, nil
+	f.worklogs = append(f.worklogs, fmt.Sprintf("%s %s %s", key, start.Format("15:04"), formatDuration(d)))
+	return fmt.Sprintf("w%d", len(f.worklogs)), nil
 }
-
-func (f *fakeToggl) Start(wid, pid int64, desc string, now time.Time) (*togglapi.TimeEntry, error) {
-	f.calls++
-	f.started = append(f.started, desc)
-	f.project = append(f.project, pid)
-	return &togglapi.TimeEntry{ID: 777, Description: desc}, nil
-}
-func (f *fakeToggl) Stop(wid, id int64) error {
-	f.calls++
-	f.stopped = append(f.stopped, id)
+func (f *fakeJira) UpdateWorklog(key, id string, start time.Time, d time.Duration) error {
+	f.worklogs = append(f.worklogs, fmt.Sprintf("update %s %s %s %s", key, id, start.Format("15:04"), formatDuration(d)))
 	return nil
 }
-func (f *fakeToggl) Current() (*togglapi.TimeEntry, error) {
-	f.calls++
-	return nil, errors.New("should not be needed")
+func (f *fakeJira) DeleteWorklog(key, id string) error {
+	f.worklogs = append(f.worklogs, fmt.Sprintf("delete %s %s", key, id))
+	return nil
 }
-func (f *fakeToggl) Calls() int64 { return f.calls }
+func (f *fakeJira) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
+	return f.lastWorklogs, nil
+}
 
-func testApp(t *testing.T, snap *toggldesktop.Snapshot) (*app, *fakeJira, *fakeToggl) {
+// clock is a settable time for tests.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time            { return c.t }
+func (c *clock) add(d time.Duration) time.Time { c.t = c.t.Add(d); return c.t }
+
+func testApp(t *testing.T) (*app, *fakeJira, *clock) {
 	t.Helper()
-	t.Setenv("CLOCKWORK_HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Setenv("CLOCKWORK_HOME", dir)
 	if err := config.SaveJira(config.Jira{Site: "https://example.atlassian.net", Email: "a@b.c", APIToken: "x"}); err != nil {
 		t.Fatal(err)
 	}
-	a, err := newApp(7420)
+	a, err := newApp(7420, timelog.DefaultPath(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { a.store.Close() })
 	fj := &fakeJira{issues: []jira.Issue{
 		{Key: "ENG-319", Summary: "Document it", Status: "Inbox", ProjectKey: "ENG", ParentKey: "ENG-308", ParentSummary: "EP-103 Widget redesign", ParentIsEpic: true},
 		{Key: "PMP-2", Summary: "Import models", Status: "In Progress", ProjectKey: "PMP", ParentKey: "PMP-1", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true},
 	}}
-	ft := &fakeToggl{}
+	c := &clock{t: time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local)}
 	a.newJira = func(config.Jira) jiraAPI { return fj }
-	a.newToggl = func(string) togglAPI { return ft }
-	a.readDB = func(since, now time.Time) (*toggldesktop.Snapshot, error) {
-		s := *snap
-		s.ReadAt = now
-		return &s, nil
-	}
-	return a, fj, ft
+	a.now = c.now
+	a.idleFor = func() time.Duration { return 0 }
+	a.openPage = func(string) { fj.opened++ }
+	a.updates = nil
+	return a, fj, c
 }
 
 func post(t *testing.T, h http.Handler, path string, form url.Values, origin string) *httptest.ResponseRecorder {
@@ -138,100 +132,117 @@ func post(t *testing.T, h http.Handler, path string, form url.Values, origin str
 	return rec
 }
 
-func baseSnap() *toggldesktop.Snapshot {
-	return &toggldesktop.Snapshot{
-		WorkspaceID: 1000001, APIToken: "tok",
-		Projects: []toggldesktop.Project{{ServerID: 2000001, Name: "EP-103-Widget redesign", Active: true}},
-		Running:  &toggldesktop.Entry{ServerID: 55, Description: "PMP-2 Import models", Start: time.Now().Add(-time.Hour), Running: true},
-	}
-}
+const here = "http://localhost:7420"
 
-func TestStartStopsRunningAndStartsOnEPProject(t *testing.T) {
-	a, fj, ft := testApp(t, baseSnap())
+func TestStartStopsRunningAndLogsIt(t *testing.T) {
+	a, fj, c := testApp(t)
 	h := a.routes()
-	rec := post(t, h, "/start", url.Values{"key": {"ENG-319"}}, "http://localhost:7420")
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(time.Hour)
+	rec := post(t, h, "/start", url.Values{"key": {"ENG-319"}}, here)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("code = %d", rec.Code)
 	}
-	if len(ft.stopped) != 1 || ft.stopped[0] != 55 {
-		t.Errorf("should stop running entry 55 first, stopped = %v", ft.stopped)
+	if strings.Join(fj.worklogs, ",") != "PMP-2 09:00 1h" {
+		t.Errorf("worklogs = %v", fj.worklogs)
 	}
-	if len(ft.started) != 1 || ft.started[0] != "ENG-319 Document it" || ft.project[0] != 2000001 {
-		t.Errorf("started = %v projects = %v", ft.started, ft.project)
+	if strings.Join(fj.transitions, ",") != "ENG-319->In Progress" {
+		t.Errorf("transitions = %v (PMP-2 is already In Progress)", fj.transitions)
 	}
-	if len(fj.transitions) != 1 || fj.transitions[0] != "ENG-319->In Progress" {
-		t.Errorf("transitions = %v", fj.transitions)
+	run, _ := a.store.Running()
+	if run == nil || run.Key != "ENG-319" || run.Summary != "Document it" {
+		t.Fatalf("running = %+v", run)
 	}
-	if ft.calls != 2 {
-		t.Errorf("Toggl API calls = %d, want 2", ft.calls)
-	}
-
-	// The page shows the new timer straight away, before Toggl Desktop syncs.
-	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/", nil)
-	req.Host = "localhost:7420"
-	page := httptest.NewRecorder()
-	h.ServeHTTP(page, req)
-	body := page.Body.String()
-	if !strings.Contains(body, "syncing with Toggl Desktop") || !strings.Contains(body, "ENG-319 Document it") {
-		t.Errorf("page should show the pending timer:\n%s", body)
-	}
-	if !strings.Contains(body, "Started ENG-319 on EP-103-Widget redesign") {
-		t.Errorf("page should show the flash message")
+	body := get(t, h, "/").Body.String()
+	for _, want := range []string{"Logged 1h on PMP-2. Started ENG-319.", "ENG-319 Document it", "Tracked today: <strong>1h</strong>", "All tracked time is in Jira."} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page should contain %q", want)
+		}
 	}
 }
 
 func TestStartSameTaskDoesNothing(t *testing.T) {
-	a, _, ft := testApp(t, baseSnap())
-	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, "http://localhost:7420")
-	if ft.calls != 0 {
-		t.Errorf("no API calls expected, got %d", ft.calls)
+	a, fj, c := testApp(t)
+	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(time.Hour)
+	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
+	if len(fj.worklogs) != 0 {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+	if es, _ := a.store.Entries(c.t.Add(-2*time.Hour), c.t); len(es) != 1 {
+		t.Errorf("entries = %+v", es)
 	}
 }
 
-func TestStartWithoutProjectStillStarts(t *testing.T) {
-	snap := baseSnap()
-	snap.Running = nil
-	a, fj, ft := testApp(t, snap)
-	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, "http://localhost:7420")
-	if len(ft.started) != 1 || ft.project[0] != 0 {
-		t.Errorf("started = %v projects = %v", ft.started, ft.project)
+func TestStopLogsWorklog(t *testing.T) {
+	a, fj, c := testApp(t)
+	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(95 * time.Minute)
+	post(t, a.routes(), "/stop", nil, here)
+	if strings.Join(fj.worklogs, ",") != "PMP-2 09:00 1h 35m" {
+		t.Errorf("worklogs = %v", fj.worklogs)
 	}
-	if len(fj.transitions) != 0 {
-		t.Errorf("already In Progress, no transition expected: %v", fj.transitions)
+	if run, _ := a.store.Running(); run != nil {
+		t.Errorf("still running: %+v", run)
 	}
 }
 
-func TestStop(t *testing.T) {
-	a, _, ft := testApp(t, baseSnap())
-	post(t, a.routes(), "/stop", nil, "http://localhost:7420")
-	if len(ft.stopped) != 1 || ft.stopped[0] != 55 {
-		t.Errorf("stopped = %v", ft.stopped)
+func TestStopAfterSecondsLogsNothing(t *testing.T) {
+	a, fj, c := testApp(t)
+	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(20 * time.Second)
+	post(t, a.routes(), "/stop", nil, here)
+	if len(fj.worklogs) != 0 {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+	if !strings.Contains(get(t, a.routes(), "/").Body.String(), "less than a minute") {
+		t.Error("should say why nothing was logged")
+	}
+}
+
+func TestWorklogFailureIsRetried(t *testing.T) {
+	a, fj, c := testApp(t)
+	h := a.routes()
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(time.Hour)
+	fj.worklogErr = errors.New("could not reach Jira")
+	post(t, h, "/stop", nil, here)
+	body := get(t, h, "/").Body.String()
+	if !strings.Contains(body, "will be tried again") || !strings.Contains(body, "1 entry isn't in Jira yet.") {
+		t.Errorf("page should say the entry is waiting:\n%s", body)
+	}
+	fj.worklogErr = nil
+	post(t, h, "/send", nil, here)
+	if strings.Join(fj.worklogs, ",") != "PMP-2 09:00 1h" {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+	if un, _ := a.store.Unsent(); len(un) != 0 {
+		t.Errorf("unsent = %+v", un)
 	}
 }
 
 func TestNewTaskCreatesAndStarts(t *testing.T) {
-	snap := baseSnap()
-	snap.Running = nil
-	a, fj, ft := testApp(t, snap)
-	post(t, a.routes(), "/new", url.Values{"epic": {"ENG-308"}, "summary": {"Write the guide"}}, "http://localhost:7420")
+	a, fj, _ := testApp(t)
+	post(t, a.routes(), "/new", url.Values{"epic": {"ENG-308"}, "summary": {"Write the guide"}}, here)
 	if len(fj.created) != 1 || fj.created[0] != "ENG-308:Write the guide" {
 		t.Errorf("created = %v", fj.created)
 	}
-	if len(ft.started) != 1 || ft.started[0] != "ENG-999 Write the guide" {
-		t.Errorf("started = %v", ft.started)
+	if run, _ := a.store.Running(); run == nil || run.Key != "ENG-999" || run.Summary != "Write the guide" {
+		t.Errorf("running = %+v", run)
 	}
 }
 
 func TestNewTaskRejectsUnknownEpic(t *testing.T) {
-	a, fj, _ := testApp(t, baseSnap())
-	post(t, a.routes(), "/new", url.Values{"epic": {"EP-1"}, "summary": {"x"}}, "http://localhost:7420")
+	a, fj, _ := testApp(t)
+	post(t, a.routes(), "/new", url.Values{"epic": {"EP-1"}, "summary": {"x"}}, here)
 	if len(fj.created) != 0 {
 		t.Errorf("must not create under an epic that isn't on the page")
 	}
 }
 
 func TestGuardBlocksCrossSitePosts(t *testing.T) {
-	a, _, ft := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
+	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
 	h := a.routes()
 	for _, origin := range []string{"https://evil.example", ""} {
 		rec := post(t, h, "/stop", nil, origin)
@@ -245,13 +256,13 @@ func TestGuardBlocksCrossSitePosts(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("foreign Host: code = %d, want 403", rec.Code)
 	}
-	if ft.calls != 0 {
-		t.Errorf("no Toggl calls expected")
+	if run, _ := a.store.Running(); run == nil {
+		t.Errorf("a cross-site post must not stop the timer")
 	}
 }
 
 func TestTodayRedirectsToSetupWithoutJira(t *testing.T) {
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	t.Setenv("CLOCKWORK_HOME", t.TempDir()) // no credentials here
 	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/", nil)
 	req.Host = "localhost:7420"
@@ -263,15 +274,15 @@ func TestTodayRedirectsToSetupWithoutJira(t *testing.T) {
 }
 
 func TestSetupPageRenders(t *testing.T) {
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/setup", nil)
 	req.Host = "localhost:7420"
 	rec := httptest.NewRecorder()
 	a.routes().ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Found Toggl Desktop") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Connect to Jira") || strings.Contains(rec.Body.String(), "Toggl") {
 		t.Errorf("code = %d body = %s", rec.Code, rec.Body.String())
 	}
-	if strings.Contains(rec.Body.String(), "tok") && strings.Contains(rec.Body.String(), `value="x"`) {
+	if strings.Contains(rec.Body.String(), `value="x"`) {
 		t.Errorf("tokens must never be rendered")
 	}
 }
@@ -286,7 +297,7 @@ func TestFormatDuration(t *testing.T) {
 }
 
 func TestTodayShowsEPLabelAndStatusFilter(t *testing.T) {
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/", nil)
 	req.Host = "localhost:7420"
 	rec := httptest.NewRecorder()
@@ -308,7 +319,7 @@ func TestTodayShowsEPLabelAndStatusFilter(t *testing.T) {
 }
 
 func TestTodayShowsRoadmapAndSortsByIt(t *testing.T) {
-	a, fj, _ := testApp(t, baseSnap())
+	a, fj, _ := testApp(t)
 	fj.roadmap = map[int]string{103: "Later", 82: "Now"}
 	body := get(t, a.routes(), "/").Body.String()
 	now, later := strings.Index(body, `id="ep-82"`), strings.Index(body, `id="ep-103"`)
@@ -334,7 +345,7 @@ func (f *fakeUpdater) Download(r *update.Release, dir string) (string, error) {
 }
 
 func TestUpdateBannerAndInstall(t *testing.T) {
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	fu := &fakeUpdater{rel: &update.Release{Tag: "v9.0.0"}}
 	a.updates = fu
 	var launched string
@@ -361,7 +372,7 @@ func TestUpdateBannerAndInstall(t *testing.T) {
 }
 
 func TestNoUpdateWhenLatestIsNotNewer(t *testing.T) {
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	a.updates = &fakeUpdater{rel: &update.Release{Tag: "v0.0.1"}}
 	a.launch = func(string) error { t.Fatal("must not launch"); return nil }
 	old := version

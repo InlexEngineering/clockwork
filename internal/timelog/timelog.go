@@ -368,3 +368,40 @@ func (s *Store) MetaTime(name string) (time.Time, error) {
 func (s *Store) SetMetaTime(name string, t time.Time) error {
 	return s.SetMeta(name, fmt.Sprint(t.UnixMilli()))
 }
+
+// Add records a block of time that wasn't tracked with the timer, for
+// example when the user forgot to start it. It is sent to Jira like any
+// stopped entry.
+func (s *Store) Add(key, summary string, start, end time.Time) (Entry, error) {
+	if end.Sub(start) < MinWorklog {
+		return Entry{}, errors.New("an entry must be at least a minute long")
+	}
+	res, err := s.db.Exec(`INSERT INTO entries (issue_key, summary, start_ms, end_ms) VALUES (?, ?, ?, ?)`,
+		key, summary, start.UnixMilli(), end.UnixMilli())
+	if err != nil {
+		return Entry{}, err
+	}
+	id, _ := res.LastInsertId()
+	return s.Get(id)
+}
+
+// Update changes an entry's task, start and end (end is ignored while it is
+// running). The caller deals with any Jira worklog it already has.
+func (s *Store) Update(id int64, key, summary string, start, end time.Time) error {
+	_, err := s.db.Exec(`UPDATE entries SET issue_key = ?, summary = ?, start_ms = ?,
+		end_ms = CASE WHEN end_ms IS NULL THEN NULL ELSE ? END WHERE id = ?`,
+		key, summary, start.UnixMilli(), end.UnixMilli(), id)
+	return err
+}
+
+// ClearWorklog forgets an entry's Jira worklog, so it is sent again.
+func (s *Store) ClearWorklog(id int64) error {
+	_, err := s.db.Exec(`UPDATE entries SET worklog_id = '', send_error = '' WHERE id = ?`, id)
+	return err
+}
+
+// Delete removes an entry.
+func (s *Store) Delete(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM entries WHERE id = ?`, id)
+	return err
+}

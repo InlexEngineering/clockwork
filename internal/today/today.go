@@ -1,6 +1,6 @@
 // Package today builds the Today screen: the user's open Jira tasks grouped
-// by Engineering Project (EP), with the Toggl time already tracked against
-// each task today.
+// by Engineering Project (EP), with the time already tracked against each
+// task today.
 package today
 
 import (
@@ -11,16 +11,12 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
-var (
-	// epRe finds the EP number at the start of an epic title or Toggl
-	// project name: "EP-82 Pump upgrade", "EP102-26203 ...", "EP-68 - Docs".
-	epRe = regexp.MustCompile(`(?i)^\s*EP[-\s]?(\d+)`)
-	// keyRe finds a Jira key at the start of a time entry description.
-	keyRe = regexp.MustCompile(`^\s*([A-Za-z][A-Za-z0-9]+-\d+)\b`)
-)
+// epRe finds the EP number at the start of an epic title:
+// "EP-82 Pump upgrade", "EP102-26203 ...", "EP-68 - Docs".
+var epRe = regexp.MustCompile(`(?i)^\s*EP[-\s]?(\d+)`)
 
 // EPNumber returns the EP number at the start of s, or 0.
 func EPNumber(s string) int {
@@ -30,21 +26,6 @@ func EPNumber(s string) int {
 	}
 	n, _ := strconv.Atoi(m[1])
 	return n
-}
-
-// KeyOf returns the Jira key at the start of a time entry description,
-// upper-cased, or "".
-func KeyOf(description string) string {
-	m := keyRe.FindStringSubmatch(description)
-	if m == nil {
-		return ""
-	}
-	return strings.ToUpper(m[1])
-}
-
-// Description is the time entry description Clockwork uses for a task.
-func Description(is jira.Issue) string {
-	return is.Key + " " + is.Summary
 }
 
 // Task is one row on the Today screen.
@@ -63,21 +44,18 @@ type Epic struct {
 
 // Group is one EP (or one non-EP epic) on the Today screen.
 type Group struct {
-	ID             string // stable id for the page, e.g. "ep-82"
-	Title          string
-	EP             int // 0 for groups that are not an EP
-	TogglProjectID int64
-	TogglProject   string
-	Epics          []Epic
-	Tasks          []Task
-	Today          time.Duration
-	Roadmap        string // the EP's roadmap column in Jira (Now, Next…), "" if none
+	ID      string // stable id for the page, e.g. "ep-82"
+	Title   string
+	EP      int // 0 for groups that are not an EP
+	Epics   []Epic
+	Tasks   []Task
+	Today   time.Duration
+	Roadmap string // the EP's roadmap column in Jira (Now, Next…), "" if none
 }
 
 // Screen is everything the Today page shows.
 type Screen struct {
-	Groups  []Group
-	Running *toggldesktop.Entry
+	Groups []Group
 	// RunningKey is the Jira key the running entry is tracking, if any.
 	RunningKey string
 	Today      time.Duration
@@ -114,30 +92,17 @@ func rank(status string) int {
 
 // Build groups issues and attaches today's tracked time.
 //
-// todayEntries should hold the entries that started today (local time).
-// projects is used to find each EP's Toggl project.
-func Build(issues []jira.Issue, todayEntries []toggldesktop.Entry, running *toggldesktop.Entry, projects []toggldesktop.Project) Screen {
-	s := Screen{Running: running}
-	if running != nil {
-		s.RunningKey = KeyOf(running.Description)
-	}
-
+// todayEntries should hold the entries that started today (local time),
+// including the running one.
+func Build(issues []jira.Issue, todayEntries []timelog.Entry, now time.Time) Screen {
+	var s Screen
 	byKey := map[string]time.Duration{}
 	for _, e := range todayEntries {
-		s.Today += e.Duration
-		if k := KeyOf(e.Description); k != "" {
-			byKey[k] += e.Duration
-		}
-	}
-
-	epProject := map[int]toggldesktop.Project{}
-	for _, p := range projects {
-		n := EPNumber(p.Name)
-		if n == 0 {
-			continue
-		}
-		if cur, ok := epProject[n]; !ok || (!cur.Active && p.Active) {
-			epProject[n] = p
+		d := e.Duration(now)
+		s.Today += d
+		byKey[e.Key] += d
+		if e.Running() {
+			s.RunningKey = e.Key
 		}
 	}
 
@@ -156,10 +121,6 @@ func Build(issues []jira.Issue, todayEntries []toggldesktop.Entry, running *togg
 		g, ok := groups[id]
 		if !ok {
 			g = &Group{ID: id, Title: title, EP: ep}
-			if p, ok := epProject[ep]; ok && ep != 0 {
-				g.TogglProjectID, g.TogglProject = p.ServerID, p.Name
-				g.Title = p.Name
-			}
 			groups[id] = g
 		}
 		if epicKey != "" {

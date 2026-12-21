@@ -156,3 +156,39 @@ func TestMeta(t *testing.T) {
 		t.Fatalf("seen = %v", v)
 	}
 }
+
+func TestAddUpdateDelete(t *testing.T) {
+	s := open(t)
+	if _, err := s.Add("ENG-1", "", t0, t0.Add(30*time.Second)); err == nil {
+		t.Fatal("a 30 second entry should be refused")
+	}
+	e, err := s.Add("ENG-1", "One", t0, t0.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if un, _ := s.Unsent(); len(un) != 1 {
+		t.Fatalf("added entry should be waiting to send: %+v", un)
+	}
+	s.MarkSent(e.ID, "1")
+	if err := s.Update(e.ID, "ENG-2", "Two", t0.Add(time.Minute), t0.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Get(e.ID)
+	if got.Key != "ENG-2" || !got.Start.Equal(t0.Add(time.Minute)) || !got.End.Equal(t0.Add(2*time.Hour)) || got.WorklogID != "1" {
+		t.Fatalf("updated = %+v", got)
+	}
+	s.ClearWorklog(e.ID)
+	if un, _ := s.Unsent(); len(un) != 1 {
+		t.Fatalf("cleared entry should be sent again: %+v", un)
+	}
+	// Updating a running entry keeps it running.
+	_, run, _ := s.Start("ENG-3", "", t0.Add(3*time.Hour))
+	s.Update(run.ID, "ENG-3", "", t0.Add(170*time.Minute), t0.Add(4*time.Hour))
+	if r, _ := s.Running(); r == nil || r.ID != run.ID || !r.Start.Equal(t0.Add(170*time.Minute)) {
+		t.Fatalf("running = %+v", r)
+	}
+	s.Delete(e.ID)
+	if _, err := s.Get(e.ID); err == nil {
+		t.Fatal("deleted entry still there")
+	}
+}

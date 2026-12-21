@@ -124,3 +124,32 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	}
 	return out, nil
 }
+
+// UpdateWorklog changes when a worklog started and how long it was.
+func (c *Client) UpdateWorklog(key, id string, start time.Time, d time.Duration) error {
+	if !keyRe.MatchString(key) || id == "" {
+		return fmt.Errorf("%q isn't a Jira key", key)
+	}
+	secs := int(d.Round(time.Minute).Seconds())
+	if secs < 60 {
+		secs = 60
+	}
+	body := map[string]any{"started": start.Format(worklogTime), "timeSpentSeconds": secs}
+	path := "/rest/api/3/issue/" + key + "/worklog/" + url.PathEscape(id) + "?adjustEstimate=leave&notifyUsers=false"
+	return c.do(http.MethodPut, path, body, nil)
+}
+
+// DeleteWorklog removes a worklog. One that is already gone counts as
+// deleted.
+func (c *Client) DeleteWorklog(key, id string) error {
+	if !keyRe.MatchString(key) || id == "" {
+		return fmt.Errorf("%q isn't a Jira key", key)
+	}
+	path := "/rest/api/3/issue/" + key + "/worklog/" + url.PathEscape(id) + "?adjustEstimate=leave&notifyUsers=false"
+	err := c.do(http.MethodDelete, path, nil, nil)
+	var je *Error
+	if errors.As(err, &je) && je.Status == http.StatusNotFound {
+		return nil
+	}
+	return err
+}

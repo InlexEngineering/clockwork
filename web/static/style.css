@@ -51,6 +51,12 @@ footer .ver { margin-left: 8px; }
 .running .desc { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .running .meta { color: var(--muted); font-size: 13px; }
 .running .elapsed { font: 600 22px/1 ui-monospace, Consolas, monospace; }
+.away { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px; margin-bottom: 12px; border-radius: 10px; background: var(--closing-bg); border: 1px solid var(--warn); }
+.away .what { flex: 1 1 340px; min-width: 0; }
+.away .desc { font-weight: 600; }
+.away .meta { color: var(--muted); font-size: 13px; }
+.away .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.unsent { color: var(--warn); }
 .summary { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 8px; color: var(--muted); }
 .group { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; overflow: hidden; }
 .group > header { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
@@ -116,6 +122,14 @@ h1 { font-size: 22px; margin: 4px 0 14px; }
 .entries { list-style: none; margin: 0; padding: 6px 16px; font-size: 13px; color: var(--muted); }
 .entries li { display: grid; grid-template-columns: 70px 1fr 60px; gap: 10px; padding: 2px 0; }
 .entries .edur { text-align: right; }
+.entries.edit li { grid-template-columns: minmax(190px, auto) 60px 1fr auto auto; align-items: center; padding: 4px 0; }
+.entries.edit li.deleting { opacity: .5; text-decoration: line-through; }
+.entries.edit input[type=time] { font: inherit; padding: 2px 4px; }
+.entries .estate { font-size: 12px; }
+.entries .estate .bad { color: var(--err); }
+.entries .ekey { font: inherit; padding: 2px 6px; width: 9em; }
+.entries .del { display: flex; gap: 4px; align-items: center; }
+.entries .now { color: var(--run); font-weight: 600; }
 .answer { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px 12px; border-top: 1px solid var(--line); }
 .answer label { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
 .answer select.taskpick { max-width: 460px; }

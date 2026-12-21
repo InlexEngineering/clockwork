@@ -1,6 +1,7 @@
-// Clockwork is a small local web app for Inlex engineers: start Toggl
-// timers from your Jira tasks during the day, review the day's time against
-// Jira at the end of it, and park tasks that have gone stale.
+// Clockwork is a small local web app for Inlex engineers: start timers on
+// your Jira tasks during the day, with the time logged on each task as a
+// Jira worklog, review the day at the end of it, and park tasks that have
+// gone stale.
 //
 // It runs on the user's own PC, serves a page on localhost, and keeps every
 // credential in the backend.
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/config"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
 // version is set at build time with -ldflags "-X main.version=v0.1.0".
@@ -43,7 +45,11 @@ func main() {
 		return
 	}
 
-	app, err := newApp(*port)
+	dir, err := config.Dir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	app, err := newApp(*port, timelog.DefaultPath(dir))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -52,6 +58,8 @@ func main() {
 		app.setFlash(kind, text)
 	}
 	go app.watchForUpdates()
+	go app.watchActivity()
+	go app.retryWorklogs()
 	srv := &http.Server{Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
 	app.shutdown = func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

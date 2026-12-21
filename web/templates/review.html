@@ -2,7 +2,7 @@
 {{template "nav" "review"}}
 <main>
   <div class="dayhead">
-    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}{{template "help" "Review is for the end of the day (or any earlier day). Your Toggl time is grouped by EP. For each EP, pick the Jira task the time was for and, if you like, move it to a new status. Preview shows every change first; nothing happens in Jira or Toggl until you press Apply. Use the arrows or the date box to review another day."}}</h1>
+    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}{{template "help" "Review is for the end of the day (or any earlier day). Each task shows the time you tracked on it. Fix a start or end time, move an entry to the right task, delete one, or add time you forgot to track, and update the task's status. Preview shows every change first; nothing happens until you press Apply, and Jira's worklogs are kept in step. Use the arrows or the date box to review another day."}}</h1>
     <form method="get" action="/review" class="daynav">
       {{if .Prev}}<a href="/review?day={{.Prev}}" title="Previous day">‹</a>{{end}}
       <input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit">
@@ -13,90 +13,75 @@
   {{if .Error}}<div class="flash error">{{.Error}}</div>{{end}}
   {{range .Data.Problems}}<div class="flash error">{{.}}</div>{{end}}
 
-  {{template "weekchart" .}}
-
-  {{if .Data.Groups}}
-  <p class="lead">Tracked <strong>{{dur .Data.Total}}</strong>. For each EP, pick the task the time was for and, if you like, update its status. Nothing changes until you've previewed and applied.</p>
+  {{if .Data.Week.Days}}{{template "weekchart" .}}{{end}}
 
   {{$p := .}}
   <form method="post" action="/review/preview" id="reviewform">
     <input type="hidden" name="day" value="{{.DayValue}}">
+    <datalist id="tasks">{{range .Data.Tasks}}<option value="{{.Key}}">{{.Key}} · {{.Summary}} ({{.Status}})</option>{{end}}</datalist>
 
-    {{range .Data.Groups}}{{if eq .Kind "ep"}}
-    {{$gid := .ID}}{{$c := index $p.Choices .ID}}{{$cands := index $p.Data.Lookup.Candidates .ID}}{{$epics := index $p.Data.Lookup.Epics .ID}}
-    <section class="group rgroup {{if index $p.Problems .ID}}has-problem{{end}}" id="{{.ID}}">
-      <header><h2>{{.Title}}</h2><span class="gtime">{{dur .Total}}</span></header>
-      {{template "entries" .}}
-      {{with index $p.Problems .ID}}<p class="problem">{{.}}</p>{{end}}
-      {{if and .Taggable (or $cands $epics)}}
-      <div class="answer">
-        <label>Task
-          <select name="task:{{.ID}}" class="taskpick">
-            <option value="">Skip, don't tag this time</option>
-            {{range $cands}}<option value="{{.Key}}" {{if eq $c.Task .Key}}selected{{end}}>{{.Key}} · {{.Summary}} ({{.Status}}{{if .Assignee}}, {{if eq .Assignee $p.Mine}}you{{else}}{{.Assignee}}{{end}}{{end}})</option>{{end}}
-            {{if $epics}}<option value="new" {{if eq $c.Task "new"}}selected{{end}}>+ New task…</option>{{end}}
-          </select>
-        </label>
-        <span class="newfields" data-for="task:{{.ID}}">
-          <input name="title:{{.ID}}" value="{{$c.Title}}" placeholder="New task title" maxlength="250">
-          {{if gt (len $epics) 1}}<select name="epic:{{.ID}}" aria-label="Epic">{{range $epics}}<option value="{{.Key}}" {{if eq $c.Epic .Key}}selected{{end}}>{{.Summary}} ({{.ProjectKey}})</option>{{end}}</select>
-          {{else}}{{range $epics}}<input type="hidden" name="epic:{{$gid}}" value="{{.Key}}"><span class="under">under {{.Key}}</span>{{end}}{{end}}
-        </span>
-        <label>Status
-          <select name="status:{{.ID}}">
-            <option value="">Don't change</option>
-            {{range $p.Statuses}}<option {{if eq $c.Status .}}selected{{end}}>{{.}}</option>{{end}}
-          </select>
-        </label>
-      </div>
-      {{else if .Taggable}}<p class="hint">No open delivery epic was found for EP-{{.EP}} in Jira, so there's nothing to pick. Create the epic (titled "EP-{{.EP}} …") and reload.</p>
-      {{else if .Running}}<p class="hint">This time is still running. Stop the timer to tag it.</p>{{end}}
-      {{if .Unsynced}}<p class="hint">{{.Unsynced}} entries haven't synced from Toggl Desktop yet and will be skipped.</p>{{end}}
-    </section>
-    {{end}}{{end}}
-
-    {{range .Data.Groups}}{{if eq .Kind "keyed"}}
-    {{$c := index $p.Choices .ID}}{{$is := index $p.Data.Lookup.Issues .Key}}
+    {{if .Data.Groups}}
+    <p class="lead">Tracked <strong>{{dur .Data.Total}}</strong>. Change anything that isn't right, then preview.</p>
+    {{range .Data.Groups}}
+    {{$is := index $p.Data.Lookup.Issues .Key}}{{$st := index $p.Status .Key}}
     <section class="group rgroup {{if index $p.Problems .ID}}has-problem{{end}}" id="{{.ID}}">
       <header>
-        <h2><a href="{{call $p.JiraURL .Key}}" target="_blank" rel="noopener" class="key">{{.Key}}</a> {{$is.Summary}}</h2>
+        <h2><a href="{{call $p.JiraURL .Key}}" target="_blank" rel="noopener" class="key">{{.Key}}</a> {{if $is.Summary}}{{$is.Summary}}{{else}}{{.Summary}}{{end}}</h2>
         {{if $is.Status}}<span class="status s-{{slug $is.Status}}">{{$is.Status}}</span>{{end}}
         <span class="gtime">{{dur .Total}}</span>
       </header>
-      {{template "entries" .}}
+      <ul class="entries edit">
+        {{range .Entries}}{{$r := index $p.Rows .ID}}
+        <li class="{{if $r.Delete}}deleting{{end}}">
+          {{if .Away}}
+          <span class="when">{{clock .Start}}–{{if .Running}}now{{else}}{{clock .End}}{{end}}</span>
+          <span class="estate away-note">Answer "you were away" on <a href="/">Today</a> first</span>
+          {{else}}
+          <span class="when">
+            <input type="time" name="start:{{.ID}}" value="{{$r.Start}}" aria-label="Start" required>
+            –
+            {{if .Running}}<span class="now">running</span>{{else}}<input type="time" name="end:{{.ID}}" value="{{$r.End}}" aria-label="End" required>{{end}}
+          </span>
+          <span class="edur">{{if .Running}}{{dur (.Duration $p.Now)}}{{else}}{{dur (.Duration .End)}}{{end}}</span>
+          <span class="estate">{{if .Running}}{{else if .WorklogID}}✓ In Jira{{else if .SendError}}<span class="bad" title="{{.SendError}}">Not sent: Jira refused it</span>{{else}}Waiting to send{{end}}</span>
+          <input class="ekey" name="task:{{.ID}}" value="{{$r.Key}}" list="tasks" aria-label="Task" title="Change to move this time to another task" size="9">
+          {{if not .Running}}<label class="del"><input type="checkbox" name="del:{{.ID}}" value="1" {{if $r.Delete}}checked{{end}}> Delete</label>{{end}}
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
       {{with index $p.Problems .ID}}<p class="problem">{{.}}</p>{{end}}
+      {{if ne $is.ProjectKey "EP"}}
       <div class="answer">
-        <span class="tagged">✓ Already tagged</span>
         <label>Status
-          <select name="status:{{.ID}}">
+          <select name="status:{{.Key}}">
             <option value="">Don't change</option>
-            {{range $p.Statuses}}<option {{if eq $c.Status .}}selected{{end}}>{{.}}</option>{{end}}
+            {{range $p.Statuses}}<option {{if eq $st .}}selected{{end}}>{{.}}</option>{{end}}
           </select>
         </label>
       </div>
+      {{end}}
     </section>
-    {{end}}{{end}}
+    {{end}}
+    {{else if not .Error}}
+    <p class="empty">No time tracked on this day.</p>
+    {{end}}
 
-    <details class="other">
-      <summary>Other time (not on an EP project)</summary>
-      {{range .Data.Groups}}{{if eq .Kind "other"}}
-      <section class="group compact"><header><h2>{{.Title}}</h2><span class="gtime">{{dur .Total}}</span></header>{{template "entries" .}}</section>
-      {{end}}{{end}}
-    </details>
-
+    {{if not .Error}}
+    <section class="group rgroup addtime {{if index .Problems "add"}}has-problem{{end}}" id="add">
+      <header><h2>Add time you didn't track</h2></header>
+      <div class="answer">
+        <label>Task <input name="add_task" value="{{.Form.AddKey}}" list="tasks" placeholder="e.g. ENG-319" size="12"></label>
+        <label>From <input type="time" name="add_from" value="{{.Form.AddFrom}}"></label>
+        <label>to <input type="time" name="add_to" value="{{.Form.AddTo}}"></label>
+      </div>
+      {{with index .Problems "add"}}<p class="problem">{{.}}</p>{{end}}
+    </section>
     <div class="actions"><button class="start big">Preview changes</button></div>
+    {{end}}
   </form>
-  {{else if not .Error}}
-  <p class="empty">No Toggl time on this day.</p>
-  {{end}}
 </main>
 {{template "foot"}}{{end}}
-
-{{define "entries"}}
-<ul class="entries">
-  {{range .Entries}}<li><span class="when">{{.Start.Local.Format "3:04 pm"}}</span><span class="edesc">{{if .Description}}{{.Description}}{{else}}<em>no description</em>{{end}}</span><span class="edur">{{if .Running}}running{{else}}{{dur .Duration}}{{end}}</span></li>{{end}}
-</ul>
-{{end}}
 
 {{define "weekchart"}}{{$w := .Data.Week}}{{$p := .}}
 <section class="card charts">
@@ -104,10 +89,10 @@
     <div class="charthead">
       <h2>Week of {{(index $w.Days 0).Date.Format "2 Jan"}} <span class="muted">{{with dur $w.Total}}{{.}}{{else}}nothing yet{{end}}</span></h2>
       <div class="legend" aria-hidden="true">
-        <span><i class="sw s-tagged"></i>Tagged with a task</span>
-        <span><i class="sw s-untagged"></i>Not tagged</span>
+        <span><i class="sw s-tagged"></i>In Jira</span>
+        <span><i class="sw s-untagged"></i>Not in Jira yet</span>
       </div>
-      {{template "help" "Hours tracked each day this week. Blue is time already tagged with a Jira key (its description starts with one), orange is time that isn't yet. Click a day to review it."}}
+      {{template "help" "Hours tracked each day this week. Blue is time already logged in Jira, orange is time that isn't yet: a running timer, an entry waiting for you to say what to do with time you were away, or one Jira couldn't take yet. Click a day to review it."}}
     </div>
     <svg class="week" viewBox="0 0 {{$w.Width}} {{$w.Height}}" role="img" aria-label="Hours tracked each day this week">
       <line class="grid" x1="0" x2="{{$w.Width}}" y1="{{$w.GridY}}" y2="{{$w.GridY}}"></line>
@@ -115,7 +100,7 @@
       <line class="base" x1="0" x2="{{$w.Width}}" y1="{{$w.Baseline}}" y2="{{$w.Baseline}}"></line>
       {{range $w.Days}}
       <a href="/review?day={{.Date.Format "2006-01-02"}}" class="daylink{{if .Selected}} sel{{end}}{{if .Future}} future{{end}}">
-        <title>{{.Date.Format "Mon 2 Jan"}}: {{with dur .Total}}{{.}}{{else}}nothing tracked{{end}}{{if .Total}} ({{dur .Tagged}} tagged, {{dur .Untagged}} not tagged){{end}}</title>
+        <title>{{.Date.Format "Mon 2 Jan"}}: {{with dur .Total}}{{.}}{{else}}nothing tracked{{end}}{{if .Total}} ({{dur .Tagged}} in Jira, {{dur .Untagged}} not yet){{end}}</title>
         <rect class="hit" x="{{.X}}" y="0" width="{{$w.BarWidth}}" height="{{$w.Height}}"></rect>
         {{if .TaggedD}}<path class="s-tagged" d="{{.TaggedD}}"></path>{{end}}
         {{if .UntaggedD}}<path class="s-untagged" d="{{.UntaggedD}}"></path>{{end}}

@@ -9,17 +9,15 @@ import (
 	"github.com/InlexEngineering/clockwork/internal/config"
 	"github.com/InlexEngineering/clockwork/internal/jira"
 	"github.com/InlexEngineering/clockwork/internal/stale"
-	"github.com/InlexEngineering/clockwork/internal/today"
 )
 
-// historyDays is how far back the Stale page reads Toggl Desktop. It keeps
-// about 8 weeks, so asking for a little more reads all of it.
-const historyDays = 70
+// historyDays is how far back the Stale page looks for worklogs, so a stale
+// task can say when it was last worked on.
+const historyDays = 90
 
 type stalePage struct {
 	Version    string
 	Flash      flash
-	DBError    string
 	JiraError  string
 	JiraURL    func(string) string
 	Screen     stale.Screen
@@ -44,23 +42,32 @@ func (a *app) handleStale(w http.ResponseWriter, r *http.Request) {
 
 	issues, err := a.cachedIssues(jc, false)
 	if err != nil {
-		page.JiraError = err.Error()
+		page.JiraError = "Couldn't load your Jira tasks: " + err.Error()
 	}
-	snap, err := a.readDB(now.AddDate(0, 0, -historyDays), now)
-	if err != nil {
-		// Without the history every task would look stale, so show none.
-		page.DBError = dbErrorText(err)
+	if page.JiraError != "" {
 		a.render(w, "stale.html", page)
 		return
 	}
-	a.adoptToken(snap.APIToken)
+	// Without the history every task would look stale, so show none if
+	// either part can't be read.
+	from := startOfDay(now.AddDate(0, 0, -historyDays))
+	worklogs, err := a.newJira(jc).MyLastWorklogs(from)
+	if err != nil {
+		page.JiraError = "Couldn't read your Jira worklogs: " + err.Error()
+		a.render(w, "stale.html", page)
+		return
+	}
+	local, err := a.store.LastTracked(from, now)
+	if err != nil {
+		page.JiraError = "Couldn't read Clockwork's time log: " + err.Error()
+		a.render(w, "stale.html", page)
+		return
+	}
 	runningKey := ""
-	if snap.Running != nil {
-		runningKey = today.KeyOf(snap.Running.Description)
+	if run, _ := a.store.Running(); run != nil {
+		runningKey = run.Key
 	}
-	if err == nil && page.JiraError == "" {
-		page.Screen = stale.Build(issues, snap.Entries, runningKey, now, days)
-	}
+	page.Screen = stale.Build(issues, stale.Merge(worklogs, local), from, runningKey, now, days)
 	a.render(w, "stale.html", page)
 }
 

@@ -8,16 +8,13 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
 )
 
 func staleApp(t *testing.T) (*app, *fakeJira) {
-	now := time.Now()
-	snap := &toggldesktop.Snapshot{WorkspaceID: 1, APIToken: "tok", Entries: []toggldesktop.Entry{
-		{ServerID: 1, Description: "PMP-2 Models", Start: now.AddDate(0, 0, -2), Duration: time.Hour},
-		{ServerID: 2, Description: "ENG-319", Start: now.AddDate(0, 0, -40), Duration: time.Hour},
-	}}
-	a, fj, _ := testApp(t, snap)
+	a, fj, c := testApp(t)
+	now := c.t
+	fj.lastWorklogs = map[string]time.Time{"ENG-319": now.AddDate(0, 0, -40)}
+	a.store.Add("PMP-2", "Models", now.AddDate(0, 0, -2), now.AddDate(0, 0, -2).Add(time.Hour))
 	old := now.AddDate(0, -3, 0)
 	for i := range fj.issues {
 		fj.issues[i].Created = old
@@ -50,7 +47,7 @@ func TestStalePageListsUntrackedTasks(t *testing.T) {
 func TestHoldMovesTaskToOnHold(t *testing.T) {
 	a, fj := staleApp(t)
 	h := a.routes()
-	rec := post(t, h, "/stale/hold", url.Values{"key": {"ENG-319"}, "days": {"30"}}, "http://localhost:7420")
+	rec := post(t, h, "/stale/hold", url.Values{"key": {"ENG-319"}, "days": {"30"}}, here)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/stale?days=30" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Location"))
 	}
@@ -65,7 +62,7 @@ func TestHoldMovesTaskToOnHold(t *testing.T) {
 func TestHoldRefusesOtherIssues(t *testing.T) {
 	a, fj := staleApp(t)
 	for _, key := range []string{"EP-5", "XYZ-1"} {
-		post(t, a.routes(), "/stale/hold", url.Values{"key": {key}}, "http://localhost:7420")
+		post(t, a.routes(), "/stale/hold", url.Values{"key": {key}}, here)
 	}
 	if len(fj.transitions) != 0 {
 		t.Fatalf("transitions = %v", fj.transitions)

@@ -7,7 +7,7 @@ import (
 )
 
 func TestTodayLinksEPsToJiraAndOffersGrouping(t *testing.T) {
-	a, fj, _ := testApp(t, baseSnap())
+	a, fj, _ := testApp(t)
 	fj.roadmap = map[int]string{103: "Later", 82: "Now"}
 	body := get(t, a.routes(), "/").Body.String()
 	for _, want := range []string{
@@ -29,7 +29,7 @@ func TestTodayLinksEPsToJiraAndOffersGrouping(t *testing.T) {
 }
 
 func TestEPInfoCardIsEscapedAndCached(t *testing.T) {
-	a, fj, _ := testApp(t, baseSnap())
+	a, fj, _ := testApp(t)
 	h := a.routes()
 	rec := get(t, h, "/ep/82")
 	if rec.Code != http.StatusOK {

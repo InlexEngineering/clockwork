@@ -71,3 +71,30 @@ func TestMyLastWorklogs(t *testing.T) {
 		t.Errorf("ENG-2 = %v, want %v", m["ENG-2"], want)
 	}
 }
+
+func TestUpdateAndDeleteWorklog(t *testing.T) {
+	var calls []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Path)
+		if r.Method == http.MethodDelete && strings.HasSuffix(r.URL.Path, "/gone") {
+			http.NotFound(w, r)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "a@b.c", "t")
+	if err := c.UpdateWorklog("ENG-1", "5", time.Now(), time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteWorklog("ENG-1", "5"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DeleteWorklog("ENG-1", "gone"); err != nil {
+		t.Fatalf("a missing worklog should count as deleted: %v", err)
+	}
+	want := "PUT /rest/api/3/issue/ENG-1/worklog/5,DELETE /rest/api/3/issue/ENG-1/worklog/5,DELETE /rest/api/3/issue/ENG-1/worklog/gone"
+	if strings.Join(calls, ",") != want {
+		t.Fatalf("calls = %v", calls)
+	}
+}

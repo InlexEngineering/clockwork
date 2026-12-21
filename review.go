@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,7 +13,6 @@ import (
 	"github.com/InlexEngineering/clockwork/internal/jira"
 	"github.com/InlexEngineering/clockwork/internal/review"
 	"github.com/InlexEngineering/clockwork/internal/today"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
 )
 
 // reviewData is everything the Review screen is built from.
@@ -20,106 +20,78 @@ type reviewData struct {
 	Day       time.Time
 	Groups    []review.Group
 	Lookup    review.Lookup
-	Workspace int64
+	Tasks     []jira.Issue // tasks time can be moved to or added on, for the pickers
 	Total     time.Duration
 	Problems  []string // things that went wrong while loading
 	Week      review.Week
 	Breakdown []review.Share
 }
 
-// loadReview reads the day's entries from Toggl Desktop and the matching
-// Jira tasks. It is called for the form, the preview and the apply, so the
-// plan is always checked against fresh data.
+// loadReview reads the day's entries from Clockwork's time log and the
+// matching Jira tasks. It is called for the form, the preview and the
+// apply, so the plan is always checked against fresh data.
 func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 	now := a.now()
 	start := startOfDay(day)
 	end := start.AddDate(0, 0, 1)
 	weekStart := review.WeekStart(start)
-	snap, err := a.readDB(weekStart, now)
+	week, err := a.store.Entries(weekStart, weekStart.AddDate(0, 0, 7))
 	if err != nil {
-		return nil, fmt.Errorf("couldn't read Toggl Desktop's data: %s", dbErrorText(err))
+		return nil, fmt.Errorf("couldn't read Clockwork's time log: %v", err)
 	}
-	a.adoptToken(snap.APIToken)
-	var entries []toggldesktop.Entry
-	for _, e := range snap.Entries {
-		if !e.Start.Before(start) && e.Start.Before(end) {
-			entries = append(entries, e)
-		}
+	dayEntries, err := a.store.Entries(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("couldn't read Clockwork's time log: %v", err)
 	}
 	d := &reviewData{
-		Day:       start,
-		Groups:    review.Build(entries),
-		Week:      review.BuildWeek(snap.Entries, weekStart, start, now),
-		Workspace: snap.WorkspaceID,
-		Lookup: review.Lookup{
-			Candidates: map[string][]jira.Issue{},
-			Epics:      map[string][]jira.Issue{},
-			Issues:     map[string]jira.Issue{},
-		},
+		Day:    start,
+		Groups: review.Build(dayEntries, now),
+		Week:   review.BuildWeek(week, weekStart, start, now),
+		Lookup: review.Lookup{Issues: map[string]jira.Issue{}},
 	}
-	jcl := a.newJira(jc)
 	var keys []string
 	for _, g := range d.Groups {
 		d.Total += g.Total
-		switch g.Kind {
-		case review.Keyed:
-			keys = append(keys, g.Key)
-		case review.EP:
-			epics, err := jcl.EpicsForEP(g.EP)
-			if err != nil {
-				d.Problems = append(d.Problems, fmt.Sprintf("Couldn't find the epics for EP-%d: %v", g.EP, err))
-				continue
-			}
-			var mine []jira.Issue
-			for _, e := range epics {
-				// Keep epics titled with this EP, or linked to it without an EP title.
-				if n := today.EPNumber(e.Summary); n == 0 || n == g.EP {
-					mine = append(mine, e)
-				}
-			}
-			d.Lookup.Epics[g.ID] = mine
-			epicKeys := make([]string, len(mine))
-			for i, e := range mine {
-				epicKeys[i] = e.Key
-			}
-			tasks, err := jcl.OpenChildren(epicKeys)
-			if err != nil {
-				d.Problems = append(d.Problems, fmt.Sprintf("Couldn't load the tasks for EP-%d: %v", g.EP, err))
-				continue
-			}
-			sortCandidates(tasks, jc)
-			d.Lookup.Candidates[g.ID] = tasks
-		}
+		keys = append(keys, g.Key)
 	}
 	if len(keys) > 0 {
-		issues, err := jcl.IssuesByKey(keys)
+		issues, err := a.newJira(jc).IssuesByKey(keys)
 		if err != nil {
-			d.Problems = append(d.Problems, "Couldn't look up the tagged tasks: "+err.Error())
+			d.Problems = append(d.Problems, "Couldn't look up the day's tasks in Jira: "+err.Error())
 		}
 		for _, is := range issues {
 			d.Lookup.Issues[is.Key] = is
 		}
 	}
+	mine, err := a.cachedIssues(jc, false)
+	if err != nil {
+		d.Problems = append(d.Problems, "Couldn't load your open tasks: "+err.Error())
+	}
+	for _, is := range mine {
+		if is.IsEpic || is.ProjectKey == jira.ProtectedProject {
+			continue
+		}
+		if _, ok := d.Lookup.Issues[is.Key]; !ok {
+			d.Lookup.Issues[is.Key] = is
+		}
+	}
+	for _, is := range d.Lookup.Issues {
+		if !is.IsEpic && is.ProjectKey != jira.ProtectedProject {
+			d.Tasks = append(d.Tasks, is)
+		}
+	}
+	sortCandidates(d.Tasks)
 	d.Breakdown = review.Breakdown(d.Groups)
 	return d, nil
 }
 
-// sortCandidates puts the user's own tasks first, In Progress before the
-// rest, so the likely pick is near the top of the list.
-func sortCandidates(tasks []jira.Issue, jc config.Jira) {
-	mineFirst := func(t jira.Issue) int {
-		if t.Assignee == "" {
-			return 1
-		}
-		return 0
-	}
+// sortCandidates puts In Progress tasks first, then by key, so the likely
+// pick is near the top of the list.
+func sortCandidates(tasks []jira.Issue) {
 	sort.SliceStable(tasks, func(i, j int) bool {
 		a, b := tasks[i], tasks[j]
 		if ra, rb := today.StatusRank(a.Status), today.StatusRank(b.Status); ra != rb {
 			return ra < rb
-		}
-		if mineFirst(a) != mineFirst(b) {
-			return mineFirst(a) < mineFirst(b)
 		}
 		return a.Key < b.Key
 	})
@@ -132,29 +104,55 @@ func parseDay(s string, now time.Time) time.Time {
 	return startOfDay(now)
 }
 
-func choicesFrom(r *http.Request) map[string]review.Choice {
-	out := map[string]review.Choice{}
+// formFrom reads the Review form: per entry start:<id>, end:<id>, task:<id>
+// and del:<id>; per task status:<KEY>; and add_task, add_from, add_to.
+func formFrom(r *http.Request) review.Form {
+	f := review.Form{
+		Entries: map[int64]review.EntryEdit{},
+		Status:  map[string]string{},
+		AddKey:  r.PostForm.Get("add_task"),
+		AddFrom: r.PostForm.Get("add_from"),
+		AddTo:   r.PostForm.Get("add_to"),
+	}
 	for k := range r.PostForm {
-		for _, prefix := range []string{"task:", "status:"} {
-			if id, ok := strings.CutPrefix(k, prefix); ok {
-				out[id] = review.Choice{
-					Task:   r.PostForm.Get("task:" + id),
-					Title:  r.PostForm.Get("title:" + id),
-					Epic:   r.PostForm.Get("epic:" + id),
-					Status: r.PostForm.Get("status:" + id),
-				}
+		if key, ok := strings.CutPrefix(k, "status:"); ok {
+			f.Status[strings.ToUpper(key)] = r.PostForm.Get(k)
+			continue
+		}
+		for _, prefix := range []string{"start:", "end:", "task:", "del:"} {
+			idText, ok := strings.CutPrefix(k, prefix)
+			if !ok {
+				continue
+			}
+			id, err := strconv.ParseInt(idText, 10, 64)
+			if err != nil {
+				continue
+			}
+			f.Entries[id] = review.EntryEdit{
+				Start:  r.PostForm.Get("start:" + idText),
+				End:    r.PostForm.Get("end:" + idText),
+				Key:    r.PostForm.Get("task:" + idText),
+				Delete: r.PostForm.Get("del:"+idText) != "",
 			}
 		}
 	}
-	return out
+	return f
 }
 
 // --- Pages -------------------------------------------------------------------
 
+// rowView is what one entry's row on the form shows.
+type rowView struct {
+	Start, End, Key string
+	Delete          bool
+}
+
 type reviewPage struct {
 	Version  string
 	Data     *reviewData
-	Choices  map[string]review.Choice
+	Rows     map[int64]rowView
+	Status   map[string]string // task key -> chosen status
+	Form     review.Form
 	Problems map[string]string
 	Error    string
 	JiraURL  func(string) string
@@ -164,41 +162,47 @@ type reviewPage struct {
 	DayValue string
 	IsToday  bool
 	Flash    flash
-	Mine     string // the signed-in user's Jira display name, for "(you)"
+	Now      time.Time
 }
 
-func (a *app) reviewPageFor(jc config.Jira, d *reviewData) reviewPage {
+// reviewPageFor builds the page, filled in from the form if there is one
+// (after a problem, or "Change answers" on the preview).
+func (a *app) reviewPageFor(jc config.Jira, d *reviewData, f *review.Form) reviewPage {
 	now := a.now()
 	p := reviewPage{
 		Version:  version,
 		Data:     d,
-		Choices:  map[string]review.Choice{},
+		Rows:     map[int64]rowView{},
+		Status:   map[string]string{},
 		Problems: map[string]string{},
 		JiraURL:  a.newJira(jc).URL,
 		Statuses: review.Statuses,
 		DayValue: d.Day.Format("2006-01-02"),
 		Prev:     d.Day.AddDate(0, 0, -1).Format("2006-01-02"),
 		IsToday:  d.Day.Equal(startOfDay(now)),
+		Now:      now,
 	}
 	if !p.IsToday {
 		p.Next = d.Day.AddDate(0, 0, 1).Format("2006-01-02")
 	}
-	// Suggest the user's one In Progress task when there's exactly one.
 	for _, g := range d.Groups {
-		if g.Kind != review.EP || len(g.Taggable) == 0 {
-			continue
-		}
-		var pick []string
-		for _, t := range d.Lookup.Candidates[g.ID] {
-			if t.Assignee != "" && strings.EqualFold(t.Status, "In Progress") && a.isMe(jc, t.Assignee) {
-				pick = append(pick, t.Key)
+		for _, e := range g.Entries {
+			row := rowView{Start: review.Clock(e.Start), Key: e.Key}
+			if !e.Running() {
+				row.End = review.Clock(e.End)
 			}
-		}
-		if len(pick) == 1 {
-			p.Choices[g.ID] = review.Choice{Task: pick[0]}
+			if f != nil {
+				if ed, ok := f.Entries[e.ID]; ok {
+					row = rowView{Start: ed.Start, End: ed.End, Key: ed.Key, Delete: ed.Delete}
+				}
+			}
+			p.Rows[e.ID] = row
 		}
 	}
-	p.Mine = a.myName(jc)
+	if f != nil {
+		p.Form = *f
+		p.Status = f.Status
+	}
 	return p
 }
 
@@ -214,7 +218,7 @@ func (a *app) handleReview(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "review.html", reviewPage{Version: version, Error: err.Error(), Data: &reviewData{Day: day}})
 		return
 	}
-	p := a.reviewPageFor(jc, d)
+	p := a.reviewPageFor(jc, d, nil)
 	a.mu.Lock()
 	p.Flash, a.flash = a.flash, flash{}
 	a.mu.Unlock()
@@ -227,7 +231,7 @@ type previewPage struct {
 	DayLabel  string
 	Actions   []review.Action
 	Hidden    url.Values
-	TogglCall int
+	JiraCalls int
 	JiraURL   func(string) string
 }
 
@@ -244,22 +248,20 @@ func (a *app) handleReviewPreview(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "review.html", reviewPage{Version: version, Error: err.Error(), Data: &reviewData{Day: day}})
 		return
 	}
-	choices := choicesFrom(r)
+	f := formFrom(r)
 	if r.PostForm.Get("edit") != "" {
 		// "Change answers" from the preview: show the form with them filled in.
-		p := a.reviewPageFor(jc, d)
-		p.Choices = choices
-		a.render(w, "review.html", p)
+		a.render(w, "review.html", a.reviewPageFor(jc, d, &f))
 		return
 	}
-	actions, problems := review.Plan(d.Groups, choices, d.Lookup)
+	actions, problems := review.Plan(d.Day, d.Groups, f, d.Lookup, a.now())
 	if len(problems) > 0 || len(actions) == 0 {
-		p := a.reviewPageFor(jc, d)
-		p.Choices, p.Problems = choices, problems
+		p := a.reviewPageFor(jc, d, &f)
+		p.Problems = problems
 		if len(problems) == 0 {
-			p.Error = "Nothing to change yet. Pick a task or a status for at least one group."
+			p.Error = "Nothing to change yet. Edit a time, move or delete an entry, add time, or pick a status."
 		} else {
-			p.Error = "Some answers need fixing. See the highlighted groups below."
+			p.Error = "Some changes need fixing. See the highlighted parts below."
 		}
 		w.WriteHeader(http.StatusBadRequest)
 		a.render(w, "review.html", p)
@@ -271,7 +273,7 @@ func (a *app) handleReviewPreview(w http.ResponseWriter, r *http.Request) {
 		DayLabel:  d.Day.Format("Monday 2 January"),
 		Actions:   actions,
 		Hidden:    r.PostForm,
-		TogglCall: review.TogglCalls(actions),
+		JiraCalls: review.JiraCalls(actions),
 		JiraURL:   a.newJira(jc).URL,
 	})
 }
@@ -303,17 +305,18 @@ func (a *app) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "review.html", reviewPage{Version: version, Error: err.Error(), Data: &reviewData{Day: day}})
 		return
 	}
-	actions, problems := review.Plan(d.Groups, choicesFrom(r), d.Lookup)
+	f := formFrom(r)
+	actions, problems := review.Plan(d.Day, d.Groups, f, d.Lookup, a.now())
 	if len(problems) > 0 {
 		// Something changed since the preview (e.g. a task was closed).
-		p := a.reviewPageFor(jc, d)
-		p.Choices, p.Problems = choicesFrom(r), problems
-		p.Error = "Nothing was changed: something moved on since the preview. Check the highlighted groups."
+		p := a.reviewPageFor(jc, d, &f)
+		p.Problems = problems
+		p.Error = "Nothing was changed: something moved on since the preview. Check the highlighted parts."
 		w.WriteHeader(http.StatusConflict)
 		a.render(w, "review.html", p)
 		return
 	}
-	lines := a.apply(jc, d.Workspace, actions)
+	lines := a.apply(jc, actions)
 	res := resultPage{Version: version, Day: d.Day.Format("2006-01-02"), Lines: lines, JiraURL: a.newJira(jc).URL}
 	for _, l := range lines {
 		if !l.OK {
@@ -326,86 +329,98 @@ func (a *app) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	a.render(w, "applied.html", res)
 }
 
-// apply makes the changes in order: create tasks, move statuses, then tag
-// Toggl entries. A failed Jira step skips the Toggl tagging that depends
-// on it, so entries are never tagged with a key that doesn't exist.
-func (a *app) apply(jc config.Jira, workspace int64, actions []review.Action) []resultLine {
+// apply makes the changes in order: entries first (keeping Jira's worklogs
+// in step), then statuses. An entry whose worklog can't be changed in Jira
+// is left as it was, so the two never disagree.
+func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 	jcl := a.newJira(jc)
-	created := map[string]string{} // group id -> new key
-	failedGroup := map[string]bool{}
 	var lines []resultLine
+	fail := func(key, format string, args ...any) {
+		lines = append(lines, resultLine{Key: key, Text: fmt.Sprintf(format, args...)})
+	}
+	ok := func(key, format string, args ...any) {
+		lines = append(lines, resultLine{OK: true, Key: key, Text: fmt.Sprintf(format, args...)})
+	}
+	resend := false
 	for _, act := range actions {
-		key := act.Key
-		if key == "" {
-			key = created[act.GroupID]
-		}
+		e := act.Entry
+		when := e.Start.Local().Format("3:04 pm")
 		switch act.Kind {
-		case review.Create:
-			k, err := jcl.CreateTask(act.Epic, act.Title)
-			if err != nil {
-				failedGroup[act.GroupID] = true
-				lines = append(lines, resultLine{Text: fmt.Sprintf("Couldn't create \"%s\" under %s: %v", act.Title, act.Epic.Key, err)})
+		case review.Update:
+			sent := e.WorklogID != ""
+			switch {
+			case sent && act.Moved():
+				if err := jcl.DeleteWorklog(e.Key, e.WorklogID); err != nil {
+					fail(e.Key, "Couldn't move the %s entry off %s: %v", when, e.Key, err)
+					continue
+				}
+				a.store.ClearWorklog(e.ID)
+				resend = true
+			case sent:
+				if err := jcl.UpdateWorklog(e.Key, e.WorklogID, act.Start, act.Duration()); err != nil {
+					fail(e.Key, "Couldn't change the %s entry on %s: %v", when, e.Key, err)
+					continue
+				}
+			default:
+				resend = resend || !e.Running()
+			}
+			if err := a.store.Update(e.ID, act.Key, act.Summary, act.Start, act.End); err != nil {
+				fail(act.Key, "Couldn't save the %s entry: %v", when, err)
 				continue
 			}
-			created[act.GroupID] = k
-			lines = append(lines, resultLine{OK: true, Key: k, Text: fmt.Sprintf("Created %s \"%s\" under %s", k, act.Title, act.Epic.Key)})
+			span := review.Clock(act.Start) + "–" + review.Clock(act.End)
+			if act.End.IsZero() {
+				span = "from " + review.Clock(act.Start)
+			}
+			if act.Moved() {
+				ok(act.Key, "Moved the %s entry from %s to %s (%s)", when, e.Key, act.Key, span)
+			} else {
+				ok(act.Key, "Changed the %s entry on %s to %s", when, e.Key, span)
+			}
+
+		case review.Delete:
+			if e.WorklogID != "" {
+				if err := jcl.DeleteWorklog(e.Key, e.WorklogID); err != nil {
+					fail(e.Key, "Couldn't delete the %s worklog on %s: %v", when, e.Key, err)
+					continue
+				}
+			}
+			if err := a.store.Delete(e.ID); err != nil {
+				fail(e.Key, "Couldn't delete the %s entry: %v", when, err)
+				continue
+			}
+			ok(e.Key, "Deleted the %s entry on %s (%s)", when, e.Key, formatDuration(e.Duration(e.End)))
+
+		case review.Add:
+			if _, err := a.store.Add(act.Key, act.Summary, act.Start, act.End); err != nil {
+				fail(act.Key, "Couldn't add the time on %s: %v", act.Key, err)
+				continue
+			}
+			resend = true
+			ok(act.Key, "Added %s on %s (%s–%s)", formatDuration(act.Duration()), act.Key, review.Clock(act.Start), review.Clock(act.End))
 
 		case review.Transition:
-			if key == "" || failedGroup[act.GroupID] {
-				lines = append(lines, resultLine{Text: fmt.Sprintf("Skipped moving \"%s\" to %s because the task wasn't created", act.Title, act.Status)})
-				continue
-			}
-			ok, err := jcl.TransitionTo(key, act.Project, act.Status)
+			moved, err := jcl.TransitionTo(act.Key, act.Project, act.Status)
 			switch {
 			case err != nil:
-				lines = append(lines, resultLine{Key: key, Text: fmt.Sprintf("Couldn't move %s to %s: %v", key, act.Status, err)})
-			case !ok:
-				lines = append(lines, resultLine{Key: key, Text: fmt.Sprintf("Couldn't move %s to %s: Jira has no transition to that status from %s", key, act.Status, act.From)})
+				fail(act.Key, "Couldn't move %s to %s: %v", act.Key, act.Status, err)
+			case !moved:
+				fail(act.Key, "Couldn't move %s to %s: Jira has no transition to that status from %s", act.Key, act.Status, act.From)
 			default:
-				from := act.From
-				if from == "" {
-					from = "To Do"
-				}
-				lines = append(lines, resultLine{OK: true, Key: key, Text: fmt.Sprintf("Moved %s from %s to %s", key, from, act.Status)})
+				ok(act.Key, "Moved %s from %s to %s", act.Key, act.From, act.Status)
 			}
-
-		case review.Tag:
-			if key == "" || failedGroup[act.GroupID] {
-				lines = append(lines, resultLine{Text: fmt.Sprintf("Skipped tagging %d Toggl entries because the task wasn't created", len(act.EntryIDs))})
-				continue
-			}
-			desc := strings.ReplaceAll(act.NewDesc, review.KeyPlaceholder, key)
-			tg, err := a.togglClient()
-			if err != nil {
-				lines = append(lines, resultLine{Key: key, Text: "Couldn't tag Toggl entries: " + err.Error()})
-				continue
-			}
-			failed, err := tg.SetDescription(workspace, act.EntryIDs, desc)
-			ok := len(act.EntryIDs) - len(failed)
-			if ok > 0 {
-				lines = append(lines, resultLine{OK: true, Key: key, Text: fmt.Sprintf("Tagged %s of Toggl time as \"%s\"", entriesText(ok, act.Duration, len(act.EntryIDs)), desc)})
-			}
-			if len(failed) > 0 {
-				msg := ""
-				for _, m := range failed {
-					msg = m
-					break
-				}
-				if err != nil {
-					msg = err.Error()
-				}
-				lines = append(lines, resultLine{Key: key, Text: fmt.Sprintf("Couldn't tag %d Toggl entries as \"%s\": %s", len(failed), desc, msg)})
-			}
+		}
+	}
+	if resend {
+		sent, failed := a.sendWorklogs(jc)
+		if sent > 0 {
+			ok("", "Logged %d %s in Jira", sent, plural(sent, "entry", "entries"))
+		}
+		if failed > 0 {
+			fail("", "%d %s couldn't be logged in Jira yet; Clockwork will keep trying", failed, plural(failed, "entry", "entries"))
 		}
 	}
 	return lines
-}
-
-func entriesText(ok int, d time.Duration, total int) string {
-	if ok == total {
-		return fmt.Sprintf("%s (%d %s)", formatDuration(d), ok, plural(ok, "entry", "entries"))
-	}
-	return fmt.Sprintf("%d %s", ok, plural(ok, "entry", "entries"))
 }
 
 func plural(n int, one, many string) string {
@@ -413,28 +428,4 @@ func plural(n int, one, many string) string {
 		return one
 	}
 	return many
-}
-
-// isMe reports whether a Jira display name is the signed-in user's.
-func (a *app) isMe(jc config.Jira, name string) bool {
-	me := a.myName(jc)
-	return me != "" && me == name
-}
-
-// myName returns (and remembers) the signed-in user's Jira display name.
-func (a *app) myName(jc config.Jira) string {
-	a.mu.Lock()
-	name := a.me
-	a.mu.Unlock()
-	if name != "" {
-		return name
-	}
-	name, err := a.newJira(jc).Myself()
-	if err != nil {
-		return ""
-	}
-	a.mu.Lock()
-	a.me = name
-	a.mu.Unlock()
-	return name
 }

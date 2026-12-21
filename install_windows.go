@@ -180,7 +180,7 @@ func writeShortcut(link, target string) (err error) {
 	for name, val := range map[string]string{
 		"TargetPath":       target,
 		"WorkingDirectory": filepath.Dir(target),
-		"Description":      "Start Toggl timers from your Jira tasks",
+		"Description":      "Track time on your Jira tasks",
 		"IconLocation":     target + ",0",
 	} {
 		if _, err := oleutil.PutProperty(sc, name, val); err != nil {
