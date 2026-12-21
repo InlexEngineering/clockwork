@@ -176,3 +176,43 @@ func TestWorkingHours(t *testing.T) {
 		t.Errorf("code = %d", rec.Code)
 	}
 }
+
+func TestCalendarEditPopup(t *testing.T) {
+	a, fj, e1, e2 := reviewApp(t)
+	h := a.routes()
+	edit := func(kv ...string) (int, string) {
+		form := url.Values{"day": {"2026-12-21"}}
+		for i := 0; i < len(kv); i += 2 {
+			form.Set(kv[i], kv[i+1])
+		}
+		rec := post(t, h, "/calendar/edit", form, here)
+		return rec.Code, rec.Body.String()
+	}
+	// Saving with nothing changed does nothing.
+	if code, _ := edit("id", id(e1), "task", "ENG-319", "start", "09:00", "end", "10:30"); code != http.StatusSeeOther || len(fj.worklogs) != 0 {
+		t.Errorf("code = %d, worklogs = %v", code, fj.worklogs)
+	}
+	// A mistake opens the popup again with what was typed.
+	code, body := edit("id", id(e1), "task", "ENG-319", "start", "09:00", "end", "08:30")
+	if code != http.StatusBadRequest || !strings.Contains(body, `data-open="`+id(e1)+`"`) || !strings.Contains(body, `name="end" value="08:30"`) || !strings.Contains(body, "at least a minute after it starts") {
+		t.Errorf("code = %d\n%s", code, body)
+	}
+	if code, _ := edit("id", id(e1), "task", "ENG-319", "start", "09:15", "end", "10:30"); code != http.StatusSeeOther || strings.Join(fj.worklogs, ",") != "update ENG-319 w100 09:15 1h 15m" {
+		t.Errorf("code = %d, worklogs = %v", code, fj.worklogs)
+	}
+	edit("id", id(e2), "task", "ENG-319", "start", "11:00", "end", "12:00")
+	if got, _ := a.store.Get(e2); got.Key != "ENG-319" {
+		t.Errorf("entry should have moved: %+v", got)
+	}
+	edit("id", id(e1), "delete", "1")
+	if _, err := a.store.Get(e1); err == nil {
+		t.Error("entry should be gone")
+	}
+	if last := fj.worklogs[len(fj.worklogs)-1]; last != "delete ENG-319 w100" {
+		t.Errorf("last worklog call = %s", last)
+	}
+	n := len(fj.worklogs)
+	if code, _ := edit("id", "999", "delete", "1"); code != http.StatusSeeOther || len(fj.worklogs) != n {
+		t.Error("an entry that is gone should change nothing")
+	}
+}

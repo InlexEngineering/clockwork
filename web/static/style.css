@@ -360,3 +360,8 @@ button.caladd:hover { border-color: var(--accent); }
 .caltrack { user-select: none; }
 .calnew { position: absolute; left: 0; right: 2px; z-index: 2; border-radius: 5px; background: color-mix(in srgb, var(--accent) 30%, transparent); border: 1px solid var(--accent); pointer-events: none; }
 .calnew span { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 3px 10px; border-radius: 4px; background: var(--text); color: var(--bg); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calspan.three { grid-template-columns: 1fr 1fr auto; align-items: end; }
+.calspan output { padding: 7px 4px; min-width: 64px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.caldialog .hint { margin: -6px 0 12px; }
+.calbuttons a { font-size: 14px; }
+button.caldelete { margin-left: auto; color: var(--err); }

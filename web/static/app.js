@@ -347,7 +347,7 @@ var ClockworkFold = (function () {
     try { sessionStorage.setItem(SKEY, JSON.stringify({ day: cal.dataset.day, top: scroll.scrollTop })); } catch (e) {}
   }
   document.addEventListener("submit", function (e) {
-    if (/\/calendar\/(add|move)$/.test(e.target.action)) keepScroll();
+    if (/\/calendar\/(add|edit|move)$/.test(e.target.action)) keepScroll();
   });
   // Coming back with the Back button must not show times from before a change.
   window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
@@ -491,9 +491,58 @@ var ClockworkFold = (function () {
     });
     b.el.addEventListener("pointercancel", cancel);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !saving) cancel(); });
-    // Letting go after a drag must not open Review.
-    b.el.addEventListener("click", function (e) { if (dragged || saving) { e.preventDefault(); dragged = false; } });
+    // A click opens the popup, but letting go after a drag must not.
+    b.el.addEventListener("click", function (e) { 
+      if (dragged || saving) { e.preventDefault(); dragged = false; return; }
+      if (e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      edit(b.el, false);
+    });
   });
+
+  // Clicking an entry edits it in a popup. keep leaves what was typed, after
+  // the server found a problem with it.
+  var editor = document.getElementById("caledit");
+  var fields = editor.querySelector("form").elements;
+  var del = document.getElementById("caldelete");
+  function edit(el, keep) {
+    var running = el.classList.contains("is-running");
+    if (!keep) {
+      fields.id.value = el.dataset.id;
+      fields.task.value = el.dataset.key;
+      fields.start.value = el.dataset.start;
+      fields.end.value = el.dataset.end;
+      editor.querySelectorAll(".bad").forEach(function (p) { p.remove(); });
+    }
+    document.getElementById("caleditwhat").textContent = el.querySelector(".calwhat").textContent;
+    document.getElementById("caleditreview").href = el.href;
+    document.getElementById("caleditend").hidden = running;
+    fields.end.disabled = running;
+    del.hidden = running; // stop the timer first
+    del.textContent = "Delete";
+    delete del.dataset.sure;
+    showLength();
+    editor.showModal();
+  }
+  function showLength() {
+    function minutes(v) { var p = v.split(":"); return p.length < 2 ? NaN : p[0] * 60 + Number(p[1]); }
+    var m = fields.end.disabled ? NaN : minutes(fields.end.value) - minutes(fields.start.value);
+    document.getElementById("caleditlen").textContent = fields.end.disabled ? "running" : m > 0 ? lengthText(m * 60) : "";
+  }
+  fields.start.addEventListener("input", showLength);
+  fields.end.addEventListener("input", showLength);
+  document.getElementById("caleditcancel").addEventListener("click", function () { editor.close(); });
+  // Deleting also removes the worklog in Jira, so it takes a second click.
+  del.addEventListener("click", function (e) {
+    if (del.dataset.sure) return;
+    e.preventDefault();
+    del.dataset.sure = "1";
+    del.textContent = "Really delete?";
+  });
+  if (editor.dataset.open) {
+    var was = track.querySelector('.calblock[data-id="' + Number(editor.dataset.open) + '"]');
+    if (was) edit(was, true);
+  }
 
   // Dragging across empty space draws a new block, between the entries either
   // side and no later than now, then asks which task it is for.

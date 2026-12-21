@@ -39,8 +39,8 @@ in step.
 time, coloured by epic. Use the arrows, **Today** or the date box to change day, and **+** and **−**
 to zoom. To add time you didn't track, drag across an empty space or point at it and click the **+**,
 then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
-Jira is updated when you let go, and **Undo** puts it back. Click a block to change anything else in
-Review. Set your **working hours** in Setup to have them stand out on the timeline.
+Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
+task or times, or delete it, in a small popup. Set your **working hours** in Setup to have them stand out on the timeline.
 
 **Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no
 time logged in that time, longest-neglected first, each with an **On Hold** button. "Last tracked"

@@ -38,6 +38,16 @@ type calendarPage struct {
 	// The add form, filled in and open again after a problem.
 	Add        review.Form
 	AddProblem string
+
+	// The edit popup, likewise.
+	Edit calendarEdit
+}
+
+// calendarEdit is what was typed in the edit popup, and what was wrong.
+type calendarEdit struct {
+	ID int64
+	review.EntryEdit
+	Problem string
 }
 
 func (a *app) calendarPageFor(d *reviewData) calendarPage {
@@ -124,6 +134,55 @@ func (a *app) handleCalendarAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	a.setFlash(a.applyText(jc, actions))
 	http.Redirect(w, r, "/calendar?day="+d.Day.Format("2006-01-02"), http.StatusSeeOther)
+}
+
+// handleCalendarEdit saves or deletes one entry from the popup, with the same
+// checks as editing it on the Review screen.
+func (a *app) handleCalendarEdit(w http.ResponseWriter, r *http.Request) {
+	jc, err := config.LoadJira()
+	if err != nil || !jc.Complete() {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
+	r.ParseForm()
+	day := parseDay(r.PostForm.Get("day"), a.now())
+	d, err := a.loadReview(jc, day)
+	if err != nil {
+		a.render(w, "calendar.html", calendarPage{Version: version, Day: day, Error: err.Error()})
+		return
+	}
+	back := "/calendar?day=" + d.Day.Format("2006-01-02")
+	id, _ := strconv.ParseInt(r.PostForm.Get("id"), 10, 64)
+	found := false
+	for _, g := range d.Groups {
+		for _, e := range g.Entries {
+			found = found || e.ID == id && !e.Away()
+		}
+	}
+	if !found {
+		a.setFlash("error", "That entry can't be changed here any more. Nothing was changed.")
+		http.Redirect(w, r, back, http.StatusSeeOther)
+		return
+	}
+	ed := review.EntryEdit{
+		Start:  r.PostForm.Get("start"),
+		End:    r.PostForm.Get("end"),
+		Key:    r.PostForm.Get("task"),
+		Delete: r.PostForm.Get("delete") != "",
+	}
+	f := review.Form{Entries: map[int64]review.EntryEdit{id: ed}}
+	actions, problems := review.Plan(d.Day, d.Groups, f, d.Lookup, a.now())
+	for _, problem := range problems { // at most one: only one entry was sent
+		p := a.calendarPageFor(d)
+		p.Edit = calendarEdit{ID: id, EntryEdit: ed, Problem: problem}
+		w.WriteHeader(http.StatusBadRequest)
+		a.render(w, "calendar.html", p)
+		return
+	}
+	if len(actions) > 0 {
+		a.setFlash(a.applyText(jc, actions))
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 // calendarUndo is the times an entry had before it was dragged, in seconds
