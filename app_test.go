@@ -91,7 +91,7 @@ func (f *fakeJira) MyLastWorklogs(since time.Time) (map[string]time.Time, error)
 // clock is a settable time for tests.
 type clock struct{ t time.Time }
 
-func (c *clock) now() time.Time            { return c.t }
+func (c *clock) now() time.Time                { return c.t }
 func (c *clock) add(d time.Duration) time.Time { c.t = c.t.Add(d); return c.t }
 
 func testApp(t *testing.T) (*app, *fakeJira, *clock) {
