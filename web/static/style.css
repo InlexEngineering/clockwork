@@ -129,9 +129,54 @@ button.big { padding: 9px 22px; width: auto; font-size: 15px; }
 /* Stale */
 .tasks.stale .ctx { display: block; color: var(--muted); font-size: 12px; }
 .tasks.stale .last { color: var(--muted); font-size: 13px; white-space: nowrap; }
-button.hold { font: inherit; font-size: 13px; margin-left: 8px; background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+button.hold { font: inherit; font-size: 13px; background: var(--card); border: 1px solid var(--line); color: var(--text); padding: 4px 10px; border-radius: 6px; cursor: pointer; }
 button.hold:hover { border-color: var(--warn); color: var(--warn); }
 .hint { color: var(--muted); font-size: 13px; margin-top: 16px; }
 
 /* Update banner */
 .flash.update { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #e7f0fd; color: var(--text); }
+
+/* Review: week chart and day breakdown */
+:root { --series-1: #257de0; --series-2: #f47230; }
+@media (prefers-color-scheme: dark) { :root { --series-1: #338ced; --series-2: #e76624; } }
+.card.charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(220px, 2fr); gap: 24px; margin-bottom: 20px; }
+@media (max-width: 860px) { .card.charts { grid-template-columns: 1fr; } }
+.charts h2 { font-size: 15px; margin: 0 0 8px; }
+.charts .muted { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.charthead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend .sw.s-tagged { background: var(--series-1); }
+.legend .sw.s-untagged { background: var(--series-2); }
+svg.week { width: 100%; height: auto; display: block; overflow: visible; }
+svg.week .s-tagged { fill: var(--series-1); }
+svg.week .s-untagged { fill: var(--series-2); }
+svg.week .grid { stroke: var(--line); stroke-dasharray: 3 3; }
+svg.week .base { stroke: var(--line); }
+svg.week .axis { fill: var(--muted); font-size: 11px; }
+svg.week .val { fill: var(--text); font-size: 12px; font-weight: 600; }
+svg.week .day { fill: var(--muted); font-size: 12px; }
+svg.week .hit { fill: transparent; }
+svg.week .daylink:hover .hit { fill: var(--bg); }
+svg.week .daylink.sel .hit { fill: var(--bg); }
+svg.week .daylink.sel .day { fill: var(--text); font-weight: 700; }
+svg.week .daylink.future .day { opacity: .5; }
+svg.week .daylink:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+ul.shares { list-style: none; margin: 0; padding: 0; }
+ul.shares li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 56px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+ul.shares .sname { color: var(--text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ul.shares .sname:hover { text-decoration: underline; }
+ul.shares .sbar { width: 100%; height: 10px; }
+ul.shares .sbar rect { fill: var(--muted); opacity: .55; }
+ul.shares .sval { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Collapsible groups (Today, Stale) */
+.group header .fold { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.group header .fold h2 { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group header .fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.chev { width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: 0 4px 3px 2px; transition: transform .15s; flex: none; }
+.collapsible.folded .chev { transform: rotate(-45deg); margin-bottom: 0; }
+body:not(.searching) .collapsible.folded > :not(header) { display: none; }
+.collapsible.folded header { border-bottom: 0; }
+.tasks.stale li { grid-template-columns: 90px minmax(0, 1fr) auto 145px auto; }
+.tasks.stale .last { text-align: right; }

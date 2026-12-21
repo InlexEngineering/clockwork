@@ -23,6 +23,8 @@ type reviewData struct {
 	Workspace int64
 	Total     time.Duration
 	Problems  []string // things that went wrong while loading
+	Week      review.Week
+	Breakdown []review.Share
 }
 
 // loadReview reads the day's entries from Toggl Desktop and the matching
@@ -32,20 +34,22 @@ func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 	now := a.now()
 	start := startOfDay(day)
 	end := start.AddDate(0, 0, 1)
-	snap, err := a.readDB(start, now)
+	weekStart := review.WeekStart(start)
+	snap, err := a.readDB(weekStart, now)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't read Toggl Desktop's data: %s", dbErrorText(err))
 	}
 	a.adoptToken(snap.APIToken)
 	var entries []toggldesktop.Entry
 	for _, e := range snap.Entries {
-		if e.Start.Before(end) {
+		if !e.Start.Before(start) && e.Start.Before(end) {
 			entries = append(entries, e)
 		}
 	}
 	d := &reviewData{
 		Day:       start,
 		Groups:    review.Build(entries),
+		Week:      review.BuildWeek(snap.Entries, weekStart, start, now),
 		Workspace: snap.WorkspaceID,
 		Lookup: review.Lookup{
 			Candidates: map[string][]jira.Issue{},
@@ -96,6 +100,7 @@ func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 			d.Lookup.Issues[is.Key] = is
 		}
 	}
+	d.Breakdown = review.Breakdown(d.Groups)
 	return d, nil
 }
 

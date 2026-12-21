@@ -3,17 +3,19 @@
 Clockwork is a small app for Inlex engineers that connects Toggl time to Jira tasks.
 It runs on your own Windows PC and opens in your browser.
 
-**Today** (works now): see your open Jira tasks grouped by Engineering Project (EP) and press
+**Today**: see your open Jira tasks grouped by Engineering Project (EP) and press
 **Start** to begin a Toggl timer on that task. The timer goes on the EP's Toggl project with the
 description `<KEY> <task title>`, and the task moves to In Progress. You can also create a new task
 under an epic and start it in one go.
 
 Each EP group shows its **roadmap** column from the EP project (Now, Closing, Next, Later, Done),
 and groups are ordered by it, Now first. Roadmap chips under the status filter hide or show whole
-columns; both choices are remembered in your browser. The roadmap is read from the EP ideas' "Roadmap"
+columns; both choices are remembered in your browser. Click a group's title to fold it away
+(also remembered; Stale groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
 field (read only) and refreshed with the task list.
 
-**Review** (end of day, or any earlier day): your Toggl time grouped by EP. For each EP, pick the task
+**Review** (end of day, or any earlier day): a chart of the week's tracked hours per day (tagged with a
+task or not; click a day to review it) and a breakdown of the chosen day, then your Toggl time grouped by EP. For each EP, pick the task
 the time was for (or create one) and optionally move it to In Progress, On Hold or Done. Entries
 already tagged with a key show as matched, and you can update their status too. A preview lists
 every change before anything happens. Then one **Apply** makes the Jira changes first, and tags the
@@ -21,7 +23,7 @@ untagged Toggl entries `<KEY> <description>` (or `<KEY> <task title>` if they ha
 using Toggl's bulk edit: one API call per distinct description. Running and unsynced entries are
 left alone.
 
-**Stale**: your open tasks that are older than 14 days (or 7 or 30) and have had no Toggl time in
+**Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no Toggl time in
 that time, longest-neglected first, each with an **On Hold** button. "Last tracked" comes from
 Toggl Desktop's own history (about 8 weeks), counting any entry whose description starts with the
 task's key, so it makes no API calls and works whether the timer was started from Clockwork or

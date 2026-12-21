@@ -68,3 +68,16 @@ func TestParseDays(t *testing.T) {
 		}
 	}
 }
+
+func TestGroupsByEpic(t *testing.T) {
+	items := []Item{
+		{Issue: jira.Issue{Key: "AB-1"}},
+		{Issue: jira.Issue{Key: "AB-2", ParentKey: "AB-9", ParentIsEpic: true, ParentSummary: "EP-82 Pump upgrade"}},
+		{Issue: jira.Issue{Key: "AB-3", ParentKey: "CD-1", ParentIsEpic: true, ParentSummary: "EP-5 Docs"}},
+		{Issue: jira.Issue{Key: "AB-4", ParentKey: "AB-9", ParentIsEpic: true, ParentSummary: "EP-82 Pump upgrade"}},
+	}
+	g := group(items)
+	if len(g) != 3 || g[0].Title != "EP-82 Pump upgrade" || len(g[0].Items) != 2 || g[1].Title != "EP-5 Docs" || g[2].ID != "none" {
+		t.Fatalf("%+v", g)
+	}
+}

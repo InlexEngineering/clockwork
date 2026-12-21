@@ -54,6 +54,7 @@
   function apply() {
     var q = search.value.trim().toLowerCase();
     var any = false;
+    document.body.classList.toggle("searching", q !== "");
     chips.forEach(function (c) {
       var on = !hidden[c.dataset.status];
       c.classList.toggle("on", on);
@@ -125,4 +126,31 @@
     }).catch(function () { if (tries < 60) setTimeout(poll, 1000); });
   }
   setTimeout(poll, 1500);
+})();
+
+// Collapsible groups on Today and Stale: click a group's title to fold it.
+// Folded groups are remembered per page in this browser.
+(function () {
+  var groups = document.querySelectorAll("section.collapsible");
+  if (!groups.length) return;
+  var KEY = "clockwork.folded." + location.pathname;
+  var folded = {};
+  try { (JSON.parse(localStorage.getItem(KEY)) || []).forEach(function (id) { folded[id] = true; }); } catch (e) {}
+  function set(g, on) {
+    g.classList.toggle("folded", on);
+    var b = g.querySelector("button.fold");
+    if (b) b.setAttribute("aria-expanded", on ? "false" : "true");
+  }
+  groups.forEach(function (g) {
+    // The group with the running timer always starts open.
+    set(g, !!folded[g.id] && !g.querySelector("li.is-running"));
+    var b = g.querySelector("button.fold");
+    if (!b) return;
+    b.addEventListener("click", function () {
+      var on = !g.classList.contains("folded");
+      set(g, on);
+      if (on) folded[g.id] = true; else delete folded[g.id];
+      try { localStorage.setItem(KEY, JSON.stringify(Object.keys(folded))); } catch (e) {}
+    });
+  });
 })();

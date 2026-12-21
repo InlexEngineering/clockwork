@@ -13,6 +13,8 @@
   {{if .Error}}<div class="flash error">{{.Error}}</div>{{end}}
   {{range .Data.Problems}}<div class="flash error">{{.}}</div>{{end}}
 
+  {{template "weekchart" .}}
+
   {{if .Data.Groups}}
   <p class="lead">Tracked <strong>{{dur .Data.Total}}</strong>. For each EP, pick the task the time was for and, if you like, update its status. Nothing changes until you've previewed and applied.</p>
 
@@ -94,4 +96,47 @@
 <ul class="entries">
   {{range .Entries}}<li><span class="when">{{.Start.Local.Format "3:04 pm"}}</span><span class="edesc">{{if .Description}}{{.Description}}{{else}}<em>no description</em>{{end}}</span><span class="edur">{{if .Running}}running{{else}}{{dur .Duration}}{{end}}</span></li>{{end}}
 </ul>
+{{end}}
+
+{{define "weekchart"}}{{$w := .Data.Week}}{{$p := .}}
+<section class="card charts">
+  <div class="weekcol">
+    <div class="charthead">
+      <h2>Week of {{(index $w.Days 0).Date.Format "2 Jan"}} <span class="muted">{{with dur $w.Total}}{{.}}{{else}}nothing yet{{end}}</span></h2>
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw s-tagged"></i>Tagged with a task</span>
+        <span><i class="sw s-untagged"></i>Not tagged</span>
+      </div>
+    </div>
+    <svg class="week" viewBox="0 0 {{$w.Width}} {{$w.Height}}" role="img" aria-label="Hours tracked each day this week">
+      <line class="grid" x1="0" x2="{{$w.Width}}" y1="{{$w.GridY}}" y2="{{$w.GridY}}"></line>
+      <text class="axis" x="{{$w.Width}}" y="{{$w.GridY}}" dy="-4" text-anchor="end">{{dur $w.ScaleTop}}</text>
+      <line class="base" x1="0" x2="{{$w.Width}}" y1="{{$w.Baseline}}" y2="{{$w.Baseline}}"></line>
+      {{range $w.Days}}
+      <a href="/review?day={{.Date.Format "2006-01-02"}}" class="daylink{{if .Selected}} sel{{end}}{{if .Future}} future{{end}}">
+        <title>{{.Date.Format "Mon 2 Jan"}}: {{with dur .Total}}{{.}}{{else}}nothing tracked{{end}}{{if .Total}} ({{dur .Tagged}} tagged, {{dur .Untagged}} not tagged){{end}}</title>
+        <rect class="hit" x="{{.X}}" y="0" width="{{$w.BarWidth}}" height="{{$w.Height}}"></rect>
+        {{if .TaggedD}}<path class="s-tagged" d="{{.TaggedD}}"></path>{{end}}
+        {{if .UntaggedD}}<path class="s-untagged" d="{{.UntaggedD}}"></path>{{end}}
+        {{if .Total}}<text class="val" x="{{.X}}" dx="22" y="{{.LabelY}}" text-anchor="middle">{{dur .Total}}</text>{{end}}
+        <text class="day" x="{{.X}}" dx="22" y="{{$w.Baseline}}" dy="20" text-anchor="middle">{{.Date.Format "Mon 2"}}</text>
+      </a>
+      {{end}}
+    </svg>
+  </div>
+  {{if .Data.Breakdown}}
+  <div class="splitcol">
+    <h2>{{if .IsToday}}Today{{else}}{{.Data.Day.Format "Monday"}}{{end}} at a glance</h2>
+    <ul class="shares">
+      {{range .Data.Breakdown}}
+      <li>
+        <a href="#{{.ID}}" class="sname" title="{{.Title}}">{{.Title}}</a>
+        <svg class="sbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="1" width="{{printf "%.1f" .Width}}" height="8" rx="2"></rect></svg>
+        <span class="sval">{{dur .Total}}</span>
+      </li>
+      {{end}}
+    </ul>
+  </div>
+  {{end}}
+</section>
 {{end}}
