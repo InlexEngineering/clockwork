@@ -27,30 +27,52 @@
   </section>
 
   <div class="summary">
-    <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong></span>
-    <form method="post" action="/refresh" class="inline"><button class="link">Refresh from Jira</button></form>
+    <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
+      {{template "help" "Today lists your open Jira tasks, grouped by Engineering Project (EP). Start begins a Toggl timer on the EP's Toggl project, named after the task's key and title, and moves the task to In Progress. Times are what Toggl Desktop has tracked today against each task's key."}}</span>
+    <form method="post" action="/refresh" class="inline"><button class="link" title="Jira is re-read every 30 seconds anyway. This forces it now.">Refresh from Jira</button></form>
   </div>
 
   {{if .Statuses}}
   <div class="filters" id="filters" hidden>
-    <span class="flabel">Show:</span>
+    <span class="flabel">Status:</span>
     {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
+    <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span>
+    {{template "help" "Click a status to hide or show its tasks. All and None switch every status at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
     <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
   </div>
   {{if gt (len .Roadmaps) 1}}
   <div class="filters" id="roadmapfilters" hidden>
     <span class="flabel">Roadmap:</span>
-    {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
+    {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}
+    <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span>
+    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Hide the columns you aren't working on. Clockwork only reads the roadmap, it never changes it."}}
   </div>
   {{end}}
+  <div class="viewbar" id="viewbar" hidden>
+    {{if gt (len .Roadmaps) 1}}
+    <span class="flabel">Group by:</span>
+    <span class="seg" role="group" aria-label="Group by">
+      <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>
+    </span>
+    {{template "help" "EP shows one box per Engineering Project, ordered by roadmap column. Roadmap puts the EPs under a heading for each roadmap column, and each heading folds away too."}}
+    {{end}}
+    <span class="folds">
+      <button type="button" class="link" data-fold="expand">Expand all</button> ·
+      <button type="button" class="link" data-fold="collapse">Collapse all</button>
+      <span class="rmonly" hidden>· <button type="button" class="link" data-fold="eps">Collapse EPs only</button></span>
+    </span>
+  </div>
   <p class="empty" id="nomatch" hidden>No tasks match these filters.</p>
   {{end}}
 
   {{$jira := .JiraURL}}{{$runningKey := .Screen.RunningKey}}
+  <div id="groups">
   {{range .Screen.Groups}}{{if .Tasks}}
   <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
     <header>
       <button type="button" class="fold" aria-expanded="true" aria-controls="{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
+      {{if ne .EP 0}}<a class="jlink" href="{{call $jira (printf "EP-%d" .EP)}}" target="_blank" rel="noopener" data-ep="{{.EP}}" aria-label="Open EP-{{.EP}} in Jira">Jira<span aria-hidden="true"> ↗</span></a>
+      {{else}}{{range .Epics}}<a class="jlink" href="{{call $jira .Key}}" target="_blank" rel="noopener" title="Open epic {{.Key}} in Jira">{{.Key}}<span aria-hidden="true"> ↗</span></a>{{end}}{{end}}
       {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
       <span class="gtime">{{dur .Today}}</span>
       {{if and (ne .EP 0) (eq .TogglProjectID 0)}}<span class="warn" title="Timers will start with no Toggl project">No Toggl project</span>{{end}}
@@ -71,6 +93,7 @@
     {{if .Epics}}{{template "newtask" .}}{{end}}
   </section>
   {{end}}{{end}}
+  </div>
 
   {{if .HasEmpty}}
   <details class="empty-groups">

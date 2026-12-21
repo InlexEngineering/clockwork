@@ -2,7 +2,7 @@
 {{template "nav" "review"}}
 <main>
   <div class="dayhead">
-    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}</h1>
+    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}{{template "help" "Review is for the end of the day (or any earlier day). Your Toggl time is grouped by EP. For each EP, pick the Jira task the time was for and, if you like, move it to a new status. Preview shows every change first; nothing happens in Jira or Toggl until you press Apply. Use the arrows or the date box to review another day."}}</h1>
     <form method="get" action="/review" class="daynav">
       {{if .Prev}}<a href="/review?day={{.Prev}}" title="Previous day">‹</a>{{end}}
       <input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit">
@@ -107,6 +107,7 @@
         <span><i class="sw s-tagged"></i>Tagged with a task</span>
         <span><i class="sw s-untagged"></i>Not tagged</span>
       </div>
+      {{template "help" "Hours tracked each day this week. Blue is time already tagged with a Jira key (its description starts with one), orange is time that isn't yet. Click a day to review it."}}
     </div>
     <svg class="week" viewBox="0 0 {{$w.Width}} {{$w.Height}}" role="img" aria-label="Hours tracked each day this week">
       <line class="grid" x1="0" x2="{{$w.Width}}" y1="{{$w.GridY}}" y2="{{$w.GridY}}"></line>

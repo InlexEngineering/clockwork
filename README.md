@@ -12,7 +12,14 @@ Each EP group shows its **roadmap** column from the EP project (Now, Closing, Ne
 and groups are ordered by it, Now first. Roadmap chips under the status filter hide or show whole
 columns; both choices are remembered in your browser. Click a group's title to fold it away
 (also remembered; Stale groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
-field (read only) and refreshed with the task list.
+field (read only) and refreshed with the task list. Each filter row has **All** and **None**, and
+**Group by Roadmap** puts the EPs under a foldable heading per roadmap column, with **Expand all**,
+**Collapse all** and **Collapse EPs only** (and per-column expand/collapse). Each EP has a **Jira**
+link; hovering it shows the EP's description and how far its delivery epics have got (done / in
+progress / to do, counted from their child issues), read from Jira when first needed.
+
+The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
+marks explain each part of a page.
 
 **Review** (end of day, or any earlier day): a chart of the week's tracked hours per day (tagged with a
 task or not; click a day to review it) and a breakdown of the chosen day, then your Toggl time grouped by EP. For each EP, pick the task

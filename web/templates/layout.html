@@ -8,6 +8,7 @@
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <meta name="theme-color" content="#1f6feb">
+<script src="/static/theme.js"></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
@@ -21,9 +22,12 @@
     <a href="/review" class="{{if eq . "review"}}active{{end}}">Review</a>
     <a href="/stale" class="{{if eq . "stale"}}active{{end}}">Stale</a>
   </nav>
+  <button type="button" class="theme" id="theme" title="Theme: follows Windows" aria-label="Theme" hidden><span class="ticon" aria-hidden="true"></span><span class="tname">Auto</span></button>
   <a class="settings" href="/setup">Setup</a>
 </header>
 {{end}}
+
+{{define "help"}}<span class="help" tabindex="0" role="button" aria-label="Help"><span class="q" aria-hidden="true">?</span><span class="tip" role="tooltip">{{.}}</span></span>{{end}}
 
 {{define "foot"}}
 </body>

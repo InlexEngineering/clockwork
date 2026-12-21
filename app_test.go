@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -25,6 +26,7 @@ type fakeJira struct {
 	byKey        []jira.Issue
 	noTransition bool
 	roadmap      map[int]string
+	infoCalls    int
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -42,9 +44,16 @@ func (f *fakeJira) OpenChildren(epicKeys []string) ([]jira.Issue, error) {
 }
 
 func (f *fakeJira) EPRoadmap() (map[int]string, error) { return f.roadmap, nil }
-func (f *fakeJira) Myself() (string, error)            { return "Test User", nil }
-func (f *fakeJira) MyOpenWork() ([]jira.Issue, error)  { return f.issues, nil }
-func (f *fakeJira) URL(k string) string                { return "https://example.atlassian.net/browse/" + k }
+func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
+	f.infoCalls++
+	return jira.EPInfo{Key: fmt.Sprintf("EP-%d", ep), Summary: "Made-up project", Status: "Inbox",
+		Description: "First line\nSecond <line>",
+		Epics:       []jira.DeliveryEpic{{Key: "ENG-1", Summary: "EP-82 Widget", Status: "In Progress", Done: 2, InProgress: 1, ToDo: 1}},
+		Done:        2, InProgress: 1, ToDo: 1}, nil
+}
+func (f *fakeJira) Myself() (string, error)           { return "Test User", nil }
+func (f *fakeJira) MyOpenWork() ([]jira.Issue, error) { return f.issues, nil }
+func (f *fakeJira) URL(k string) string               { return "https://example.atlassian.net/browse/" + k }
 func (f *fakeJira) CreateTask(e jira.Issue, s string) (string, error) {
 	f.created = append(f.created, e.Key+":"+s)
 	return "ENG-999", nil
