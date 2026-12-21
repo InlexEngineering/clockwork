@@ -264,3 +264,24 @@ h1 .help { margin-left: 8px; }
 .epepics .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .epopen { display: inline-block; margin-top: 2px; }
 .rmbody .group .roadmap { display: none; }
+
+/* Team */
+.muted { color: var(--muted); font-weight: 400; }
+.card h2 .muted { margin-left: 6px; }
+.tablewrap { overflow-x: auto; }
+.teamtable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.teamtable th, .teamtable td { padding: 6px 8px; text-align: right; border-top: 1px solid var(--line); white-space: nowrap; }
+.teamtable thead th { border-top: 0; color: var(--muted); font-weight: 500; font-size: 13px; }
+.teamtable th[scope=row] { text-align: left; font-weight: 500; }
+.teamtable td { color: var(--muted); }
+.teamtable .tot { color: var(--text); font-weight: 600; }
+.teamtable tfoot th, .teamtable tfoot td { font-weight: 600; color: var(--text); }
+ul.shares.team li { grid-template-columns: minmax(140px, 260px) 1fr 64px; }
+ul.shares.team .sname a { color: var(--text); text-decoration: none; }
+ul.shares.team .who { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-top: -2px; }
+.teamtasks { list-style: none; margin: 0; padding: 0; }
+.teamtasks li { grid-template-columns: 90px 1fr auto 64px; padding: 8px 0; }
+.teamtasks .who { color: var(--muted); font-size: 13px; }
+.entries.edit .away-note { grid-column: 2 / -1; }
+.teamtable thead th:first-child { text-align: left; }
+.daynav a.refresh { font-size: 14px; margin-left: 8px; }

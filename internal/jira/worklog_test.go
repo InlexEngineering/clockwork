@@ -98,3 +98,43 @@ func TestUpdateAndDeleteWorklog(t *testing.T) {
 		t.Fatalf("calls = %v", calls)
 	}
 }
+
+func TestTeamWorklogs(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rest/api/3/search/jql":
+			var req map[string]any
+			json.NewDecoder(r.Body).Decode(&req)
+			if req["jql"] != `worklogDate >= "2026-12-21" AND worklogDate < "2026-12-28"` {
+				t.Errorf("jql = %v", req["jql"])
+			}
+			w.Write([]byte(`{"isLast":true,"issues":[
+				{"key":"ENG-1","fields":{"summary":"Docs","project":{"key":"ENG"},
+					"parent":{"key":"ENG-9","fields":{"summary":"EP-82 Pump upgrade","issuetype":{"hierarchyLevel":1}}},
+					"worklog":{"total":2,"worklogs":[
+						{"author":{"displayName":"Sam"},"started":"2026-12-22T09:00:00.000+0800","timeSpentSeconds":3600},
+						{"author":{"displayName":"Sam"},"started":"2026-12-14T09:00:00.000+0800","timeSpentSeconds":3600}]}}},
+				{"key":"ENG-2","fields":{"summary":"Other","project":{"key":"ENG"},"worklog":{"total":21,"worklogs":[]}}}]}`))
+		case "/rest/api/3/issue/ENG-2/worklog":
+			w.Write([]byte(`{"worklogs":[{"author":{"displayName":"Alex"},"started":"2026-12-23T13:00:00.000+0800","timeSpentSeconds":1800}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	perth := time.FixedZone("AWST", 8*3600)
+	from := time.Date(2026, 12, 21, 0, 0, 0, 0, perth)
+	ws, err := New(srv.URL, "a@b.c", "t").TeamWorklogs(from, from.AddDate(0, 0, 7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ws) != 2 {
+		t.Fatalf("worklogs = %+v", ws)
+	}
+	if ws[0].Author != "Sam" || ws[0].ParentSummary != "EP-82 Pump upgrade" || !ws[0].ParentIsEpic || ws[0].Duration != time.Hour {
+		t.Errorf("first = %+v", ws[0])
+	}
+	if ws[1].Author != "Alex" || ws[1].Key != "ENG-2" || ws[1].Duration != 30*time.Minute {
+		t.Errorf("second = %+v", ws[1])
+	}
+}

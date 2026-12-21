@@ -153,3 +153,107 @@ func (c *Client) DeleteWorklog(key, id string) error {
 	}
 	return err
 }
+
+// Worklog is one person's logged time on an issue.
+type Worklog struct {
+	Key           string
+	Summary       string
+	ProjectKey    string
+	ParentKey     string
+	ParentSummary string
+	ParentIsEpic  bool
+	Author        string // display name
+	Started       time.Time
+	Duration      time.Duration
+}
+
+type rawTeamWorklog struct {
+	Author struct {
+		DisplayName string `json:"displayName"`
+	} `json:"author"`
+	Started          string `json:"started"`
+	TimeSpentSeconds int    `json:"timeSpentSeconds"`
+}
+
+// TeamWorklogs returns everyone's worklogs that started in [from, to), on
+// any issue the user can see.
+func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
+	jql := fmt.Sprintf(`worklogDate >= "%s" AND worklogDate < "%s"`, from.Format("2006-01-02"), to.Format("2006-01-02"))
+	var out []Worklog
+	token := ""
+	for page := 0; page < 20; page++ {
+		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "summary", "project", "parent"}}
+		if token != "" {
+			req["nextPageToken"] = token
+		}
+		var resp struct {
+			Issues []struct {
+				Key    string `json:"key"`
+				Fields struct {
+					Summary string `json:"summary"`
+					Project struct {
+						Key string `json:"key"`
+					} `json:"project"`
+					Parent *struct {
+						Key    string `json:"key"`
+						Fields struct {
+							Summary   string `json:"summary"`
+							IssueType struct {
+								HierarchyLevel int `json:"hierarchyLevel"`
+							} `json:"issuetype"`
+						} `json:"fields"`
+					} `json:"parent"`
+					Worklog struct {
+						Total    int              `json:"total"`
+						Worklogs []rawTeamWorklog `json:"worklogs"`
+					} `json:"worklog"`
+				} `json:"fields"`
+			} `json:"issues"`
+			NextPageToken string `json:"nextPageToken"`
+			IsLast        bool   `json:"isLast"`
+		}
+		if err := c.do(http.MethodPost, "/rest/api/3/search/jql", req, &resp); err != nil {
+			return nil, err
+		}
+		for _, is := range resp.Issues {
+			f := is.Fields
+			base := Worklog{Key: is.Key, Summary: f.Summary, ProjectKey: f.Project.Key}
+			if f.Parent != nil {
+				base.ParentKey = f.Parent.Key
+				base.ParentSummary = f.Parent.Fields.Summary
+				base.ParentIsEpic = f.Parent.Fields.IssueType.HierarchyLevel == 1
+			}
+			ws := f.Worklog.Worklogs
+			if f.Worklog.Total > len(ws) {
+				var all struct {
+					Worklogs []rawTeamWorklog `json:"worklogs"`
+				}
+				q := url.Values{
+					"startedAfter":  {fmt.Sprint(from.UnixMilli() - 1)},
+					"startedBefore": {fmt.Sprint(to.UnixMilli())},
+					"maxResults":    {"5000"},
+				}
+				if err := c.do(http.MethodGet, "/rest/api/3/issue/"+is.Key+"/worklog?"+q.Encode(), nil, &all); err != nil {
+					return nil, err
+				}
+				ws = all.Worklogs
+			}
+			for _, w := range ws {
+				t, err := time.Parse(worklogTime, w.Started)
+				if err != nil || t.Before(from) || !t.Before(to) {
+					continue
+				}
+				wl := base
+				wl.Author = w.Author.DisplayName
+				wl.Started = t
+				wl.Duration = time.Duration(w.TimeSpentSeconds) * time.Second
+				out = append(out, wl)
+			}
+		}
+		if resp.IsLast || resp.NextPageToken == "" || len(resp.Issues) == 0 {
+			break
+		}
+		token = resp.NextPageToken
+	}
+	return out, nil
+}

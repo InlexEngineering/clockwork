@@ -30,6 +30,8 @@ type fakeJira struct {
 	worklogErr   error
 	lastWorklogs map[string]time.Time
 	opened       int // times the Clockwork window was brought up
+	team         []jira.Worklog
+	teamCalls    int
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -83,6 +85,10 @@ func (f *fakeJira) UpdateWorklog(key, id string, start time.Time, d time.Duratio
 func (f *fakeJira) DeleteWorklog(key, id string) error {
 	f.worklogs = append(f.worklogs, fmt.Sprintf("delete %s %s", key, id))
 	return nil
+}
+func (f *fakeJira) TeamWorklogs(from, to time.Time) ([]jira.Worklog, error) {
+	f.teamCalls++
+	return f.team, nil
 }
 func (f *fakeJira) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	return f.lastWorklogs, nil

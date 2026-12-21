@@ -62,6 +62,7 @@ type app struct {
 	epInfo    map[int]epInfoEntry // hover cards, by EP number
 	flash     flash
 	activity  activity
+	team      *teamCache // the Team screen's last read from Jira
 }
 
 type jiraAPI interface {
@@ -76,6 +77,7 @@ type jiraAPI interface {
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
 	MyLastWorklogs(since time.Time) (map[string]time.Time, error)
+	TeamWorklogs(from, to time.Time) ([]jira.Worklog, error)
 	URL(key string) string
 }
 
@@ -137,6 +139,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /review/preview", a.handleReviewPreview)
 	mux.HandleFunc("POST /review/apply", a.handleReviewApply)
 	mux.HandleFunc("GET /stale", a.handleStale)
+	mux.HandleFunc("GET /team", a.handleTeam)
 	mux.HandleFunc("POST /stale/hold", a.handleHold)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
