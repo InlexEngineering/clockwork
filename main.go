@@ -28,6 +28,7 @@ var version = "dev"
 func main() {
 	port := flag.Int("port", 7420, "port to serve on (localhost only)")
 	noBrowser := flag.Bool("no-browser", false, "don't open the browser on start")
+	flag.BoolVar(&inTab, "tab", false, "open in a normal browser tab instead of an app window")
 	flag.Parse()
 
 	setupLog()
@@ -92,8 +93,15 @@ func setupLog() {
 	log.SetOutput(io.MultiWriter(os.Stderr, f))
 }
 
+// inTab opens Clockwork in a browser tab instead of its own window.
+var inTab bool
+
 func openBrowser(url string) {
-	if err := openURL(url); err != nil {
+	open := openApp
+	if inTab {
+		open = openURL
+	}
+	if err := open(url); err != nil {
 		log.Printf("could not open the browser: %v (open %s yourself)", err, url)
 	}
 }
