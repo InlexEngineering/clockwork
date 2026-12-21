@@ -119,7 +119,6 @@ func testApp(t *testing.T) (*app, *fakeJira, *clock) {
 	c := &clock{t: time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local)}
 	a.newJira = func(config.Jira) jiraAPI { return fj }
 	a.now = c.now
-	a.idleFor = func() time.Duration { return 0 }
 	a.openPage = func(string) { fj.opened++ }
 	a.updates = nil
 	return a, fj, c

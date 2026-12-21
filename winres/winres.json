@@ -6,7 +6,7 @@
     "#1": {
       "0409": {
         "identity": { "name": "Inlex.Clockwork", "version": "0.1.0.0" },
-        "description": "Clockwork: start Toggl timers from Jira tasks",
+        "description": "Clockwork: track time on Jira tasks",
         "minimum-os": "win10",
         "execution-level": "as invoker",
         "ui-access": false,
@@ -31,7 +31,7 @@
         "info": {
           "0409": {
             "CompanyName": "Inlex",
-            "FileDescription": "Clockwork - start Toggl timers from Jira tasks",
+            "FileDescription": "Clockwork - track time on Jira tasks",
             "FileVersion": "0.1.0",
             "InternalName": "clockwork",
             "LegalCopyright": "Inlex",

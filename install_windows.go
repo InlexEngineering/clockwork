@@ -124,10 +124,10 @@ func copyExe(src, dst string) error {
 	return nil
 }
 
-// makeShortcuts adds or refreshes the Start menu shortcut, the Startup
-// shortcut that starts Clockwork quietly at sign-in (so it can notice a
-// forgotten timer), and the desktop shortcut on a fresh install or if the
-// user still has one.
+// makeShortcuts adds or refreshes the Start menu shortcut, and the desktop
+// shortcut on a fresh install or if the user still has one. It removes the
+// Startup shortcut that v0.2.4 and v0.2.5 added: Clockwork no longer starts
+// itself at sign-in, because antivirus software treats that as suspicious.
 func makeShortcuts(target string, fresh bool) error {
 	programs, err := windows.KnownFolderPath(windows.FOLDERID_Programs, windows.KF_FLAG_CREATE)
 	if err != nil {
@@ -136,10 +136,8 @@ func makeShortcuts(target string, fresh bool) error {
 	if err := writeShortcut(filepath.Join(programs, "Clockwork.lnk"), target, ""); err != nil {
 		return err
 	}
-	if startup, err := windows.KnownFolderPath(windows.FOLDERID_Startup, windows.KF_FLAG_CREATE); err == nil {
-		if err := writeShortcut(filepath.Join(startup, "Clockwork.lnk"), target, "-no-browser"); err != nil {
-			return err
-		}
+	if startup, err := windows.KnownFolderPath(windows.FOLDERID_Startup, 0); err == nil {
+		os.Remove(filepath.Join(startup, "Clockwork.lnk"))
 	}
 	desktop, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0)
 	if err != nil {
