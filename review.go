@@ -372,7 +372,9 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 			if act.End.IsZero() {
 				span = "from " + review.Clock(act.Start)
 			}
-			if act.Moved() {
+			if act.End.IsZero() && !act.Moved() {
+				ok(act.Key, "Changed the running timer on %s to start at %s", e.Key, review.Clock(act.Start))
+			} else if act.Moved() {
 				ok(act.Key, "Moved the %s entry from %s to %s (%s)", when, e.Key, act.Key, span)
 			} else {
 				ok(act.Key, "Changed the %s entry on %s to %s", when, e.Key, span)

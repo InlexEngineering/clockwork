@@ -289,6 +289,7 @@ var ClockworkFold = (function () {
   var track = document.getElementById("caltrack");
   var slot = document.getElementById("calslot");
   var nowLine = document.getElementById("calnow");
+  var work = document.getElementById("calwork");
   var dialog = document.getElementById("caldialog");
   var form = dialog.querySelector("form");
   var blocks = Array.prototype.slice.call(track.querySelectorAll(".calblock")).map(function (el) {
@@ -323,13 +324,33 @@ var ClockworkFold = (function () {
       b.el.classList.toggle("tiny", h < 18);
     });
     if (nowLine) nowLine.style.top = px(n) + "px";
+    if (work) {
+      work.style.top = px(Number(work.dataset.from)) + "px";
+      work.style.height = px(work.dataset.to - work.dataset.from) + "px";
+    }
   }
+  var drag = null; // the entry being dragged
   layout();
-  if (nowLine) setInterval(layout, 30000);
+  if (nowLine) setInterval(function () { if (!drag) layout(); }, 30000);
 
-  // Start a little above the first entry, or around now, or at 8:00.
-  var first = blocks.length ? blocks[0].from : (now() === null ? 8 * 3600 : now() - 3600);
+  // Start a little above the first entry, or around now, or when work starts.
+  // After adding or dragging, stay where the user was.
+  var first = blocks.length ? blocks[0].from : now() !== null ? now() - 3600 : work ? Number(work.dataset.from) : 8 * 3600;
   scroll.scrollTop = Math.max(0, px(first - 1800));
+  var SKEY = "clockwork.calendarScroll";
+  try {
+    var kept = JSON.parse(sessionStorage.getItem(SKEY));
+    sessionStorage.removeItem(SKEY);
+    if (kept && kept.day === cal.dataset.day) scroll.scrollTop = kept.top;
+  } catch (e) {}
+  function keepScroll() {
+    try { sessionStorage.setItem(SKEY, JSON.stringify({ day: cal.dataset.day, top: scroll.scrollTop })); } catch (e) {}
+  }
+  document.addEventListener("submit", function (e) {
+    if (/\/calendar\/(add|move)$/.test(e.target.action)) keepScroll();
+  });
+  // Coming back with the Back button must not show times from before a change.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
 
   document.querySelectorAll("[data-zoom]").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -368,7 +389,7 @@ var ClockworkFold = (function () {
     slot.style.top = px(offered.from) + 1 + "px";
     slot.style.height = px(offered.to - offered.from) - 2 + "px";
   }
-  track.addEventListener("pointermove", offer);
+  track.addEventListener("pointermove", function (e) { if (!drag) offer(e); });
   track.addEventListener("pointerleave", function () { slot.hidden = true; });
   track.addEventListener("click", function (e) {
     if (e.target.closest(".calblock")) return;
@@ -380,6 +401,96 @@ var ClockworkFold = (function () {
     var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60;
     return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
   }
+
+  // Dragging: the grips change when an entry started or ended, and the
+  // middle moves it. Times snap to 5 minutes, or to a neighbour's edge.
+  var STEP = 300, SHORTEST = 60, saving = false, dragged = false;
+  var move = document.getElementById("calmove");
+  function snap(sec, b) {
+    var best = Math.round(sec / STEP) * STEP, near = 6 * 3600 / zoom, edges = [];
+    blocks.forEach(function (o) { if (o !== b) edges.push(o.from, Math.floor(o.to)); });
+    if (now() !== null) edges.push(Math.floor(now()));
+    edges.forEach(function (s) {
+      if (Math.abs(s - sec) < near) { near = Math.abs(s - sec); best = s; }
+    });
+    return best;
+  }
+  function secAt(e) { return (e.clientY - track.getBoundingClientRect().top) * 3600 / zoom; }
+  function lengthText(sec) {
+    var m = Math.floor(sec / 60), h = Math.floor(m / 60);
+    return (h ? h + "h " : "") + (m % 60 || !h ? m % 60 + "m" : "");
+  }
+  function show(b, from, to) {
+    b.el.style.top = px(from) + 1 + "px";
+    b.el.style.height = Math.max(px(to - from) - 2, 8) + "px";
+    b.el.querySelector(".caldur").textContent = clock(from) + "–" + (b.el.classList.contains("is-running") ? "now" : clock(to)) + " · " + lengthText(to - from);
+  }
+  blocks.forEach(function (b) {
+    if (!("editable" in b.el.dataset)) return;
+    var running = b.el.classList.contains("is-running");
+    var past = b.to >= DAY; // runs past midnight: only its start is on this day
+    var dur = b.el.querySelector(".caldur");
+    if (past) { var g = b.el.querySelector(".calgrip.bottom"); if (g) g.remove(); }
+    b.el.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || saving) return;
+      dragged = false;
+      var grip = e.target.closest(".calgrip");
+      // Touching the middle scrolls the page, so only a mouse or pen moves it.
+      if (!grip && (running || past || e.pointerType === "touch")) return;
+      drag = { b: b, id: e.pointerId, y: e.clientY, at: secAt(e), from: b.from, to: b.to, on: false,
+        what: !grip ? "move" : grip.classList.contains("top") ? "from" : "to", html: dur.innerHTML };
+      b.el.setPointerCapture(e.pointerId); // a fast drag leaves the entry at once
+    });
+    b.el.addEventListener("pointermove", function (e) {
+      if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
+      if (!drag.on) {
+        if (Math.abs(e.clientY - drag.y) < 4) return;
+        drag.on = dragged = true;
+        b.el.classList.add("dragging");
+        slot.hidden = true;
+      }
+      var box = scroll.getBoundingClientRect();
+      if (e.clientY < box.top + 24) scroll.scrollTop -= 12;
+      else if (e.clientY > box.bottom - 24) scroll.scrollTop += 12;
+      var by = secAt(e) - drag.at, last = now() === null ? DAY : Math.floor(now());
+      drag.from = b.from;
+      drag.to = b.to;
+      if (drag.what === "from") {
+        drag.from = Math.max(0, Math.min(snap(b.from + by, b), Math.floor(b.to) - SHORTEST));
+      } else if (drag.what === "to") {
+        drag.to = Math.min(last, Math.max(snap(b.to + by, b), b.from + SHORTEST));
+      } else {
+        var len = b.to - b.from;
+        drag.from = Math.max(0, Math.min(snap(b.from + by, b), last - len));
+        drag.to = drag.from + len;
+      }
+      show(b, drag.from, drag.to);
+    });
+    function cancel() {
+      if (!drag || drag.b !== b) return;
+      dur.innerHTML = drag.html;
+      b.el.classList.remove("dragging");
+      drag = null;
+      layout();
+    }
+    b.el.addEventListener("pointerup", function (e) {
+      if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
+      var d = drag;
+      if (!d.on || (d.from === b.from && d.to === b.to)) { cancel(); return; }
+      saving = true; // drag stays set, so nothing moves until the page reloads
+      b.el.classList.add("saving");
+      move.elements.id.value = b.el.dataset.id;
+      move.elements.from.value = d.from === b.from ? "" : d.from;
+      move.elements.to.value = running || d.to === b.to ? "" : d.to;
+      keepScroll();
+      move.submit();
+    });
+    b.el.addEventListener("pointercancel", cancel);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !saving) cancel(); });
+    // Letting go after a drag must not open Review.
+    b.el.addEventListener("click", function (e) { if (dragged || saving) { e.preventDefault(); dragged = false; } });
+  });
+
   function open(s) {
     if (s) {
       form.elements.add_from.value = clock(s.from);

@@ -115,13 +115,13 @@ func (a *app) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	switch {
 	case a.updates == nil:
-		a.flash = flash{"error", "Update checks are turned off in this build."}
+		a.flash = flash{Kind: "error", Text: "Update checks are turned off in this build."}
 	case a.updateErr != "":
-		a.flash = flash{"error", "Couldn't check for updates: " + a.updateErr}
+		a.flash = flash{Kind: "error", Text: "Couldn't check for updates: " + a.updateErr}
 	case a.available != nil:
-		a.flash = flash{"ok", "Clockwork " + a.available.Tag + " is available."}
+		a.flash = flash{Kind: "ok", Text: "Clockwork " + a.available.Tag + " is available."}
 	default:
-		a.flash = flash{"ok", "Clockwork " + version + " is the latest version."}
+		a.flash = flash{Kind: "ok", Text: "Clockwork " + version + " is the latest version."}
 	}
 	a.mu.Unlock()
 	http.Redirect(w, r, "/", http.StatusSeeOther)

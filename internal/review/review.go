@@ -179,7 +179,7 @@ func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Ac
 			if !changed {
 				continue
 			}
-			if msg := checkSpan(start, end, e.Running(), now); msg != "" {
+			if msg := CheckSpan(start, end, e.Running(), now); msg != "" {
 				bad(g.ID, fmt.Sprintf("%s: %s", e.Start.Local().Format("3:04 pm"), msg))
 				continue
 			}
@@ -199,7 +199,7 @@ func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Ac
 			case err1 != nil || err2 != nil:
 				bad("add", "Give the time a start and an end.")
 			default:
-				if msg := checkSpan(start, end, false, now); msg != "" {
+				if msg := CheckSpan(start, end, false, now); msg != "" {
 					bad("add", msg)
 				} else {
 					edits = append(edits, Action{Kind: Add, GroupID: "add", Key: k, Summary: is.Summary, Start: start, End: end})
@@ -249,8 +249,8 @@ func at(day time.Time, clock string) (time.Time, error) {
 	return time.Date(day.Year(), day.Month(), day.Day(), t.Hour(), t.Minute(), 0, 0, day.Location()), nil
 }
 
-// checkSpan says what's wrong with a start and end, or "".
-func checkSpan(start, end time.Time, running bool, now time.Time) string {
+// CheckSpan says what's wrong with a start and end, or "".
+func CheckSpan(start, end time.Time, running bool, now time.Time) string {
 	if start.After(now) {
 		return "it can't start in the future"
 	}

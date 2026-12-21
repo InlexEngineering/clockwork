@@ -1,7 +1,9 @@
 package main
 
 import (
+	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +30,11 @@ type calendarPage struct {
 	Error    string
 	Flash    flash
 
+	// Working hours are shaded when they are set in Setup. WorkFrom and
+	// WorkTo are seconds since midnight, equal on a day off.
+	HasHours         bool
+	WorkFrom, WorkTo int
+
 	// The add form, filled in and open again after a problem.
 	Add        review.Form
 	AddProblem string
@@ -46,6 +53,9 @@ func (a *app) calendarPageFor(d *reviewData) calendarPage {
 		Total:    d.Total,
 		Problems: d.Problems,
 	}
+	hours := a.workingHours()
+	p.HasHours = hours.Set()
+	p.WorkFrom, p.WorkTo = hours.On(d.Day)
 	if !p.IsToday {
 		p.Next = d.Day.AddDate(0, 0, 1).Format("2006-01-02")
 	}
@@ -112,7 +122,73 @@ func (a *app) handleCalendarAdd(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "calendar.html", p)
 		return
 	}
-	kind := "ok"
+	a.setFlash(a.applyText(jc, actions))
+	http.Redirect(w, r, "/calendar?day="+d.Day.Format("2006-01-02"), http.StatusSeeOther)
+}
+
+// calendarUndo is the times an entry had before it was dragged, in seconds
+// since midnight. A time that didn't change is "".
+type calendarUndo struct {
+	ID       int64
+	Day      string
+	From, To string
+}
+
+// handleCalendarMove changes an entry's start, end or both after it was
+// dragged on the timeline, and its worklog in Jira with it. Only the times
+// that changed are sent, so the other one keeps its exact value.
+func (a *app) handleCalendarMove(w http.ResponseWriter, r *http.Request) {
+	jc, err := config.LoadJira()
+	if err != nil || !jc.Complete() {
+		http.Redirect(w, r, "/setup", http.StatusSeeOther)
+		return
+	}
+	r.ParseForm()
+	day := startOfDay(parseDay(r.PostForm.Get("day"), a.now()))
+	dayValue := day.Format("2006-01-02")
+	defer http.Redirect(w, r, "/calendar?day="+dayValue, http.StatusSeeOther)
+
+	id, _ := strconv.ParseInt(r.PostForm.Get("id"), 10, 64)
+	e, err := a.store.Get(id)
+	if err != nil || !startOfDay(e.Start.In(day.Location())).Equal(day) {
+		a.setFlash("error", "That entry isn't on this day any more. Nothing was changed.")
+		return
+	}
+	if e.Away() {
+		a.setFlash("error", "Say what to do about the time you were away on Today first. Nothing was changed.")
+		return
+	}
+	start, end := e.Start, e.End
+	undo := &calendarUndo{ID: e.ID, Day: dayValue}
+	if s, ok := secondsField(r, "from"); ok {
+		start = atSecond(day, s)
+		undo.From = strconv.Itoa(calendar.SecondOfDay(day, e.Start))
+	}
+	if s, ok := secondsField(r, "to"); ok && !e.Running() {
+		end = atSecond(day, s)
+		undo.To = strconv.Itoa(calendar.SecondOfDay(day, e.End))
+	}
+	if start.Equal(e.Start) && end.Equal(e.End) {
+		return
+	}
+	if msg := review.CheckSpan(start, end, e.Running(), a.now()); msg != "" {
+		a.setFlash("error", "Nothing was changed: "+msg+".")
+		return
+	}
+	kind, text := a.applyText(jc, []review.Action{{
+		Kind: review.Update, Entry: e, Key: e.Key, Summary: e.Summary, Start: start, End: end,
+	}})
+	a.mu.Lock()
+	a.flash = flash{Kind: kind, Text: text}
+	if kind == "ok" {
+		a.flash.Undo = undo
+	}
+	a.mu.Unlock()
+}
+
+// applyText makes the changes and says what happened in one line.
+func (a *app) applyText(jc config.Jira, actions []review.Action) (kind, text string) {
+	kind = "ok"
 	var said []string
 	for _, l := range a.apply(jc, actions) {
 		if !l.OK {
@@ -120,6 +196,84 @@ func (a *app) handleCalendarAdd(w http.ResponseWriter, r *http.Request) {
 		}
 		said = append(said, l.Text+".")
 	}
-	a.setFlash(kind, strings.Join(said, " "))
-	http.Redirect(w, r, "/calendar?day="+d.Day.Format("2006-01-02"), http.StatusSeeOther)
+	return kind, strings.Join(said, " ")
+}
+
+// secondsField reads a time of day in seconds since midnight.
+func secondsField(r *http.Request, name string) (int, bool) {
+	s, err := strconv.Atoi(r.PostForm.Get(name))
+	return s, err == nil && s >= 0 && s <= 24*60*60
+}
+
+// atSecond is the time on day when the clock shows sec seconds past midnight.
+func atSecond(day time.Time, sec int) time.Time {
+	return time.Date(day.Year(), day.Month(), day.Day(), 0, 0, sec, 0, day.Location())
+}
+
+// workingHoursKey is where the time log's settings keep the working hours.
+const workingHoursKey = "working_hours"
+
+func (a *app) workingHours() calendar.Hours {
+	s, err := a.store.Meta(workingHoursKey)
+	if err != nil {
+		log.Printf("reading working hours: %v", err)
+		return calendar.Hours{}
+	}
+	h, err := calendar.DecodeHours(s)
+	if err != nil {
+		log.Print(err)
+	}
+	return h
+}
+
+// handleHoursSave saves the working hours from Setup.
+func (a *app) handleHoursSave(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	days := map[int]bool{}
+	for _, v := range r.PostForm["day"] {
+		if d, err := strconv.Atoi(v); err == nil && d >= 0 && d <= 6 {
+			days[d] = true
+		}
+	}
+	from, to := r.PostForm.Get("from"), r.PostForm.Get("to")
+	h, err := calendar.ParseHours(from, to, days)
+	if err == nil {
+		err = a.store.SetMeta(workingHoursKey, h.Encode())
+	}
+	if err != nil {
+		p := a.setupPage()
+		p.Error = err.Error()
+		p.Hours = calendar.Hours{From: from, To: to, Days: days}
+		w.WriteHeader(http.StatusBadRequest)
+		a.render(w, "setup.html", p)
+		return
+	}
+	if h.Set() {
+		a.setFlash("ok", "Working hours saved.")
+	} else {
+		a.setFlash("ok", "Working hours turned off.")
+	}
+	http.Redirect(w, r, "/calendar", http.StatusSeeOther)
+}
+
+// weekday is one day's tick box in Setup.
+type weekday struct {
+	N    int
+	Name string
+	On   bool
+}
+
+// weekdays lists Monday to Sunday. Monday to Friday are ticked until working
+// hours are set.
+func weekdays(h calendar.Hours) []weekday {
+	var out []weekday
+	for i := 1; i <= 7; i++ {
+		d := time.Weekday(i % 7)
+		on := h.Days[int(d)]
+		if h.Days == nil {
+			on = i <= 5
+		}
+		out = append(out, weekday{N: int(d), Name: d.String()[:3], On: on})
+	}
+	return out
 }

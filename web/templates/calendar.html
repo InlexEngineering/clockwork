@@ -1,7 +1,7 @@
 {{define "calendar.html"}}{{template "head" "Calendar"}}
 {{template "nav" "calendar"}}
 <main class="calmain">
-  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}{{with .Undo}} <form method="post" action="/calendar/move" class="inline"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="day" value="{{.Day}}"><input type="hidden" name="from" value="{{.From}}"><input type="hidden" name="to" value="{{.To}}"><button class="link">Undo</button></form>{{end}}</div>{{end}}{{end}}
   {{if .Error}}<div class="flash error">{{.Error}}</div>{{else}}
   {{range .Problems}}<div class="flash error">{{.}}</div>{{end}}
   <div class="calhead">
@@ -10,24 +10,26 @@
     <h1>{{.Day.Format "Mon 2 Jan"}}</h1>
     <a class="caltoday" href="/calendar" {{if .IsToday}}aria-current="date"{{end}}>Today</a>
     <form method="get" action="/calendar"><input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit"></form>
-    {{template "help" "The day's time entries on a timeline, coloured by epic. Point at an empty slot and click the + to add time you didn't track: it is logged in Jira when you press Add. Click an entry to change it in Review. Overlapping entries sit side by side. The + and − in the corner zoom."}}
+    {{template "help" "The day's time entries on a timeline, coloured by epic. Point at an empty slot and click the + to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change anything else in Review. Working hours are set in Setup. Overlapping entries sit side by side. The + and − in the corner zoom."}}
     <span class="caltotal" title="Tracked this day">{{with dur .Total}}{{.}}{{else}}0m{{end}}</span>
     <button type="button" class="caladd" id="caladd">Add time</button>
   </div>
 
   <div class="calwrap">
     <div class="calscroll" id="calscroll" tabindex="0" role="region" aria-label="Timeline">
-      <div class="cal" id="cal" data-day="{{.DayValue}}" {{if .IsToday}}data-now="{{.NowSec}}"{{end}}>
+      <div class="cal{{if .HasHours}} has-hours{{end}}" id="cal" data-day="{{.DayValue}}" {{if .IsToday}}data-now="{{.NowSec}}"{{end}}>
+        {{if gt .WorkTo .WorkFrom}}<div class="calwork" id="calwork" data-from="{{.WorkFrom}}" data-to="{{.WorkTo}}" aria-hidden="true"></div>{{end}}
         {{range .Hours}}<div class="calhour" data-sec="{{.}}" aria-hidden="true"><span>{{.}}:00</span></div>
         {{end}}
         <div class="caltrack" id="caltrack">
           {{range .Blocks}}
-          <a class="calblock {{if ge .Colour 0}}c{{.Colour}}{{end}}{{if .Running}} is-running{{end}}"
+          <a class="calblock {{if ge .Colour 0}}c{{.Colour}}{{end}}{{if .Running}} is-running{{end}}" draggable="false" data-id="{{.ID}}"{{if not .Away}} data-editable{{end}}
             href="{{if .Away}}/{{else}}/review?day={{$.DayValue}}#key-{{lower .Key}}{{end}}"
             data-from="{{.From}}" data-to="{{.To}}" data-lane="{{.Lane}}" data-lanes="{{.Lanes}}"
             title="{{.Key}} {{.Title}}{{if .Epic}} • {{.Epic}}{{end}}&#10;{{clock .Start}}–{{if .Running}}now{{else}}{{clock .End}}{{end}}">
             <span class="calwhat"><span class="caltask">{{.Key}} {{.Title}}</span>{{if .Epic}} <span class="calepic">• {{.Epic}}</span>{{end}}</span>
             <span class="caldur">{{if .Running}}<span data-since="{{unixms .Start}}">…</span>{{else}}{{dur (.Duration .End)}}{{end}}{{if .Away}} · away time to sort out{{else if .Running}} · running{{else if not .WorklogID}} · not in Jira yet{{end}}</span>
+            {{if not .Away}}<span class="calgrip top" aria-hidden="true"></span>{{if not .Running}}<span class="calgrip bottom" aria-hidden="true"></span>{{end}}{{end}}
           </a>
           {{end}}
           <button type="button" class="calslot" id="calslot" tabindex="-1" aria-label="Add time here" hidden>+</button>
@@ -40,6 +42,10 @@
       <button type="button" data-zoom="-1" title="Zoom out" aria-label="Zoom out">−</button>
     </div>
   </div>
+
+  <form method="post" action="/calendar/move" id="calmove" hidden>
+    <input type="hidden" name="day" value="{{.DayValue}}"><input type="hidden" name="id"><input type="hidden" name="from"><input type="hidden" name="to">
+  </form>
 
   <dialog class="caldialog" id="caldialog" aria-labelledby="caldialogtitle" {{if .AddProblem}}data-open{{end}}>
     <form method="post" action="/calendar/add">

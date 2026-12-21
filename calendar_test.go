@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
 )
@@ -89,5 +90,89 @@ func TestCalendarAddProblemKeepsAnswers(t *testing.T) {
 	}
 	if len(fj.worklogs) != 0 {
 		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+}
+
+func TestCalendarMoveUpdatesWorklogAndCanUndo(t *testing.T) {
+	a, fj, e1, _ := reviewApp(t)
+	h := a.routes()
+	before, _ := a.store.Get(e1)
+	rec := post(t, h, "/calendar/move", url.Values{"day": {"2026-12-21"}, "id": {id(e1)}, "from": {"33300"}, "to": {""}}, here) // 9:15
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/calendar?day=2026-12-21" {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	got, _ := a.store.Get(e1)
+	if got.Start.Format("15:04:05") != "09:15:00" || !got.End.Equal(before.End) {
+		t.Errorf("entry = %v to %v", got.Start, got.End)
+	}
+	if s := strings.Join(fj.worklogs, ","); s != "update ENG-319 w100 09:15 1h 15m" {
+		t.Errorf("worklogs = %s", s)
+	}
+	body := get(t, h, "/calendar").Body.String()
+	if !strings.Contains(body, "Changed the 9:00 am entry on ENG-319 to 09:15–10:30") || !strings.Contains(body, `name="from" value="32400"><input type="hidden" name="to" value=""><button class="link">Undo`) {
+		t.Errorf("page should offer Undo:\n%s", body)
+	}
+	post(t, h, "/calendar/move", url.Values{"day": {"2026-12-21"}, "id": {id(e1)}, "from": {"32400"}, "to": {""}}, here)
+	if got, _ := a.store.Get(e1); !got.Start.Equal(before.Start) {
+		t.Errorf("undo left the start at %v", got.Start)
+	}
+}
+
+func TestCalendarMoveRefuses(t *testing.T) {
+	a, fj, e1, _ := reviewApp(t)
+	for name, form := range map[string]url.Values{
+		"future":          {"day": {"2026-12-21"}, "id": {id(e1)}, "to": {"68400"}},
+		"ends first":      {"day": {"2026-12-21"}, "id": {id(e1)}, "to": {"30000"}},
+		"other day":       {"day": {"2026-12-20"}, "id": {id(e1)}, "from": {"33300"}},
+		"no such entry":   {"day": {"2026-12-21"}, "id": {"999"}, "from": {"33300"}},
+		"nothing to do":   {"day": {"2026-12-21"}, "id": {id(e1)}},
+		"not a real time": {"day": {"2026-12-21"}, "id": {id(e1)}, "from": {"-5"}},
+	} {
+		before, _ := a.store.Get(e1)
+		post(t, a.routes(), "/calendar/move", form, here)
+		if after, _ := a.store.Get(e1); after != before || len(fj.worklogs) != 0 {
+			t.Errorf("%s: entry or Jira changed", name)
+		}
+	}
+	a.store.SetAway(e1, a.now(), a.now())
+	post(t, a.routes(), "/calendar/move", url.Values{"day": {"2026-12-21"}, "id": {id(e1)}, "from": {"33300"}}, here)
+	if len(fj.worklogs) != 0 {
+		t.Error("an entry waiting on an away answer must not change")
+	}
+}
+
+func TestCalendarMoveRunningEntryKeepsRunning(t *testing.T) {
+	a, fj, _, _ := reviewApp(t)
+	_, run, _ := a.store.Start("PMP-2", "Import models", a.now().Add(-time.Hour))
+	post(t, a.routes(), "/calendar/move", url.Values{"day": {"2026-12-21"}, "id": {id(run.ID)}, "from": {"54000"}}, here)
+	got, _ := a.store.Get(run.ID)
+	if !got.Running() || got.Start.Format("15:04") != "15:00" || len(fj.worklogs) != 0 {
+		t.Errorf("entry = %+v, worklogs = %v", got, fj.worklogs)
+	}
+}
+
+func TestWorkingHours(t *testing.T) {
+	a, _, _, _ := reviewApp(t)
+	h := a.routes()
+	if strings.Contains(get(t, h, "/calendar").Body.String(), "has-hours") {
+		t.Error("nothing should be shaded until hours are set")
+	}
+	rec := post(t, h, "/setup/hours", url.Values{"from": {"08:00"}, "to": {"16:30"}, "day": {"1", "2"}}, here)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("code = %d", rec.Code)
+	}
+	if body := get(t, h, "/calendar").Body.String(); !strings.Contains(body, `id="calwork" data-from="28800" data-to="59400"`) {
+		t.Error("Monday should have its working hours")
+	}
+	if body := get(t, h, "/calendar?day=2026-12-20").Body.String(); !strings.Contains(body, "has-hours") || strings.Contains(body, `id="calwork"`) {
+		t.Error("Sunday should be a day off")
+	}
+	body := get(t, h, "/setup").Body.String()
+	if !strings.Contains(body, `name="from" value="08:00"`) || !strings.Contains(body, `value="2" checked`) || strings.Contains(body, `value="3" checked`) {
+		t.Error("Setup should show the saved hours")
+	}
+	rec = post(t, h, "/setup/hours", url.Values{"from": {"17:00"}, "to": {"08:00"}, "day": {"1"}}, here)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "must end after they start") {
+		t.Errorf("code = %d", rec.Code)
 	}
 }
