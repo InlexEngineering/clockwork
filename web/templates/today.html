@@ -94,10 +94,10 @@
       <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
         <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
         <span class="title">{{.Summary}}</span>
-        <span class="status s-{{slug .Status}}">{{.Status}}</span>
+        {{if .Standing}}<span class="status s-standing" title="A standing task the whole team logs time on">Team</span>{{else}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
         <span class="ttime">{{dur .Today}}</span>
         {{if .Running}}<span class="now">Running</span>{{else}}
-        <form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if ne (lower .Status) "in progress"}} and move to In Progress{{end}}">Start</button></form>
+        <form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}">Start</button></form>
         {{end}}
       </li>
       {{end}}

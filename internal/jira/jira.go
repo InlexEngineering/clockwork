@@ -172,8 +172,26 @@ func (c *Client) Search(jql string, max int) ([]Issue, error) {
 	return out, nil
 }
 
-// MyOpenWork returns the current user's open issues outside project EP.
+// GeneralEpic holds the team's standing tasks for time that isn't project
+// work (meetings, admin, support, leave). Its tasks are left unassigned and
+// everyone sees them.
+const GeneralEpic = "INS-321"
+
+// Standing reports whether an issue is one of the General epic's standing
+// tasks, shared by the whole team.
+func (is Issue) Standing() bool { return is.ParentKey == GeneralEpic && !is.IsEpic }
+
+// MyOpenWork returns the current user's open issues outside project EP, plus
+// the General epic's unassigned standing tasks.
 func (c *Client) MyOpenWork() ([]Issue, error) {
+	is, err := c.Search(fmt.Sprintf(
+		`(assignee = currentUser() OR (parent = %s AND assignee is EMPTY)) AND statusCategory != Done AND project != %s ORDER BY updated DESC`,
+		GeneralEpic, ProtectedProject), 300)
+	if err == nil {
+		return is, nil
+	}
+	// The General epic may not be visible (or may be gone); fall back to
+	// the user's own work.
 	return c.Search(fmt.Sprintf(
 		`assignee = currentUser() AND statusCategory != Done AND project != %s ORDER BY updated DESC`,
 		ProtectedProject), 300)

@@ -354,7 +354,7 @@ func (a *app) start(jc config.Jira, task jira.Issue, move bool) {
 	if stopped != nil {
 		msg = a.stoppedText(jc, stopped) + " " + msg
 	}
-	if move && !strings.EqualFold(task.Status, "In Progress") {
+	if move && !task.Standing() && !strings.EqualFold(task.Status, "In Progress") {
 		ok, err := a.newJira(jc).TransitionTo(task.Key, task.ProjectKey, "In Progress")
 		switch {
 		case err != nil:

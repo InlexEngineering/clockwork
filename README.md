@@ -19,6 +19,10 @@ field (read only) and refreshed with the task list. Each filter row has **All** 
 link; hovering it shows the EP's description and how far its delivery epics have got (done / in
 progress / to do, counted from their child issues), read from Jira when first needed.
 
+**General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
+that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
+changes its status. Stale leaves them out.
+
 **Forgotten timers.** Clockwork starts quietly when you sign in to Windows and notices when you're
 away: no keyboard or mouse for 10 minutes, the PC asleep or locked, or Clockwork closed. If a timer
 was running, its window comes up when you're back and asks what to do: **Stop at** the time you
@@ -131,5 +135,5 @@ Environment overrides for testing: `CLOCKWORK_HOME` (instead of `~/.inlex`).
 3. **Stale screen** with one-click On Hold, plus the installer and release automation. *(done)*
 4. **Clockwork's own timer instead of Toggl**: worklogs in Jira, forgotten-timer prompt, start at
    sign-in, Review edits entries, Team screen. *(done)*
-5. Next: a "General" Jira project with standing tasks for meetings, admin, support and leave, so all
-   time can be logged.
+5. **General time**: the General epic (INS-321) holds standing tasks for meetings, admin, support and
+   leave. *(done)*
