@@ -1,0 +1,63 @@
+{{define "calendar.html"}}{{template "head" "Calendar"}}
+{{template "nav" "calendar"}}
+<main class="calmain">
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{if .Error}}<div class="flash error">{{.Error}}</div>{{else}}
+  {{range .Problems}}<div class="flash error">{{.}}</div>{{end}}
+  <div class="calhead">
+    <a class="calnav" href="/calendar?day={{.Prev}}" title="Previous day" aria-label="Previous day">←</a>
+    {{if .Next}}<a class="calnav" href="/calendar?day={{.Next}}" title="Next day" aria-label="Next day">→</a>{{else}}<span class="calnav off" aria-hidden="true">→</span>{{end}}
+    <h1>{{.Day.Format "Mon 2 Jan"}}</h1>
+    <a class="caltoday" href="/calendar" {{if .IsToday}}aria-current="date"{{end}}>Today</a>
+    <form method="get" action="/calendar"><input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit"></form>
+    {{template "help" "The day's time entries on a timeline, coloured by epic. Point at an empty slot and click the + to add time you didn't track: it is logged in Jira when you press Add. Click an entry to change it in Review. Overlapping entries sit side by side. The + and − in the corner zoom."}}
+    <span class="caltotal" title="Tracked this day">{{with dur .Total}}{{.}}{{else}}0m{{end}}</span>
+    <button type="button" class="caladd" id="caladd">Add time</button>
+  </div>
+
+  <div class="calwrap">
+    <div class="calscroll" id="calscroll" tabindex="0" role="region" aria-label="Timeline">
+      <div class="cal" id="cal" data-day="{{.DayValue}}" {{if .IsToday}}data-now="{{.NowSec}}"{{end}}>
+        {{range .Hours}}<div class="calhour" data-sec="{{.}}" aria-hidden="true"><span>{{.}}:00</span></div>
+        {{end}}
+        <div class="caltrack" id="caltrack">
+          {{range .Blocks}}
+          <a class="calblock {{if ge .Colour 0}}c{{.Colour}}{{end}}{{if .Running}} is-running{{end}}"
+            href="{{if .Away}}/{{else}}/review?day={{$.DayValue}}#key-{{lower .Key}}{{end}}"
+            data-from="{{.From}}" data-to="{{.To}}" data-lane="{{.Lane}}" data-lanes="{{.Lanes}}"
+            title="{{.Key}} {{.Title}}{{if .Epic}} • {{.Epic}}{{end}}&#10;{{clock .Start}}–{{if .Running}}now{{else}}{{clock .End}}{{end}}">
+            <span class="calwhat"><span class="caltask">{{.Key}} {{.Title}}</span>{{if .Epic}} <span class="calepic">• {{.Epic}}</span>{{end}}</span>
+            <span class="caldur">{{if .Running}}<span data-since="{{unixms .Start}}">…</span>{{else}}{{dur (.Duration .End)}}{{end}}{{if .Away}} · away time to sort out{{else if .Running}} · running{{else if not .WorklogID}} · not in Jira yet{{end}}</span>
+          </a>
+          {{end}}
+          <button type="button" class="calslot" id="calslot" tabindex="-1" aria-label="Add time here" hidden>+</button>
+        </div>
+        {{if .IsToday}}<div class="calnow" id="calnow" aria-hidden="true"></div>{{end}}
+      </div>
+    </div>
+    <div class="calzoom">
+      <button type="button" data-zoom="1" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" data-zoom="-1" title="Zoom out" aria-label="Zoom out">−</button>
+    </div>
+  </div>
+
+  <dialog class="caldialog" id="caldialog" aria-labelledby="caldialogtitle" {{if .AddProblem}}data-open{{end}}>
+    <form method="post" action="/calendar/add">
+      <h2 id="caldialogtitle">Add time on {{.Day.Format "Mon 2 Jan"}}</h2>
+      <input type="hidden" name="day" value="{{.DayValue}}">
+      <datalist id="tasks">{{range .Tasks}}<option value="{{.Key}}">{{.Key}} · {{.Summary}} ({{.Status}})</option>{{end}}</datalist>
+      <label>Task <input name="add_task" value="{{.Add.AddKey}}" list="tasks" placeholder="Search your tasks, e.g. ENG-319" autocomplete="off" required></label>
+      <div class="calspan">
+        <label>From <input type="time" name="add_from" value="{{.Add.AddFrom}}" required></label>
+        <label>To <input type="time" name="add_to" value="{{.Add.AddTo}}" required></label>
+      </div>
+      {{with .AddProblem}}<p class="bad" role="alert">{{.}}</p>{{end}}
+      <div class="calbuttons">
+        <button class="start">Add</button>
+        <button type="button" class="link" id="calcancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  {{end}}
+</main>
+{{template "foot"}}{{end}}

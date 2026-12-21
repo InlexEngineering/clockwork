@@ -35,6 +35,11 @@ to another task, delete one, add time you forgot to track, and set task statuses
 Hold, Done). A preview lists every change before anything happens, and Apply keeps Jira's worklogs
 in step.
 
+**Calendar**: one day on a timeline, with each entry drawn as a block showing its task, epic and
+time, coloured by epic. Use the arrows, **Today** or the date box to change day, and **+** and **−**
+to zoom. Point at an empty slot and click its **+** to add time you didn't track; **Add** logs it in
+Jira. Click a block to change that entry in Review.
+
 **Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no
 time logged in that time, longest-neglected first, each with an **On Hold** button. "Last tracked"
 comes from your Jira worklogs (from Clockwork or logged in Jira directly) and Clockwork's own log.

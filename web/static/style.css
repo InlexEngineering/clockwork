@@ -286,3 +286,56 @@ ul.shares.team .who { grid-column: 1 / -1; color: var(--muted); font-size: 12px;
 .entries.edit .away-note { grid-column: 2 / -1; }
 .teamtable thead th:first-child { text-align: left; }
 .daynav a.refresh { font-size: 14px; margin-left: 8px; }
+
+/* Calendar: a day's entries on a timeline. app.js sets the positions. */
+.calmain { padding-bottom: 16px; }
+.calhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.calhead h1 { margin: 0; }
+.calnav { font-size: 20px; line-height: 1; padding: 4px 6px; border-radius: 6px; color: var(--text); text-decoration: none; }
+a.calnav:hover { background: var(--badge); }
+.calnav.off { opacity: .3; }
+.caltoday { padding: 4px 12px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); font-weight: 600; font-size: 14px; text-decoration: none; }
+.caltoday:hover { border-color: var(--accent); }
+.caltotal { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.caladd { background: var(--card); border-color: var(--line); color: var(--text); }
+button.caladd:hover { border-color: var(--accent); }
+.calwrap { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
+.calscroll { height: calc(100vh - 150px); min-height: 320px; overflow-y: auto; }
+.cal { position: relative; }
+.calhour { position: absolute; left: 0; right: 0; height: 0; }
+.calhour::before { content: ""; position: absolute; left: 56px; right: 0; top: 0; border-top: 1px solid var(--line); }
+.cal.halves .calhour::after { content: ""; position: absolute; left: 56px; right: 0; top: calc(var(--hour) / 2); border-top: 1px dashed var(--line); opacity: .6; }
+.calhour span { position: absolute; left: 0; width: 48px; top: -9px; text-align: right; font-size: 12px; line-height: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calhour[data-sec="0"] span { top: 0; }
+.caltrack { position: absolute; top: 0; bottom: 0; left: 64px; right: 56px; }
+.calblock { --c: var(--muted); position: absolute; display: flex; flex-direction: column; justify-content: space-between; gap: 2px; padding: 4px 8px; overflow: hidden; border-radius: 5px; border-left: 4px solid var(--c); background: color-mix(in srgb, var(--c) 20%, var(--card)); color: var(--text); font-size: 13px; line-height: 1.35; text-decoration: none; }
+.calblock:hover { background: color-mix(in srgb, var(--c) 30%, var(--card)); }
+.calblock:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+.calwhat { min-height: 0; overflow: hidden; }
+.caltask { font-weight: 600; color: color-mix(in srgb, var(--c) 55%, var(--text)); }
+.calepic { color: var(--muted); }
+.caldur { flex: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calblock.is-running { border-bottom: 2px solid var(--run); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.calblock.short { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; padding-top: 0; padding-bottom: 0; }
+.calblock.short .calwhat { white-space: nowrap; text-overflow: ellipsis; }
+.calblock.short .caldur { margin-left: auto; }
+.calblock.tiny { font-size: 10px; line-height: 1; }
+.calblock.tiny .caldur { font-size: 10px; }
+.calblock.c0 { --c: #2f80ed; } .calblock.c1 { --c: #e8710a; } .calblock.c2 { --c: #1d9e75; } .calblock.c3 { --c: #c2479d; }
+.calblock.c4 { --c: #8a63d2; } .calblock.c5 { --c: #b8900b; } .calblock.c6 { --c: #d64545; } .calblock.c7 { --c: #1797a6; }
+.calslot { position: absolute; left: 0; width: min(220px, 100%); padding: 0; border: 1px dashed var(--muted); border-radius: 5px; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.calslot:hover { border-color: var(--accent); color: var(--accent); }
+.calnow { position: absolute; left: 56px; right: 0; height: 0; border-top: 2px solid var(--err); pointer-events: none; }
+.calnow::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
+.calzoom { position: absolute; right: 18px; bottom: 14px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--card); box-shadow: var(--shadow); }
+.calzoom button { width: 30px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; color: var(--text); font-size: 17px; line-height: 1; }
+.calzoom button + button { border-top: 1px solid var(--line); }
+.calzoom button:hover { background: var(--badge); }
+.caldialog { width: min(420px, calc(100vw - 32px)); padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.caldialog::backdrop { background: rgba(0,0,0,.4); }
+.caldialog h2 { margin: 0 0 12px; font-size: 16px; }
+.caldialog label { display: block; color: var(--muted); font-size: 13px; }
+.caldialog label input { display: block; width: 100%; margin-top: 4px; font-size: 15px; }
+.calspan { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.calbuttons { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.caldialog button.start { width: auto; padding: 6px 22px; }

@@ -52,7 +52,8 @@ var ClockworkFold = (function () {
   // picks up a "you were away" question or a timer stopped elsewhere.
   var loaded = Date.now();
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible" && Date.now() - loaded > 30000) {
+    if (document.visibilityState === "visible" && Date.now() - loaded > 30000 &&
+        !document.querySelector("dialog[open]")) {
       location.reload();
     }
   });
@@ -275,6 +276,121 @@ var ClockworkFold = (function () {
   document.querySelectorAll(".autosubmit").forEach(function (inp) {
     inp.addEventListener("change", function () { if (inp.value) inp.form.submit(); });
   });
+})();
+
+// Calendar page: places the day's entries on the timeline, offers a "+" in
+// the empty slot under the pointer, zooms, and moves the "now" line. The
+// page's security policy forbids style attributes, so positions are set here.
+(function () {
+  var cal = document.getElementById("cal");
+  if (!cal) return;
+  var DAY = 86400, SLOT = 1800, MIN_SLOT = 300;
+  var scroll = document.getElementById("calscroll");
+  var track = document.getElementById("caltrack");
+  var slot = document.getElementById("calslot");
+  var nowLine = document.getElementById("calnow");
+  var dialog = document.getElementById("caldialog");
+  var form = dialog.querySelector("form");
+  var blocks = Array.prototype.slice.call(track.querySelectorAll(".calblock")).map(function (el) {
+    return { el: el, from: Number(el.dataset.from), to: Number(el.dataset.to), lane: Number(el.dataset.lane), lanes: Number(el.dataset.lanes) };
+  });
+
+  // Zoom, in pixels per hour, is remembered in this browser.
+  var KEY = "clockwork.calendarZoom", ZOOMS = [40, 60, 80, 120, 180, 260, 400];
+  var zoom = 120;
+  try { zoom = Number(localStorage.getItem(KEY)) || zoom; } catch (e) {}
+  if (ZOOMS.indexOf(zoom) < 0) zoom = 120;
+  function px(sec) { return sec * zoom / 3600; }
+
+  // now is seconds since midnight, or null when another day is shown.
+  var loaded = Date.now(), nowAtLoad = cal.dataset.now ? Number(cal.dataset.now) : null;
+  function now() { return nowAtLoad === null ? null : Math.min(DAY, nowAtLoad + (Date.now() - loaded) / 1000); }
+
+  function layout() {
+    cal.style.height = px(DAY) + "px";
+    cal.classList.toggle("halves", zoom >= 80);
+    cal.style.setProperty("--hour", zoom + "px");
+    cal.querySelectorAll(".calhour").forEach(function (h) { h.style.top = px(Number(h.dataset.sec) * 3600) + "px"; });
+    var n = now();
+    blocks.forEach(function (b) {
+      if (n !== null && b.el.classList.contains("is-running")) b.to = Math.max(b.from, n);
+      var h = Math.max(px(b.to - b.from) - 2, 8);
+      b.el.style.top = px(b.from) + 1 + "px";
+      b.el.style.height = h + "px";
+      b.el.style.left = 100 * b.lane / b.lanes + "%";
+      b.el.style.width = "calc(" + 100 / b.lanes + "% - 2px)";
+      b.el.classList.toggle("short", h < 46);
+      b.el.classList.toggle("tiny", h < 18);
+    });
+    if (nowLine) nowLine.style.top = px(n) + "px";
+  }
+  layout();
+  if (nowLine) setInterval(layout, 30000);
+
+  // Start a little above the first entry, or around now, or at 8:00.
+  var first = blocks.length ? blocks[0].from : (now() === null ? 8 * 3600 : now() - 3600);
+  scroll.scrollTop = Math.max(0, px(first - 1800));
+
+  document.querySelectorAll("[data-zoom]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var i = ZOOMS.indexOf(zoom) + Number(b.dataset.zoom);
+      if (i < 0 || i >= ZOOMS.length) return;
+      var middle = (scroll.scrollTop + scroll.clientHeight / 2) / zoom;
+      zoom = ZOOMS[i];
+      try { localStorage.setItem(KEY, zoom); } catch (e) {}
+      slot.hidden = true;
+      layout();
+      scroll.scrollTop = middle * zoom - scroll.clientHeight / 2;
+    });
+  });
+
+  // free returns the empty half-hour slot around sec, trimmed to whole
+  // minutes between its neighbours and to now, or null if there isn't one.
+  function free(sec) {
+    var from = Math.floor(sec / SLOT) * SLOT, to = Math.min(from + SLOT, DAY - 60);
+    var n = now();
+    if (n !== null) to = Math.min(to, n);
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i];
+      if (b.from <= sec && sec < b.to) return null;
+      if (b.to <= sec) from = Math.max(from, b.to);
+      else to = Math.min(to, b.from);
+    }
+    from = Math.ceil(from / 60) * 60;
+    to = Math.floor(to / 60) * 60;
+    return to - from >= MIN_SLOT ? { from: from, to: to } : null;
+  }
+  var offered = null;
+  function offer(e) {
+    offered = free((e.clientY - track.getBoundingClientRect().top) * 3600 / zoom);
+    slot.hidden = !offered;
+    if (!offered) return;
+    slot.style.top = px(offered.from) + 1 + "px";
+    slot.style.height = px(offered.to - offered.from) - 2 + "px";
+  }
+  track.addEventListener("pointermove", offer);
+  track.addEventListener("pointerleave", function () { slot.hidden = true; });
+  track.addEventListener("click", function (e) {
+    if (e.target.closest(".calblock")) return;
+    offer(e);
+    if (offered) open(offered);
+  });
+
+  function clock(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60;
+    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  function open(s) {
+    if (s) {
+      form.elements.add_from.value = clock(s.from);
+      form.elements.add_to.value = clock(s.to);
+    }
+    dialog.showModal();
+    form.elements.add_task.focus();
+  }
+  document.getElementById("caladd").addEventListener("click", function () { open(null); });
+  document.getElementById("calcancel").addEventListener("click", function () { dialog.close(); });
+  if (dialog.hasAttribute("data-open")) open(null);
 })();
 
 // Updating page: wait for the new version to answer, then go back to Today.
