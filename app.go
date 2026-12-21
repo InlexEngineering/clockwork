@@ -134,6 +134,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /review", a.handleReview)
 	mux.HandleFunc("POST /review/preview", a.handleReviewPreview)
 	mux.HandleFunc("POST /review/apply", a.handleReviewApply)
+	mux.HandleFunc("GET /calendar", a.handleCalendar)
+	mux.HandleFunc("POST /calendar/add", a.handleCalendarAdd)
 	mux.HandleFunc("GET /stale", a.handleStale)
 	mux.HandleFunc("GET /team", a.handleTeam)
 	mux.HandleFunc("POST /stale/hold", a.handleHold)
