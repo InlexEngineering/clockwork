@@ -42,6 +42,10 @@ from Toggl. Epics, EP issues and tasks already On Hold are never listed.
 If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. This is
 because the exe isn't code-signed.
 
+Clockwork opens in its own window (Microsoft Edge's app mode, or Chrome's if Edge isn't there), not a
+browser tab, so it gets its own taskbar button. Run `clockwork.exe -tab` to use a normal tab instead. The
+page can also be installed as an app from the browser's menu.
+
 To close Clockwork, click **Quit Clockwork** at the bottom of the page. Opening it again while it's
 running just brings the page back up. To update, download the new exe and double-click it: it closes
 the older copy, replaces the installed one, and takes over. The Start menu shortcut is refreshed
