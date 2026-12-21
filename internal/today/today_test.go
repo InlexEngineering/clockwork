@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
 func TestEPNumber(t *testing.T) {
@@ -21,22 +21,6 @@ func TestEPNumber(t *testing.T) {
 	for in, want := range cases {
 		if got := EPNumber(in); got != want {
 			t.Errorf("EPNumber(%q) = %d, want %d", in, got, want)
-		}
-	}
-}
-
-func TestKeyOf(t *testing.T) {
-	cases := map[string]string{
-		"PMP-2":                      "PMP-2",
-		"ENG-319 Document the thing": "ENG-319",
-		"  sen-12 lower":             "SEN-12",
-		"Weekly meeting":             "",
-		"":                           "",
-		"EP-82-ish":                  "EP-82",
-	}
-	for in, want := range cases {
-		if got := KeyOf(in); got != want {
-			t.Errorf("KeyOf(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
@@ -57,29 +41,27 @@ func TestBuildGroupsByEP(t *testing.T) {
 		{Key: "PMP-1", Summary: "EP-82 Pump upgrade", IsEpic: true, ProjectKey: "PMP", Status: "Inbox"},
 		{Key: "EP-5", Summary: "An idea", ProjectKey: "EP", Status: "Inbox"},
 	}
-	projects := []toggldesktop.Project{
-		{ServerID: 1, Name: "EP-103-Widget redesign", Active: true},
-		{ServerID: 2, Name: "EP-68 Old", Active: false},
-		{ServerID: 3, Name: "EP-68 Sensors", Active: true},
-		{ServerID: 4, Name: "HR", Active: true},
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.Local)
+	span := func(key string, start, end time.Time) timelog.Entry {
+		return timelog.Entry{Key: key, Start: start, End: end}
 	}
-	entries := []toggldesktop.Entry{
-		{Description: "DOC-71 drawings", Duration: 90 * time.Minute},
-		{Description: "ENG-319", Duration: 30 * time.Minute},
-		{Description: "Weekly meeting", Duration: time.Hour},
+	entries := []timelog.Entry{
+		span("DOC-71", now.Add(-5*time.Hour), now.Add(-210*time.Minute)),
+		span("ENG-319", now.Add(-3*time.Hour), now.Add(-150*time.Minute)),
+		span("GEN-1", now.Add(-2*time.Hour), now.Add(-time.Hour)),
+		span("ENG-319", now.Add(-time.Hour), time.Time{}), // running
 	}
-	running := &toggldesktop.Entry{Description: "ENG-319 Task ENG-319", Running: true}
-	s := Build(issues, entries, running, projects)
+	s := Build(issues, entries, now)
 
-	if s.Today != 3*time.Hour {
-		t.Errorf("Today = %v, want 3h", s.Today)
+	if s.Today != 4*time.Hour || s.RunningKey != "ENG-319" {
+		t.Errorf("Today = %v, want 4h; running %q", s.Today, s.RunningKey)
 	}
 	byID := map[string]Group{}
 	for _, g := range s.Groups {
 		byID[g.ID] = g
 	}
 	ep103 := byID["ep-103"]
-	if ep103.TogglProjectID != 1 || len(ep103.Tasks) != 2 {
+	if len(ep103.Tasks) != 2 || ep103.Today != 90*time.Minute {
 		t.Fatalf("ep-103 = %+v", ep103)
 	}
 	if !ep103.Tasks[0].Running || ep103.Tasks[0].Key != "ENG-319" {
@@ -89,9 +71,6 @@ func TestBuildGroupsByEP(t *testing.T) {
 		t.Errorf("group with running timer should be first, got %s", s.Groups[0].ID)
 	}
 	ep68 := byID["ep-68"]
-	if ep68.TogglProjectID != 3 {
-		t.Errorf("ep-68 should prefer the active project, got %d", ep68.TogglProjectID)
-	}
 	if len(ep68.Epics) != 2 || len(ep68.Tasks) != 2 || ep68.Today != 90*time.Minute {
 		t.Errorf("ep-68 = %+v", ep68)
 	}

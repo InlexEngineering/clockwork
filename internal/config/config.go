@@ -4,10 +4,6 @@
 // convention of one folder per service under ~/.inlex:
 //
 //	~/.inlex/jira/clockwork.json   {"site": "...", "email": "...", "api_token": "..."}
-//	~/.inlex/toggl/clockwork.json  {"api_token": "..."}   (optional, see below)
-//
-// The Toggl token is normally read from Toggl Desktop's local database, so
-// most people never need the Toggl file. It is only used as a fallback.
 //
 // Credentials never leave the backend: they are not sent to the browser.
 package config
@@ -34,11 +30,6 @@ type Jira struct {
 // Complete reports whether every field needed to call Jira is filled in.
 func (j Jira) Complete() bool {
 	return j.Site != "" && j.Email != "" && j.APIToken != ""
-}
-
-// Toggl holds a Toggl Track API token entered by hand.
-type Toggl struct {
-	APIToken string `json:"api_token"`
 }
 
 // Dir returns the ~/.inlex folder. CLOCKWORK_HOME overrides it (used by tests).
@@ -87,22 +78,6 @@ func SaveJira(j Jira) error {
 		return errors.New("the Jira site must start with https://")
 	}
 	return save("jira", j)
-}
-
-// LoadToggl reads the hand-entered Toggl token, if any.
-func LoadToggl() (Toggl, error) {
-	var t Toggl
-	err := load("toggl", &t)
-	return t, err
-}
-
-// SaveToggl writes a hand-entered Toggl token.
-func SaveToggl(t Toggl) error {
-	t.APIToken = strings.TrimSpace(t.APIToken)
-	if t.APIToken == "" {
-		return errors.New("the Toggl API token is required")
-	}
-	return save("toggl", t)
 }
 
 func load(service string, v any) error {

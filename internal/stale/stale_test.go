@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
 )
 
 func TestBuild(t *testing.T) {
@@ -23,13 +22,11 @@ func TestBuild(t *testing.T) {
 		{Key: "AB-8", Summary: "never tracked, older", Status: "Up Next", ProjectKey: "AB", Created: old},
 		{Key: "EP-9", Summary: "protected", Status: "In Progress", ProjectKey: "EP", Created: old},
 	}
-	entries := []toggldesktop.Entry{
-		{Description: "AB-1 work", Start: ago(2), Duration: time.Hour},
-		{Description: "ab-2 lowercase key", Start: ago(30), Duration: time.Hour},
-		{Description: "AB-2", Start: ago(40), Duration: time.Hour},
-		{Description: "Standup", Start: ago(50), Duration: time.Hour},
-	}
-	s := Build(issues, entries, "AB-7", now, 14)
+	last := Merge(
+		map[string]time.Time{"AB-1": ago(2), "AB-2": ago(40)},
+		map[string]time.Time{"AB-2": ago(30).Add(time.Hour)},
+	)
+	s := Build(issues, last, ago(90), "AB-7", now, 14)
 	var got []string
 	for _, it := range s.Items {
 		got = append(got, it.Issue.Key)
@@ -49,14 +46,14 @@ func TestBuild(t *testing.T) {
 	if want := ago(30).Add(time.Hour); !s.Items[2].LastTracked.Equal(want) {
 		t.Errorf("AB-2 last tracked = %v, want %v", s.Items[2].LastTracked, want)
 	}
-	if !s.HistoryFrom.Equal(ago(50)) {
+	if !s.HistoryFrom.Equal(ago(90)) {
 		t.Errorf("history from = %v", s.HistoryFrom)
 	}
 	if s.Checked != 6 {
 		t.Errorf("checked = %d, want 6", s.Checked)
 	}
 	// With a 60 day threshold, A-2 (last tracked 30 days ago) isn't stale.
-	if s := Build(issues, entries, "AB-7", now, 60); len(s.Items) != 2 {
+	if s := Build(issues, last, ago(90), "AB-7", now, 60); len(s.Items) != 2 {
 		t.Errorf("60 days: %d items, want 2", len(s.Items))
 	}
 }

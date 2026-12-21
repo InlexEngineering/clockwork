@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -9,32 +10,23 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
 )
 
-func reviewSnap() *toggldesktop.Snapshot {
-	now := time.Now()
-	day := startOfDay(now)
-	at := func(h int) time.Time { return day.Add(time.Duration(h) * time.Minute) }
-	return &toggldesktop.Snapshot{
-		WorkspaceID: 1000001, APIToken: "tok",
-		Entries: []toggldesktop.Entry{
-			{ServerID: 11, Description: "", ProjectName: "EP-103-Widget redesign", Start: at(1), Duration: time.Hour},
-			{ServerID: 12, Description: "PMP-2", ProjectName: "EP-82 Pump upgrade", Start: at(2), Duration: 30 * time.Minute},
-			{ServerID: 13, Description: "Standup", ProjectName: "General Meetings", Start: at(3), Duration: 15 * time.Minute},
-		},
+// reviewApp has two entries today: ENG-319 9:00-10:30 (in Jira) and PMP-2
+// 11:00-12:00 (not sent yet), and it is now 5 pm.
+func reviewApp(t *testing.T) (*app, *fakeJira, int64, int64) {
+	a, fj, c := testApp(t)
+	day := time.Date(c.t.Year(), c.t.Month(), c.t.Day(), 0, 0, 0, 0, time.Local)
+	at := func(h, m int) time.Time { return day.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute) }
+	e1, _ := a.store.Add("ENG-319", "Document it", at(9, 0), at(10, 30))
+	a.store.MarkSent(e1.ID, "w100")
+	e2, _ := a.store.Add("PMP-2", "Import models", at(11, 0), at(12, 0))
+	c.t = at(17, 0)
+	fj.byKey = []jira.Issue{
+		{Key: "ENG-319", Summary: "Document it", Status: "In Progress", ProjectKey: "ENG"},
+		{Key: "PMP-2", Summary: "Import models", Status: "To Do", ProjectKey: "PMP"},
 	}
-}
-
-func reviewApp(t *testing.T) (*app, *fakeJira, *fakeToggl) {
-	a, fj, ft := testApp(t, reviewSnap())
-	fj.epics = map[int][]jira.Issue{103: {{Key: "ENG-308", Summary: "EP-103 Widget redesign", ProjectKey: "ENG", IsEpic: true}}}
-	fj.children = []jira.Issue{
-		{Key: "ENG-319", Summary: "Document it", Status: "Inbox", ProjectKey: "ENG", ParentKey: "ENG-308", Assignee: "Test User"},
-		{Key: "ENG-318", Summary: "Update drawings", Status: "In Progress", ProjectKey: "ENG", ParentKey: "ENG-308", Assignee: "Test User"},
-	}
-	fj.byKey = []jira.Issue{{Key: "PMP-2", Summary: "Import models", Status: "In Progress", ProjectKey: "PMP"}}
-	return a, fj, ft
+	return a, fj, e1.ID, e2.ID
 }
 
 func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
@@ -45,110 +37,122 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
+func id(n int64) string { return fmt.Sprint(n) }
+
 func TestReviewPage(t *testing.T) {
-	a, _, ft := reviewApp(t)
+	a, fj, e1, e2 := reviewApp(t)
 	rec := get(t, a.routes(), "/review")
 	body := rec.Body.String()
 	if rec.Code != 200 {
 		t.Fatalf("code %d: %s", rec.Code, body)
 	}
 	for _, want := range []string{
-		"EP-103-Widget redesign",
-		`<option value="ENG-318" selected>ENG-318 · Update drawings (In Progress, you)</option>`, // suggested: my only In Progress task
-		"✓ Already tagged",
-		"Import models",
-		"General Meetings",
-		`name="epic:ep-103" value="ENG-308"`,
+		`name="start:` + id(e1) + `" value="09:00"`,
+		`name="end:` + id(e1) + `" value="10:30"`,
+		`name="task:` + id(e2) + `" value="PMP-2"`,
+		"✓ In Jira",
+		"Waiting to send",
+		`name="status:PMP-2"`,
+		"Add time you didn't track",
+		`<option value="ENG-319">`,
+		"Tracked <strong>2h 30m</strong>",
+		`class="week"`, "In Jira", "Not in Jira yet",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("review page should contain %q", want)
 		}
 	}
-	if ft.calls != 0 {
-		t.Errorf("loading the review must not call Toggl, made %d calls", ft.calls)
+	if len(fj.worklogs)+len(fj.transitions) != 0 {
+		t.Errorf("loading the review must not change anything")
 	}
 }
 
 func TestReviewPreviewThenApply(t *testing.T) {
-	a, fj, ft := reviewApp(t)
+	a, fj, e1, e2 := reviewApp(t)
 	h := a.routes()
 	form := url.Values{
-		"day":              {time.Now().Format("2006-01-02")},
-		"task:ep-103":      {"new"},
-		"title:ep-103":     {"Write the guide"},
-		"epic:ep-103":      {"ENG-308"},
-		"status:ep-103":    {"In Progress"},
-		"status:key-pmp-2": {"Done"},
+		"day":             {"2026-12-21"},
+		"start:" + id(e1): {"09:15"}, "end:" + id(e1): {"10:30"}, "task:" + id(e1): {"ENG-319"},
+		"start:" + id(e2): {"11:00"}, "end:" + id(e2): {"12:00"}, "task:" + id(e2): {"ENG-319"},
+		"status:PMP-2": {"Done"},
+		"add_task":     {"PMP-2"}, "add_from": {"13:00"}, "add_to": {"13:45"},
 	}
-	rec := post(t, h, "/review/preview", form, "http://localhost:7420")
+	rec := post(t, h, "/review/preview", form, here)
 	body := rec.Body.String()
 	if rec.Code != 200 {
 		t.Fatalf("preview code %d: %s", rec.Code, body)
 	}
-	for _, want := range []string{`Write the guide"</strong> under ENG-308`, "to <strong>Done</strong>", "Tag 1 Toggl entry (1h) as <code>[new key] Write the guide</code>", "Apply 4 changes"} {
+	for _, want := range []string{"to <strong>09:15–10:30</strong> (1h 15m)", "Move the 11:00 am entry from PMP-2 to", "Add <strong>13:00–13:45</strong> (45m)", "to <strong>Done</strong>", "Apply 4 changes"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("preview should contain %q\n%s", want, body)
 		}
 	}
-	if len(fj.created)+len(fj.transitions)+int(ft.calls) != 0 {
+	if len(fj.worklogs)+len(fj.transitions) != 0 {
 		t.Fatalf("preview must not change anything")
 	}
 
-	rec = post(t, h, "/review/apply", form, "http://localhost:7420")
+	rec = post(t, h, "/review/apply", form, here)
 	body = rec.Body.String()
 	if rec.Code != 200 {
 		t.Fatalf("apply code %d: %s", rec.Code, body)
 	}
-	if len(fj.created) != 1 || fj.created[0] != "ENG-308:Write the guide" {
-		t.Errorf("created = %v", fj.created)
+	got := strings.Join(fj.worklogs, ",")
+	want := "update ENG-319 w100 09:15 1h 15m,ENG-319 11:00 1h,PMP-2 13:00 45m"
+	if got != want {
+		t.Errorf("worklogs = %s\nwant      %s", got, want)
 	}
-	if strings.Join(fj.transitions, ",") != "ENG-999->In Progress,PMP-2->Done" {
+	if strings.Join(fj.transitions, ",") != "PMP-2->Done" {
 		t.Errorf("transitions = %v", fj.transitions)
 	}
-	if ids := ft.tagged["ENG-999 Write the guide"]; len(ids) != 1 || ids[0] != 11 {
-		t.Errorf("tagged = %v", ft.tagged)
-	}
-	if !strings.Contains(body, "All done") || !strings.Contains(body, "Created ENG-999") {
+	if !strings.Contains(body, "All done") || !strings.Contains(body, "Logged 2 entries in Jira") {
 		t.Errorf("result page:\n%s", body)
 	}
-}
-
-func TestReviewApplyFailedCreateSkipsTagging(t *testing.T) {
-	a, fj, ft := reviewApp(t)
-	fj.epics[103][0].ProjectKey = "EP" // CreateTask would refuse; plan refuses first
-	form := url.Values{"day": {time.Now().Format("2006-01-02")}, "task:ep-103": {"new"}, "title:ep-103": {"X"}, "epic:ep-103": {"ENG-308"}}
-	rec := post(t, a.routes(), "/review/apply", form, "http://localhost:7420")
-	if rec.Code != http.StatusConflict {
-		t.Errorf("code = %d", rec.Code)
-	}
-	if len(fj.created) != 0 || ft.calls != 0 {
-		t.Errorf("nothing should change: created=%v toggl calls=%d", fj.created, ft.calls)
+	moved, _ := a.store.Get(e2)
+	if moved.Key != "ENG-319" || moved.WorklogID == "" {
+		t.Errorf("moved entry = %+v", moved)
 	}
 }
 
-func TestReviewPreviewNeedsAnAnswer(t *testing.T) {
-	a, _, _ := reviewApp(t)
-	rec := post(t, a.routes(), "/review/preview", url.Values{"day": {time.Now().Format("2006-01-02")}, "task:ep-103": {""}}, "http://localhost:7420")
+func TestReviewDeleteRemovesWorklog(t *testing.T) {
+	a, fj, e1, _ := reviewApp(t)
+	form := url.Values{"day": {"2026-12-21"}, "del:" + id(e1): {"1"}}
+	if rec := post(t, a.routes(), "/review/apply", form, here); rec.Code != 200 {
+		t.Fatalf("code %d", rec.Code)
+	}
+	if strings.Join(fj.worklogs, ",") != "delete ENG-319 w100" {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+	if _, err := a.store.Get(e1); err == nil {
+		t.Error("entry should be gone")
+	}
+}
+
+func TestReviewMovingASentEntryReplacesItsWorklog(t *testing.T) {
+	a, fj, e1, _ := reviewApp(t)
+	form := url.Values{"day": {"2026-12-21"}, "start:" + id(e1): {"09:00"}, "end:" + id(e1): {"10:30"}, "task:" + id(e1): {"PMP-2"}}
+	post(t, a.routes(), "/review/apply", form, here)
+	if strings.Join(fj.worklogs, ",") != "delete ENG-319 w100,PMP-2 09:00 1h 30m,PMP-2 11:00 1h" {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+}
+
+func TestReviewPreviewNeedsAChange(t *testing.T) {
+	a, _, _, _ := reviewApp(t)
+	rec := post(t, a.routes(), "/review/preview", url.Values{"day": {"2026-12-21"}}, here)
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Nothing to change yet") {
 		t.Errorf("code = %d", rec.Code)
 	}
 }
 
-func TestReviewChangeAnswersKeepsChoices(t *testing.T) {
-	a, _, _ := reviewApp(t)
-	form := url.Values{"day": {time.Now().Format("2006-01-02")}, "task:ep-103": {"ENG-319"}, "status:ep-103": {"On Hold"}, "edit": {"1"}}
-	body := post(t, a.routes(), "/review/preview", form, "http://localhost:7420").Body.String()
-	if !strings.Contains(body, `<option value="ENG-319" selected>`) || !strings.Contains(body, "<option selected>On Hold</option>") {
-		t.Errorf("answers should be kept when going back from the preview")
+func TestReviewProblemKeepsAnswers(t *testing.T) {
+	a, _, e1, _ := reviewApp(t)
+	form := url.Values{"day": {"2026-12-21"}, "start:" + id(e1): {"11:00"}, "end:" + id(e1): {"10:30"}, "status:PMP-2": {"On Hold"}}
+	rec := post(t, a.routes(), "/review/preview", form, here)
+	body := rec.Body.String()
+	if rec.Code != http.StatusBadRequest || !strings.Contains(body, "at least a minute after it starts") {
+		t.Fatalf("code = %d\n%s", rec.Code, body)
 	}
-}
-
-func TestReviewShowsWeekChart(t *testing.T) {
-	a, _, _ := reviewApp(t)
-	body := get(t, a.routes(), "/review").Body.String()
-	for _, want := range []string{`class="week"`, "Week of ", "Tagged with a task", "at a glance", `class="s-untagged"`} {
-		if !strings.Contains(body, want) {
-			t.Errorf("missing %q", want)
-		}
+	if !strings.Contains(body, `name="start:`+id(e1)+`" value="11:00"`) || !strings.Contains(body, "<option selected>On Hold</option>") {
+		t.Errorf("answers should be kept")
 	}
 }

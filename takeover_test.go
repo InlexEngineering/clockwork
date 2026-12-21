@@ -11,7 +11,7 @@ func TestRunningVersion(t *testing.T) {
 	client := &http.Client{Timeout: time.Second}
 
 	// A current copy answers /version.
-	a, _, _ := testApp(t, baseSnap())
+	a, _, _ := testApp(t)
 	cur := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Host = "localhost:7420" // the guard only answers its own host
 		a.routes().ServeHTTP(w, r)

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
 func TestWeekStart(t *testing.T) {
@@ -28,12 +28,15 @@ func TestBuildWeek(t *testing.T) {
 	at := func(day, hour int) time.Time {
 		return mon.AddDate(0, 0, day).Add(time.Duration(hour) * time.Hour).UTC()
 	}
-	entries := []toggldesktop.Entry{
-		{Description: "ENG-1 work", Start: at(0, 9), Duration: 3 * time.Hour},
-		{Description: "", Start: at(0, 13), Duration: time.Hour},
-		{Description: "Standup", Start: at(2, 9), Duration: 30 * time.Minute},
-		{Description: "ENG-2", Start: at(2, 10), Duration: 10 * time.Hour},
-		{Description: "last week", Start: at(-1, 9), Duration: time.Hour},
+	e := func(start time.Time, d time.Duration, worklog string) timelog.Entry {
+		return timelog.Entry{Key: "ENG-1", Start: start, End: start.Add(d), WorklogID: worklog}
+	}
+	entries := []timelog.Entry{
+		e(at(0, 9), 3*time.Hour, "1"),
+		e(at(0, 13), time.Hour, ""),
+		e(at(2, 9), 30*time.Minute, ""),
+		e(at(2, 10), 10*time.Hour, "2"),
+		e(at(-1, 9), time.Hour, "3"),
 	}
 	w := BuildWeek(entries, mon, mon.AddDate(0, 0, 2), at(2, 20))
 	if len(w.Days) != 7 {

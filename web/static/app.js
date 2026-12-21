@@ -49,7 +49,7 @@ var ClockworkFold = (function () {
   setInterval(tick, 1000);
 
   // Reload when the tab comes back into view after a while, so the page
-  // picks up timers started or stopped in Toggl Desktop.
+  // picks up a "you were away" question or a timer stopped elsewhere.
   var loaded = Date.now();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && Date.now() - loaded > 30000) {

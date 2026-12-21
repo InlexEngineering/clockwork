@@ -1,5 +1,6 @@
-// Package stale finds the user's open Jira tasks that nobody has tracked
-// time against recently, using Toggl Desktop's local history.
+// Package stale finds the user's open Jira tasks that have had no time
+// tracked against them recently, from the user's Jira worklogs and
+// Clockwork's own time log.
 package stale
 
 import (
@@ -9,8 +10,6 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/today"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
 )
 
 // DayChoices are the thresholds the Stale page offers.
@@ -26,7 +25,7 @@ const HoldStatus = "On Hold"
 // Item is one stale task.
 type Item struct {
 	Issue       jira.Issue
-	LastTracked time.Time // zero if no time is in the history Toggl Desktop keeps
+	LastTracked time.Time // zero if no time was tracked since the history starts
 	Context     string    // the task's epic, if any
 }
 
@@ -46,36 +45,30 @@ type Screen struct {
 	Checked     int       // open tasks that were considered
 }
 
-// LastTracked returns, for each Jira key, when time tracked against it last
-// ended. An entry counts for a key when its description starts with it.
-func LastTracked(entries []toggldesktop.Entry) map[string]time.Time {
-	last := map[string]time.Time{}
-	for _, e := range entries {
-		k := today.KeyOf(e.Description)
-		if k == "" {
-			continue
-		}
-		end := e.Start.Add(e.Duration)
-		if end.After(last[k]) {
-			last[k] = end
+// Merge combines several "last tracked" maps, keeping the latest time for
+// each key.
+func Merge(maps ...map[string]time.Time) map[string]time.Time {
+	out := map[string]time.Time{}
+	for _, m := range maps {
+		for k, t := range m {
+			if t.After(out[k]) {
+				out[k] = t
+			}
 		}
 	}
-	return last
+	return out
 }
 
 // Build lists the issues that are open, not epics, not already on hold, not
 // being tracked right now, older than the threshold (when Jira says when they
 // were created), and with no time tracked against them within it. The ones
 // left alone longest come first.
-func Build(issues []jira.Issue, entries []toggldesktop.Entry, runningKey string, now time.Time, days int) Screen {
-	s := Screen{Days: days}
+//
+// last holds when each task key last had time tracked, as far back as
+// historyFrom.
+func Build(issues []jira.Issue, last map[string]time.Time, historyFrom time.Time, runningKey string, now time.Time, days int) Screen {
+	s := Screen{Days: days, HistoryFrom: historyFrom}
 	cutoff := now.AddDate(0, 0, -days)
-	for _, e := range entries {
-		if s.HistoryFrom.IsZero() || e.Start.Before(s.HistoryFrom) {
-			s.HistoryFrom = e.Start
-		}
-	}
-	last := LastTracked(entries)
 	for _, is := range issues {
 		if is.IsEpic || is.StatusCategory == "done" || strings.EqualFold(is.Status, HoldStatus) {
 			continue

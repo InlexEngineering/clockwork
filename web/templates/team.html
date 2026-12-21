@@ -1,0 +1,62 @@
+{{define "team.html"}}{{template "head" "Team"}}
+{{template "nav" "team"}}
+<main>
+  {{$r := .Report}}{{$j := .JiraURL}}
+  <div class="dayhead">
+    <h1>Team, week of {{$r.WeekStart.Format "2 January"}}{{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project."}}</h1>
+    <div class="daynav">
+      <a href="/team?week={{.Prev}}" title="Previous week">‹</a>
+      {{if .Next}}<a href="/team?week={{.Next}}" title="Next week">›</a>{{end}}
+      <a href="/team?{{if not .ThisWeek}}week={{$r.WeekStart.Format "2006-01-02"}}&amp;{{end}}fresh=1" class="refresh" title="Jira is re-read every 2 minutes anyway. This forces it now.">Refresh</a>
+    </div>
+  </div>
+  {{if .JiraError}}<div class="flash error">Couldn't read the team's worklogs from Jira: {{.JiraError}}</div>{{end}}
+  {{if .Unsent}}<div class="flash">{{.Unsent}} of your {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet, so {{if eq .Unsent 1}}it isn't{{else}}they aren't{{end}} counted here. <a href="/">Send them from Today</a>.</div>{{end}}
+
+  {{if $r.People}}
+  <section class="card">
+    <h2>People <span class="muted">{{dur $r.Total}}</span></h2>
+    <div class="tablewrap">
+    <table class="teamtable">
+      <thead><tr><th scope="col">Name</th>{{range $r.Days}}<th scope="col">{{.Format "Mon 2"}}</th>{{end}}<th scope="col">Total</th></tr></thead>
+      <tbody>
+        {{range $r.People}}<tr><th scope="row">{{.Name}}</th>{{range .Days}}<td>{{dur .}}</td>{{end}}<td class="tot">{{dur .Total}}</td></tr>{{end}}
+      </tbody>
+      <tfoot><tr><th scope="row">Team</th>{{range $r.DayTotals}}<td>{{dur .}}</td>{{end}}<td class="tot">{{dur $r.Total}}</td></tr></tfoot>
+    </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>By project</h2>
+    <ul class="shares team">
+      {{range $r.Projects}}
+      <li>
+        <span class="sname" title="{{.Title}}">{{if ne .EP 0}}<a href="{{call $j (printf "EP-%d" .EP)}}" target="_blank" rel="noopener">{{.Title}}</a>{{else}}{{.Title}}{{end}}</span>
+        <svg class="sbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="1" width="{{printf "%.1f" .Width}}" height="8" rx="2"></rect></svg>
+        <span class="sval">{{dur .Total}}</span>
+        <span class="who">{{range $i, $p := .People}}{{if $i}}, {{end}}{{$p.Name}} {{dur $p.Total}}{{end}}</span>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Tasks with the most time</h2>
+    <ul class="tasks teamtasks">
+      {{range $r.Tasks}}
+      <li>
+        <a class="key" href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+        <span class="title">{{.Summary}} <span class="muted">· {{.Project}}</span></span>
+        <span class="who">{{range $i, $p := .People}}{{if $i}}, {{end}}{{$p.Name}}{{end}}</span>
+        <span class="ttime">{{dur .Total}}</span>
+      </li>
+      {{end}}
+    </ul>
+    {{if $r.MoreTasks}}<p class="hint">And {{$r.MoreTasks}} more {{if eq $r.MoreTasks 1}}task{{else}}tasks{{end}}.</p>{{end}}
+  </section>
+  {{else if not .JiraError}}
+  <p class="empty">Nobody has logged time in Jira this week yet.</p>
+  {{end}}
+</main>
+{{template "foot"}}{{end}}

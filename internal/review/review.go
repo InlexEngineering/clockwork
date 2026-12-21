@@ -1,7 +1,7 @@
-// Package review builds the end-of-day Review screen: a day's Toggl
-// entries grouped by Jira key, by Engineering Project (EP), and other time,
-// and the plan of Jira and Toggl changes that follows from the user's
-// answers.
+// Package review builds the end-of-day Review screen: a day's time entries
+// grouped by Jira task, and the plan of changes that follows from the
+// user's edits: fixed start and end times, time moved to another task,
+// entries deleted or added, and task statuses.
 package review
 
 import (
@@ -11,261 +11,259 @@ import (
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/today"
-	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
-)
-
-// Group kinds.
-const (
-	Keyed = "keyed" // entries whose description starts with a Jira key
-	EP    = "ep"    // untagged entries on an EP's Toggl project
-	Other = "other" // everything else (meetings, admin, no project...)
+	"github.com/InlexEngineering/clockwork/internal/timelog"
 )
 
 // Statuses the user can move a task to from the Review screen.
 var Statuses = []string{"In Progress", "On Hold", "Done"}
 
-// Group is one card on the Review screen.
+// Group is one task's time on the day.
 type Group struct {
-	ID       string // stable form id: "key-ins-319", "ep-82", "other-hr"
-	Kind     string
-	Title    string
-	Key      string // Keyed groups
-	EP       int    // EP groups
-	Entries  []toggldesktop.Entry
-	Total    time.Duration
-	Taggable []toggldesktop.Entry // EP groups: entries that can be tagged
-	Unsynced int                  // entries Toggl Desktop hasn't synced yet
-	Running  bool                 // includes the running entry
+	ID      string // stable form id, e.g. "key-eng-319"
+	Key     string
+	Title   string // "<KEY> <summary>", for the breakdown
+	Summary string // the task's title when it was tracked
+	Entries []timelog.Entry
+	Total   time.Duration
+	Running bool // includes the running entry
 }
 
-// Build groups one day's entries. Entries already tagged with a Jira key
-// go under that key; untagged entries on an EP project go under the EP;
-// the rest is "other" time, shown for completeness only.
-func Build(entries []toggldesktop.Entry) []Group {
-	byID := map[string]*Group{}
+// GroupID is the page id of a task's group.
+func GroupID(key string) string { return "key-" + strings.ToLower(key) }
+
+// Build groups one day's entries by task, in the order the tasks were first
+// worked on that day.
+func Build(entries []timelog.Entry, now time.Time) []Group {
+	sorted := append([]timelog.Entry(nil), entries...)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Start.Before(sorted[j].Start) })
+	byKey := map[string]*Group{}
 	var order []string
-	get := func(id, kind, title string) *Group {
-		g, ok := byID[id]
+	for _, e := range sorted {
+		g, ok := byKey[e.Key]
 		if !ok {
-			g = &Group{ID: id, Kind: kind, Title: title}
-			byID[id] = g
-			order = append(order, id)
+			g = &Group{ID: GroupID(e.Key), Key: e.Key, Summary: e.Summary}
+			byKey[e.Key] = g
+			order = append(order, e.Key)
 		}
-		return g
-	}
-	for _, e := range entries {
-		var g *Group
-		if key := today.KeyOf(e.Description); key != "" {
-			g = get("key-"+strings.ToLower(key), Keyed, key)
-			g.Key = key
-		} else if ep := today.EPNumber(e.ProjectName); ep != 0 {
-			g = get(fmt.Sprintf("ep-%d", ep), EP, e.ProjectName)
-			g.EP = ep
-			switch {
-			case e.Running:
-				// Leave the running entry alone until it's stopped.
-			case e.ServerID == 0:
-				g.Unsynced++
-			default:
-				g.Taggable = append(g.Taggable, e)
-			}
-		} else {
-			name := e.ProjectName
-			if name == "" {
-				name = "No project"
-			}
-			g = get("other-"+slug(name), Other, name)
+		if g.Summary == "" {
+			g.Summary = e.Summary
 		}
 		g.Entries = append(g.Entries, e)
-		g.Total += e.Duration
-		g.Running = g.Running || e.Running
+		g.Total += e.Duration(now)
+		g.Running = g.Running || e.Running()
 	}
-
 	out := make([]Group, 0, len(order))
-	for _, id := range order {
-		g := byID[id]
-		sort.Slice(g.Entries, func(i, j int) bool { return g.Entries[i].Start.Before(g.Entries[j].Start) })
-		sort.Slice(g.Taggable, func(i, j int) bool { return g.Taggable[i].Start.Before(g.Taggable[j].Start) })
+	for _, k := range order {
+		g := byKey[k]
+		g.Title = strings.TrimSpace(g.Key + " " + g.Summary)
 		out = append(out, *g)
 	}
-	kindRank := map[string]int{EP: 0, Keyed: 1, Other: 2}
-	sort.SliceStable(out, func(i, j int) bool {
-		if kindRank[out[i].Kind] != kindRank[out[j].Kind] {
-			return kindRank[out[i].Kind] < kindRank[out[j].Kind]
-		}
-		return out[i].Total > out[j].Total
-	})
 	return out
 }
 
-func slug(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		} else if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
-			b.WriteByte('-')
-		}
-	}
-	return strings.TrimSuffix(b.String(), "-")
-}
-
-// Lookup is the Jira data a plan is checked against.
+// Lookup is the Jira data the plan is checked against.
 type Lookup struct {
-	// Candidates are the open tasks that may be picked for each EP group.
-	Candidates map[string][]jira.Issue
-	// Epics are the delivery epics a new task may be created under, per EP group.
-	Epics map[string][]jira.Issue
-	// Issues holds the Jira issues of the Keyed groups, by key.
+	// Issues holds the day's tasks and the tasks time can be moved to or
+	// added on, by key.
 	Issues map[string]jira.Issue
 }
 
-// Choice is the user's answer for one group.
-type Choice struct {
-	Task   string // a task key, "new", or "" to skip
-	Title  string // new task title
-	Epic   string // new task epic
-	Status string // "" to leave the status alone
+// EntryEdit is what the form says about one entry.
+type EntryEdit struct {
+	Start  string // "15:04"
+	End    string // "15:04"; ignored for a running entry
+	Key    string // the task the time is on
+	Delete bool
 }
 
-// NewTask is the Task value meaning "create a new task".
-const NewTask = "new"
+// Form is everything the user filled in on the Review screen.
+type Form struct {
+	Entries map[int64]EntryEdit
+	Status  map[string]string // task key -> new status ("" = no change)
+	AddKey  string            // add time: task key ("" = none)
+	AddFrom string            // "15:04"
+	AddTo   string            // "15:04"
+}
 
 // Action kinds.
 const (
-	Create     = "create"
-	Transition = "transition"
-	Tag        = "tag"
+	Update     = "update"     // change an entry's times or task
+	Delete     = "delete"     // remove an entry (and its worklog)
+	Add        = "add"        // add an entry that wasn't tracked
+	Transition = "transition" // move a task to a new status
 )
 
 // Action is one change Apply will make.
 type Action struct {
 	Kind    string
 	GroupID string
-	Key     string // "" for a task that Apply creates first
-	Title   string // task title
-	Epic    jira.Issue
-	Project string // project key of the task
-	From    string // current status, for transitions
-	Status  string // target status, for transitions
-	// Tag: the entries and the description they get. NewDesc has
-	// "{KEY}" in place of the key when the task is created by Apply.
-	EntryIDs []int64
-	NewDesc  string
-	Duration time.Duration
+	Entry   timelog.Entry // Update and Delete: the entry as it is now
+	Key     string        // the task: where the time goes, or the one to move
+	Summary string        // the task's title
+	Start   time.Time     // Update and Add
+	End     time.Time     // Update and Add (zero for a running entry)
+	Project string        // Transition
+	From    string        // Transition: current status
+	Status  string        // Transition: target status
 }
 
-// KeyPlaceholder stands for the key of a task Apply creates.
-const KeyPlaceholder = "{KEY}"
+// Duration is the time an Update or Add action leaves on its task.
+func (a Action) Duration() time.Duration {
+	if a.End.IsZero() {
+		return 0
+	}
+	return a.End.Sub(a.Start)
+}
 
-// Plan turns the user's choices into the list of changes, checking every
-// choice against what's on the screen. Problems are returned per group id.
-func Plan(groups []Group, choices map[string]Choice, lk Lookup) ([]Action, map[string]string) {
-	var creates, transitions, tags []Action
+// Moved reports whether an Update puts the time on another task.
+func (a Action) Moved() bool { return a.Kind == Update && a.Key != a.Entry.Key }
+
+// Clock formats a time the way the form's time boxes show it.
+func Clock(t time.Time) string { return t.Local().Format("15:04") }
+
+// Plan turns the form into the list of changes, checking each one against
+// the day's entries and Jira. Problems are returned per group id ("add" for
+// the add-time row). Entry changes come first, then status changes.
+func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Action, map[string]string) {
+	var edits, moves []Action
 	problems := map[string]string{}
+	bad := func(id, msg string) {
+		if problems[id] == "" {
+			problems[id] = msg
+		}
+	}
 	for _, g := range groups {
-		c := choices[g.ID]
-		if c.Status != "" && !validStatus(c.Status) {
-			problems[g.ID] = "Unknown status " + c.Status
+		for _, e := range g.Entries {
+			ed, ok := f.Entries[e.ID]
+			if !ok {
+				continue
+			}
+			if e.Away() {
+				continue // answered on the Today screen first
+			}
+			if ed.Delete {
+				if e.Running() {
+					bad(g.ID, "Stop the timer before deleting its entry.")
+					continue
+				}
+				edits = append(edits, Action{Kind: Delete, GroupID: g.ID, Entry: e, Key: e.Key, Summary: e.Summary})
+				continue
+			}
+			start, end := e.Start, e.End
+			changed := false
+			if ed.Start != "" && ed.Start != Clock(e.Start) {
+				t, err := at(day, ed.Start)
+				if err != nil {
+					bad(g.ID, err.Error())
+					continue
+				}
+				start, changed = t, true
+			}
+			if !e.Running() && ed.End != "" && ed.End != Clock(e.End) {
+				t, err := at(day, ed.End)
+				if err != nil {
+					bad(g.ID, err.Error())
+					continue
+				}
+				end, changed = t, true
+			}
+			key, summary := e.Key, e.Summary
+			if k := strings.ToUpper(strings.TrimSpace(ed.Key)); k != "" && k != e.Key {
+				is, ok := lk.Issues[k]
+				if !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject {
+					bad(g.ID, k+" isn't one of the tasks time can go on.")
+					continue
+				}
+				key, summary, changed = k, is.Summary, true
+			}
+			if !changed {
+				continue
+			}
+			if msg := checkSpan(start, end, e.Running(), now); msg != "" {
+				bad(g.ID, fmt.Sprintf("%s: %s", e.Start.Local().Format("3:04 pm"), msg))
+				continue
+			}
+			edits = append(edits, Action{Kind: Update, GroupID: g.ID, Entry: e, Key: key, Summary: summary, Start: start, End: end})
+		}
+	}
+
+	if k := strings.ToUpper(strings.TrimSpace(f.AddKey)); k != "" {
+		is, ok := lk.Issues[k]
+		switch {
+		case !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject:
+			bad("add", k+" isn't one of the tasks time can go on.")
+		default:
+			start, err1 := at(day, f.AddFrom)
+			end, err2 := at(day, f.AddTo)
+			switch {
+			case err1 != nil || err2 != nil:
+				bad("add", "Give the time a start and an end.")
+			default:
+				if msg := checkSpan(start, end, false, now); msg != "" {
+					bad("add", msg)
+				} else {
+					edits = append(edits, Action{Kind: Add, GroupID: "add", Key: k, Summary: is.Summary, Start: start, End: end})
+				}
+			}
+		}
+	}
+
+	keys := make([]string, 0, len(f.Status))
+	for k := range f.Status {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		st := f.Status[k]
+		if st == "" {
 			continue
 		}
-		switch g.Kind {
-		case Keyed:
-			is, ok := lk.Issues[g.Key]
-			if c.Status == "" {
-				continue
-			}
-			if !ok {
-				problems[g.ID] = g.Key + " wasn't found in Jira, so its status can't be changed."
-				continue
-			}
-			if is.ProjectKey == jira.ProtectedProject {
-				problems[g.ID] = "Issues in project EP are never changed."
-				continue
-			}
-			if !strings.EqualFold(is.Status, c.Status) {
-				transitions = append(transitions, Action{Kind: Transition, GroupID: g.ID, Key: is.Key, Title: is.Summary, Project: is.ProjectKey, From: is.Status, Status: c.Status})
-			}
-
-		case EP:
-			if c.Task == "" {
-				continue
-			}
-			var task jira.Issue
-			if c.Task == NewTask {
-				title := strings.TrimSpace(c.Title)
-				if title == "" {
-					problems[g.ID] = "Give the new task a title."
-					continue
-				}
-				var epic *jira.Issue
-				for _, e := range lk.Epics[g.ID] {
-					if e.Key == c.Epic || (c.Epic == "" && len(lk.Epics[g.ID]) == 1) {
-						e := e
-						epic = &e
-					}
-				}
-				if epic == nil {
-					problems[g.ID] = "Pick the epic to create the task under."
-					continue
-				}
-				task = jira.Issue{Summary: title, ProjectKey: epic.ProjectKey, Status: "To Do"}
-				creates = append(creates, Action{Kind: Create, GroupID: g.ID, Title: title, Epic: *epic, Project: epic.ProjectKey})
-			} else {
-				found := false
-				for _, t := range lk.Candidates[g.ID] {
-					if t.Key == c.Task {
-						task, found = t, true
-					}
-				}
-				if !found {
-					problems[g.ID] = c.Task + " isn't one of this EP's open tasks."
-					continue
-				}
-			}
-			if task.ProjectKey == jira.ProtectedProject {
-				problems[g.ID] = "Issues in project EP are never changed."
-				continue
-			}
-			if c.Status != "" && !strings.EqualFold(task.Status, c.Status) {
-				transitions = append(transitions, Action{Kind: Transition, GroupID: g.ID, Key: task.Key, Title: task.Summary, Project: task.ProjectKey, From: task.Status, Status: c.Status})
-			}
-			tags = append(tags, tagActions(g, task)...)
+		id := GroupID(k)
+		if !validStatus(st) {
+			bad(id, "Pick a status from the list.")
+			continue
 		}
+		is, ok := lk.Issues[k]
+		if !ok {
+			bad(id, k+" couldn't be found in Jira.")
+			continue
+		}
+		if is.ProjectKey == jira.ProtectedProject {
+			bad(id, "Issues in project EP are never changed.")
+			continue
+		}
+		if strings.EqualFold(is.Status, st) {
+			continue
+		}
+		moves = append(moves, Action{Kind: Transition, GroupID: id, Key: k, Summary: is.Summary, Project: is.ProjectKey, From: is.Status, Status: st})
 	}
-	return append(append(creates, transitions...), tags...), problems
+	return append(edits, moves...), problems
 }
 
-// tagActions groups a group's taggable entries by the description they'll
-// get, so entries sharing a description are updated in one Toggl call.
-func tagActions(g Group, task jira.Issue) []Action {
-	key := task.Key
-	if key == "" {
-		key = KeyPlaceholder
+// at reads "15:04" as a time on day.
+func at(day time.Time, clock string) (time.Time, error) {
+	t, err := time.ParseInLocation("15:04", strings.TrimSpace(clock), day.Location())
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%q isn't a time", clock)
 	}
-	byDesc := map[string]*Action{}
-	var order []string
-	for _, e := range g.Taggable {
-		d := strings.TrimSpace(e.Description)
-		if d == "" {
-			d = task.Summary
-		}
-		desc := key + " " + d
-		a, ok := byDesc[desc]
-		if !ok {
-			a = &Action{Kind: Tag, GroupID: g.ID, Key: task.Key, Title: task.Summary, Project: task.ProjectKey, NewDesc: desc}
-			byDesc[desc] = a
-			order = append(order, desc)
-		}
-		a.EntryIDs = append(a.EntryIDs, e.ServerID)
-		a.Duration += e.Duration
+	return time.Date(day.Year(), day.Month(), day.Day(), t.Hour(), t.Minute(), 0, 0, day.Location()), nil
+}
+
+// checkSpan says what's wrong with a start and end, or "".
+func checkSpan(start, end time.Time, running bool, now time.Time) string {
+	if start.After(now) {
+		return "it can't start in the future"
 	}
-	out := make([]Action, 0, len(order))
-	for _, d := range order {
-		out = append(out, *byDesc[d])
+	if running {
+		return ""
 	}
-	return out
+	if end.After(now.Add(time.Minute)) {
+		return "it can't end in the future"
+	}
+	if end.Sub(start) < timelog.MinWorklog {
+		return "it must end at least a minute after it starts"
+	}
+	return ""
 }
 
 func validStatus(s string) bool {
@@ -277,12 +275,18 @@ func validStatus(s string) bool {
 	return false
 }
 
-// TogglCalls is how many Toggl API calls applying the plan will make.
-func TogglCalls(actions []Action) int {
+// JiraCalls is roughly how many Jira calls applying the plan makes: one per
+// status change and one or two per entry change.
+func JiraCalls(actions []Action) int {
 	n := 0
 	for _, a := range actions {
-		if a.Kind == Tag {
-			n += (len(a.EntryIDs) + 99) / 100
+		switch {
+		case a.Kind == Transition:
+			n += 2
+		case a.Moved() && a.Entry.WorklogID != "":
+			n += 2
+		default:
+			n++
 		}
 	}
 	return n
