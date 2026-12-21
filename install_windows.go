@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -147,6 +148,10 @@ func makeShortcuts(target string, fresh bool) error {
 // writeShortcut creates a .lnk file with the Windows Script Host shell
 // object, the standard way to make one without an installer.
 func writeShortcut(link, target string) (err error) {
+	// COM state belongs to an OS thread, and Go can move a goroutine between
+	// threads at any call, so pin it for the whole COM conversation.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
 		var oe *ole.OleError
 		// S_FALSE (1) means COM was already initialised on this thread.
