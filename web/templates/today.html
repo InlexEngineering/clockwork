@@ -1,0 +1,110 @@
+{{define "today.html"}}{{template "head" "Today"}}
+{{template "nav" "today"}}
+<main>
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{if .DBError}}<div class="flash error">{{.DBError}} Timers can't be started until this is fixed.</div>{{end}}
+  {{if .JiraError}}<div class="flash error">Couldn't load your Jira tasks: {{.JiraError}}</div>{{end}}
+
+  {{with .Update}}
+  <div class="flash update" role="status">
+    <span>Clockwork {{.Tag}} is available.</span>
+    <form method="post" action="/update" class="inline"><button class="start">Update now</button></form>
+  </div>
+  {{end}}
+  <section class="running {{if .Running}}on{{else}}off{{end}}">
+    {{with .Running}}
+      <div class="dot" aria-hidden="true"></div>
+      <div class="what">
+        <div class="desc">{{if .Description}}{{.Description}}{{else}}(no description){{end}}</div>
+        <div class="meta">{{if .Project}}{{.Project}} · {{end}}started {{.Start.Local.Format "3:04 pm"}}{{if .Pending}} · syncing with Toggl Desktop{{end}}</div>
+      </div>
+      <div class="elapsed" data-since="{{unixms .Start}}">…</div>
+      <form method="post" action="/stop"><button class="stop">Stop</button></form>
+    {{else}}
+      <div class="dot" aria-hidden="true"></div>
+      <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
+    {{end}}
+  </section>
+
+  <div class="summary">
+    <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong></span>
+    <form method="post" action="/refresh" class="inline"><button class="link">Refresh from Jira</button></form>
+  </div>
+
+  {{if .Statuses}}
+  <div class="filters" id="filters" hidden>
+    <span class="flabel">Show:</span>
+    {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
+    <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
+  </div>
+  {{if gt (len .Roadmaps) 1}}
+  <div class="filters" id="roadmapfilters" hidden>
+    <span class="flabel">Roadmap:</span>
+    {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
+  </div>
+  {{end}}
+  <p class="empty" id="nomatch" hidden>No tasks match these filters.</p>
+  {{end}}
+
+  {{$jira := .JiraURL}}{{$runningKey := .Screen.RunningKey}}
+  {{range .Screen.Groups}}{{if .Tasks}}
+  <section class="group has-tasks" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
+    <header>
+      <h2>{{.Title}}</h2>
+      {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
+      <span class="gtime">{{dur .Today}}</span>
+      {{if and (ne .EP 0) (eq .TogglProjectID 0)}}<span class="warn" title="Timers will start with no Toggl project">No Toggl project</span>{{end}}
+    </header>
+    <ul class="tasks">
+      {{range .Tasks}}
+      <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
+        <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+        <span class="title">{{.Summary}}</span>
+        <span class="status s-{{slug .Status}}">{{.Status}}</span>
+        <span class="ttime">{{dur .Today}}</span>
+        {{if .Running}}<span class="now">Running</span>{{else}}
+        <form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a Toggl timer{{if ne (lower .Status) "in progress"}} and move to In Progress{{end}}">Start</button></form>
+        {{end}}
+      </li>
+      {{end}}
+    </ul>
+    {{if .Epics}}{{template "newtask" .}}{{end}}
+  </section>
+  {{end}}{{end}}
+
+  {{if .HasEmpty}}
+  <details class="empty-groups">
+    <summary>Epics with no tasks assigned to you</summary>
+    {{range .Screen.Groups}}{{if not .Tasks}}
+    <section class="group compact">
+      <header><h2>{{.Title}}</h2></header>
+      {{template "newtask" .}}
+    </section>
+    {{end}}{{end}}
+  </details>
+  {{end}}
+
+  {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">You have no open Jira tasks. Nice.</p>{{end}}
+</main>
+<footer>
+  {{if not .DBReadAt.IsZero}}Toggl data from Toggl Desktop, read {{.DBReadAt.Local.Format "3:04:05 pm"}}.{{end}}
+  Toggl API calls since Clockwork started: {{.APICalls}}.
+  <span class="ver">Clockwork {{.Version}}</span>
+  <form method="post" action="/update/check" class="inline"><button class="link">Check for updates</button></form>
+  <form method="post" action="/quit" class="inline"><button class="link">Quit Clockwork</button></form>
+</footer>
+{{template "foot"}}{{end}}
+
+{{define "newtask"}}
+<details class="new">
+  <summary>+ New task</summary>
+  <form method="post" action="/new">
+    {{if gt (len .Epics) 1}}
+      <span class="under">under</span>
+      <select name="epic" aria-label="Epic">{{range .Epics}}<option value="{{.Key}}">{{.Summary}} ({{.ProjectKey}})</option>{{end}}</select>
+    {{else}}{{$ep := .EP}}{{range .Epics}}<input type="hidden" name="epic" value="{{.Key}}"><span class="under" title="Created under epic {{.Key}}">under {{if ne $ep 0}}EP-{{$ep}}{{else}}{{.Summary}}{{end}}</span>{{end}}{{end}}
+    <input name="summary" placeholder="Task title" required maxlength="250">
+    <button class="start">Create and start</button>
+  </form>
+</details>
+{{end}}

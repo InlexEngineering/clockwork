@@ -1,0 +1,27 @@
+{{define "preview.html"}}{{template "head" "Preview"}}
+{{template "nav" "review"}}
+<main class="narrow">
+  <h1>Check the changes for {{.DayLabel}}</h1>
+  <ol class="plan">
+    {{$j := .JiraURL}}
+    {{range .Actions}}
+    <li>
+      {{if eq .Kind "create"}}Create a new task <strong>"{{.Title}}"</strong> under {{.Epic.Key}} {{.Epic.Summary}}, assigned to you
+      {{else if eq .Kind "transition"}}Move {{if .Key}}<a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{.Title}}{{else}}the new task{{end}} from {{if .From}}{{.From}}{{else}}To Do{{end}} to <strong>{{.Status}}</strong>
+      {{else if eq .Kind "tag"}}Tag {{len .EntryIDs}} Toggl {{if eq (len .EntryIDs) 1}}entry{{else}}entries{{end}} ({{dur .Duration}}) as <code>{{newkey .NewDesc}}</code>
+      {{end}}
+    </li>
+    {{end}}
+  </ol>
+  <p class="hint">This makes {{.TogglCall}} Toggl API {{if eq .TogglCall 1}}call{{else}}calls{{end}}. Jira changes happen first. If creating a task fails, its Toggl entries are left untouched.</p>
+  <form method="post" action="/review/apply" class="inline">
+    {{range $k, $vs := .Hidden}}{{range $vs}}<input type="hidden" name="{{$k}}" value="{{.}}">{{end}}{{end}}
+    <button class="start big">Apply {{len .Actions}} {{if eq (len .Actions) 1}}change{{else}}changes{{end}}</button>
+  </form>
+  <form method="post" action="/review/preview" class="inline back">
+    {{range $k, $vs := .Hidden}}{{if ne $k "edit"}}{{range $vs}}<input type="hidden" name="{{$k}}" value="{{.}}">{{end}}{{end}}{{end}}
+    <input type="hidden" name="edit" value="1">
+    <button class="link">Change answers</button>
+  </form>
+</main>
+{{template "foot"}}{{end}}

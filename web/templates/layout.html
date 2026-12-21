@@ -1,0 +1,29 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.}} · Clockwork</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+{{end}}
+
+{{define "nav"}}
+<header class="top">
+  <div class="brand"><img src="/static/icon.svg" alt="" width="22" height="22"> Clockwork</div>
+  <nav>
+    <a href="/" class="{{if eq . "today"}}active{{end}}">Today</a>
+    <a href="/review" class="{{if eq . "review"}}active{{end}}">Review</a>
+    <a href="/stale" class="{{if eq . "stale"}}active{{end}}">Stale</a>
+  </nav>
+  <a class="settings" href="/setup">Setup</a>
+</header>
+{{end}}
+
+{{define "foot"}}
+</body>
+</html>
+{{end}}

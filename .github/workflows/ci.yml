@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build Windows exe
+        run: go build -ldflags "-H=windowsgui -X main.version=ci-${{ github.sha }}" -o clockwork.exe .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clockwork-exe
+          path: clockwork.exe
+          retention-days: 14

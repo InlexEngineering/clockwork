@@ -1,0 +1,34 @@
+{{define "setup.html"}}{{template "head" "Setup"}}
+{{template "nav" "setup"}}
+<main class="narrow">
+  <h1>Set up Clockwork</h1>
+  {{if .Error}}<div class="flash error">{{.Error}}</div>{{else}}{{with .Notice}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}{{end}}
+
+  <section class="card">
+    <h2>1. Toggl</h2>
+    {{if .DesktopOK}}
+      <p class="ok">✓ Found Toggl Desktop. Clockwork reads your time from it and uses its sign-in, so there's nothing to do here.</p>
+    {{else}}
+      <p class="bad">{{if .DesktopErr}}{{.DesktopErr}}{{else}}Toggl Desktop is installed but not signed in.{{end}}</p>
+      <p>Install <a href="https://toggl.com/track/time-tracking-windows/" target="_blank" rel="noopener">Toggl Track for Windows</a> and sign in, then reload this page.</p>
+    {{end}}
+  </section>
+
+  <form method="post" action="/setup" class="card">
+    <h2>2. Jira</h2>
+    <ol class="steps">
+      <li>Open <a href="{{.TokenURL}}" target="_blank" rel="noopener">your Atlassian API tokens</a> and click <b>Create API token</b>. Call it "Clockwork".</li>
+      <li>Copy the token and paste it below with the email you use for Jira.</li>
+    </ol>
+    <label>Jira email <input type="email" name="email" value="{{.Jira.Email}}" required autocomplete="username"></label>
+    <label>API token <input type="password" name="api_token" {{if not .HasToken}}required{{end}} placeholder="{{if .HasToken}}Saved. Leave blank to keep it{{end}}" autocomplete="off"></label>
+    <details>
+      <summary>Advanced</summary>
+      <label>Jira site <input type="url" name="site" value="{{.Jira.Site}}" required></label>
+      <label>Toggl API token (only if Toggl Desktop isn't used) <input type="password" name="toggl_token" autocomplete="off"></label>
+    </details>
+    <p class="hint">Saved on this PC only, in your user folder under <code>.inlex</code>. It is never shown in the page or sent anywhere except Jira and Toggl.</p>
+    <button class="start">Save and continue</button>
+  </form>
+</main>
+{{template "foot"}}{{end}}

@@ -1,0 +1,41 @@
+{{define "stale.html"}}{{template "head" "Stale"}}
+{{template "nav" "stale"}}
+<main>
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{if .DBError}}<div class="flash error">{{.DBError}} Clockwork needs your Toggl history to tell which tasks are stale.</div>{{end}}
+  {{if .JiraError}}<div class="flash error">Couldn't load your Jira tasks: {{.JiraError}}</div>{{end}}
+
+  {{$now := .Now}}{{$days := .Screen.Days}}{{$jira := .JiraURL}}
+  <div class="summary">
+    <span>Your open tasks with no Toggl time in the last</span>
+    <form method="get" action="/stale" class="inline">
+      <select name="days" class="autosubmit" aria-label="Days">
+        {{range .DayChoices}}<option value="{{.}}"{{if eq . $days}} selected{{end}}>{{.}} days</option>{{end}}
+      </select>
+      <noscript><button>Show</button></noscript>
+    </form>
+  </div>
+
+  {{if not (or .DBError .JiraError)}}
+  {{if .Screen.Items}}
+  <section class="group has-tasks">
+    <ul class="tasks stale">
+      {{range .Screen.Items}}
+      <li>
+        <a class="key" href="{{call $jira .Issue.Key}}" target="_blank" rel="noopener">{{.Issue.Key}}</a>
+        <span class="title">{{.Issue.Summary}}{{if .Context}}<span class="ctx">{{.Context}}</span>{{end}}</span>
+        <span class="status s-{{slug .Issue.Status}}">{{.Issue.Status}}</span>
+        <span class="last">{{if .LastTracked.IsZero}}Not tracked{{else}}Tracked {{daysago .LastTracked $now}}{{end}}</span>
+        <form method="post" action="/stale/hold"><input type="hidden" name="key" value="{{.Issue.Key}}"><input type="hidden" name="days" value="{{$days}}"><button class="hold" title="Move {{.Issue.Key}} to On Hold in Jira">On Hold</button></form>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{else}}
+  <p class="empty">Nothing is stale. All {{.Screen.Checked}} of your open tasks have had time tracked in the last {{$days}} days, or are newer than that.</p>
+  {{end}}
+  <p class="hint">A task is stale when it's older than {{$days}} days and nobody has started a Toggl entry with its key in that time.
+  Tasks already On Hold, and epics, aren't listed. "Not tracked" means no time since {{if .Screen.HistoryFrom.IsZero}}the start of your Toggl history{{else}}{{.Screen.HistoryFrom.Local.Format "2 Jan"}}, as far back as Toggl Desktop keeps{{end}}.</p>
+  {{end}}
+</main>
+{{template "foot"}}{{end}}

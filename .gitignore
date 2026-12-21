@@ -1,0 +1,6 @@
+/clockwork
+/clockwork.exe
+/dist/
+*.sqlite
+*.log
+.inlex/

@@ -1,0 +1,85 @@
+name: Release
+
+# Publishes clockwork.exe as a GitHub Release:
+#
+# - Every merge to main (except README-only changes) publishes the next patch
+#   version automatically: v0.1.1 -> v0.1.2.
+# - For a bigger jump, publish a release with a new tag such as v0.2.0 on
+#   GitHub's website (or push the tag). The exe is attached to it, and later
+#   automatic releases carry on from that version.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "LICENSE"] # only applies to main, not to tags
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+# One release at a time, so two quick merges can't pick the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Work out the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            latest=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 50 --json tagName --jq '.[].tagName' \
+              | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -1)
+            if [[ -z "$latest" ]]; then
+              # The first release in this repository. v0.1.x came from the
+              # earlier private repository.
+              tag="v0.2.0"
+            else
+              IFS=. read -r major minor patch <<< "${latest#v}"
+              tag="v${major}.${minor}.$((patch + 1))"
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "number=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag"
+
+      - run: go vet ./...
+      - run: go test ./...
+
+      - name: Stamp the version into the exe's file details
+        run: go run github.com/tc-hib/go-winres@v0.3.3 make --arch amd64 --product-version "${{ steps.version.outputs.number }}.0" --file-version "${{ steps.version.outputs.number }}.0"
+
+      - name: Build clockwork.exe
+        run: go build -trimpath -ldflags "-H=windowsgui -X main.version=${{ steps.version.outputs.tag }}" -o clockwork.exe .
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="${{ steps.version.outputs.tag }}"
+          # Clockwork's updater checks downloads against this.
+          sha256sum clockwork.exe > clockwork.exe.sha256
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # The release was created on GitHub's website: just attach the exe.
+            gh release upload "$tag" clockwork.exe clockwork.exe.sha256 --clobber
+          else
+            gh release create "$tag" clockwork.exe clockwork.exe.sha256 \
+              --target "$GITHUB_SHA" \
+              --title "Clockwork $tag" \
+              --generate-notes \
+              --notes "Download **clockwork.exe** below and double-click it. If Windows shows \"Windows protected your PC\", click **More info**, then **Run anyway**. See the README for setup."
+          fi

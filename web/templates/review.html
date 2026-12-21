@@ -1,0 +1,97 @@
+{{define "review.html"}}{{template "head" "Review"}}
+{{template "nav" "review"}}
+<main>
+  <div class="dayhead">
+    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}</h1>
+    <form method="get" action="/review" class="daynav">
+      {{if .Prev}}<a href="/review?day={{.Prev}}" title="Previous day">‹</a>{{end}}
+      <input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit">
+      {{if .Next}}<a href="/review?day={{.Next}}" title="Next day">›</a>{{end}}
+    </form>
+  </div>
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{if .Error}}<div class="flash error">{{.Error}}</div>{{end}}
+  {{range .Data.Problems}}<div class="flash error">{{.}}</div>{{end}}
+
+  {{if .Data.Groups}}
+  <p class="lead">Tracked <strong>{{dur .Data.Total}}</strong>. For each EP, pick the task the time was for and, if you like, update its status. Nothing changes until you've previewed and applied.</p>
+
+  {{$p := .}}
+  <form method="post" action="/review/preview" id="reviewform">
+    <input type="hidden" name="day" value="{{.DayValue}}">
+
+    {{range .Data.Groups}}{{if eq .Kind "ep"}}
+    {{$gid := .ID}}{{$c := index $p.Choices .ID}}{{$cands := index $p.Data.Lookup.Candidates .ID}}{{$epics := index $p.Data.Lookup.Epics .ID}}
+    <section class="group rgroup {{if index $p.Problems .ID}}has-problem{{end}}" id="{{.ID}}">
+      <header><h2>{{.Title}}</h2><span class="gtime">{{dur .Total}}</span></header>
+      {{template "entries" .}}
+      {{with index $p.Problems .ID}}<p class="problem">{{.}}</p>{{end}}
+      {{if and .Taggable (or $cands $epics)}}
+      <div class="answer">
+        <label>Task
+          <select name="task:{{.ID}}" class="taskpick">
+            <option value="">Skip, don't tag this time</option>
+            {{range $cands}}<option value="{{.Key}}" {{if eq $c.Task .Key}}selected{{end}}>{{.Key}} · {{.Summary}} ({{.Status}}{{if .Assignee}}, {{if eq .Assignee $p.Mine}}you{{else}}{{.Assignee}}{{end}}{{end}})</option>{{end}}
+            {{if $epics}}<option value="new" {{if eq $c.Task "new"}}selected{{end}}>+ New task…</option>{{end}}
+          </select>
+        </label>
+        <span class="newfields" data-for="task:{{.ID}}">
+          <input name="title:{{.ID}}" value="{{$c.Title}}" placeholder="New task title" maxlength="250">
+          {{if gt (len $epics) 1}}<select name="epic:{{.ID}}" aria-label="Epic">{{range $epics}}<option value="{{.Key}}" {{if eq $c.Epic .Key}}selected{{end}}>{{.Summary}} ({{.ProjectKey}})</option>{{end}}</select>
+          {{else}}{{range $epics}}<input type="hidden" name="epic:{{$gid}}" value="{{.Key}}"><span class="under">under {{.Key}}</span>{{end}}{{end}}
+        </span>
+        <label>Status
+          <select name="status:{{.ID}}">
+            <option value="">Don't change</option>
+            {{range $p.Statuses}}<option {{if eq $c.Status .}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+      </div>
+      {{else if .Taggable}}<p class="hint">No open delivery epic was found for EP-{{.EP}} in Jira, so there's nothing to pick. Create the epic (titled "EP-{{.EP}} …") and reload.</p>
+      {{else if .Running}}<p class="hint">This time is still running. Stop the timer to tag it.</p>{{end}}
+      {{if .Unsynced}}<p class="hint">{{.Unsynced}} entries haven't synced from Toggl Desktop yet and will be skipped.</p>{{end}}
+    </section>
+    {{end}}{{end}}
+
+    {{range .Data.Groups}}{{if eq .Kind "keyed"}}
+    {{$c := index $p.Choices .ID}}{{$is := index $p.Data.Lookup.Issues .Key}}
+    <section class="group rgroup {{if index $p.Problems .ID}}has-problem{{end}}" id="{{.ID}}">
+      <header>
+        <h2><a href="{{call $p.JiraURL .Key}}" target="_blank" rel="noopener" class="key">{{.Key}}</a> {{$is.Summary}}</h2>
+        {{if $is.Status}}<span class="status s-{{slug $is.Status}}">{{$is.Status}}</span>{{end}}
+        <span class="gtime">{{dur .Total}}</span>
+      </header>
+      {{template "entries" .}}
+      {{with index $p.Problems .ID}}<p class="problem">{{.}}</p>{{end}}
+      <div class="answer">
+        <span class="tagged">✓ Already tagged</span>
+        <label>Status
+          <select name="status:{{.ID}}">
+            <option value="">Don't change</option>
+            {{range $p.Statuses}}<option {{if eq $c.Status .}}selected{{end}}>{{.}}</option>{{end}}
+          </select>
+        </label>
+      </div>
+    </section>
+    {{end}}{{end}}
+
+    <details class="other">
+      <summary>Other time (not on an EP project)</summary>
+      {{range .Data.Groups}}{{if eq .Kind "other"}}
+      <section class="group compact"><header><h2>{{.Title}}</h2><span class="gtime">{{dur .Total}}</span></header>{{template "entries" .}}</section>
+      {{end}}{{end}}
+    </details>
+
+    <div class="actions"><button class="start big">Preview changes</button></div>
+  </form>
+  {{else if not .Error}}
+  <p class="empty">No Toggl time on this day.</p>
+  {{end}}
+</main>
+{{template "foot"}}{{end}}
+
+{{define "entries"}}
+<ul class="entries">
+  {{range .Entries}}<li><span class="when">{{.Start.Local.Format "3:04 pm"}}</span><span class="edesc">{{if .Description}}{{.Description}}{{else}}<em>no description</em>{{end}}</span><span class="edur">{{if .Running}}running{{else}}{{dur .Duration}}{{end}}</span></li>{{end}}
+</ul>
+{{end}}

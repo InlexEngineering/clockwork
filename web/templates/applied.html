@@ -1,0 +1,11 @@
+{{define "applied.html"}}{{template "head" "Done"}}
+{{template "nav" "review"}}
+<main class="narrow">
+  <h1>{{if .Failures}}Done, with {{.Failures}} {{if eq .Failures 1}}problem{{else}}problems{{end}}{{else}}All done{{end}}</h1>
+  <ul class="results">
+    {{$j := .JiraURL}}
+    {{range .Lines}}<li class="{{if .OK}}ok{{else}}bad{{end}}">{{if .OK}}✓{{else}}✗{{end}} {{.Text}}{{if .Key}} · <a href="{{call $j .Key}}" target="_blank" rel="noopener">open</a>{{end}}</li>{{end}}
+  </ul>
+  <p><a href="/review?day={{.Day}}">Back to the review</a> · <a href="/">Today</a></p>
+</main>
+{{template "foot"}}{{end}}

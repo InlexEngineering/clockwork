@@ -1,0 +1,70 @@
+package stale
+
+import (
+	"testing"
+	"time"
+
+	"github.com/InlexEngineering/clockwork/internal/jira"
+	"github.com/InlexEngineering/clockwork/internal/toggldesktop"
+)
+
+func TestBuild(t *testing.T) {
+	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	old := now.AddDate(0, -3, 0)
+	ago := func(d int) time.Time { return now.AddDate(0, 0, -d) }
+	issues := []jira.Issue{
+		{Key: "AB-1", Summary: "tracked recently", Status: "In Progress", ProjectKey: "AB", Created: old},
+		{Key: "AB-2", Summary: "tracked long ago", Status: "In Progress", ProjectKey: "AB", Created: old, ParentIsEpic: true, ParentSummary: "EP-82 Pump upgrade"},
+		{Key: "AB-3", Summary: "never tracked", Status: "To Do", ProjectKey: "AB", Created: old.AddDate(0, 0, 5)},
+		{Key: "AB-4", Summary: "new", Status: "Inbox", ProjectKey: "AB", Created: ago(3)},
+		{Key: "AB-5", Summary: "on hold", Status: "On Hold", ProjectKey: "AB", Created: old},
+		{Key: "AB-6", Summary: "epic", Status: "In Progress", ProjectKey: "AB", Created: old, IsEpic: true},
+		{Key: "AB-7", Summary: "running", Status: "In Progress", ProjectKey: "AB", Created: old},
+		{Key: "AB-8", Summary: "never tracked, older", Status: "Up Next", ProjectKey: "AB", Created: old},
+		{Key: "EP-9", Summary: "protected", Status: "In Progress", ProjectKey: "EP", Created: old},
+	}
+	entries := []toggldesktop.Entry{
+		{Description: "AB-1 work", Start: ago(2), Duration: time.Hour},
+		{Description: "ab-2 lowercase key", Start: ago(30), Duration: time.Hour},
+		{Description: "AB-2", Start: ago(40), Duration: time.Hour},
+		{Description: "Standup", Start: ago(50), Duration: time.Hour},
+	}
+	s := Build(issues, entries, "AB-7", now, 14)
+	var got []string
+	for _, it := range s.Items {
+		got = append(got, it.Issue.Key)
+	}
+	want := []string{"AB-8", "AB-3", "AB-2"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+	if s.Items[2].Context != "EP-82 Pump upgrade" {
+		t.Errorf("context = %q", s.Items[2].Context)
+	}
+	if want := ago(30).Add(time.Hour); !s.Items[2].LastTracked.Equal(want) {
+		t.Errorf("AB-2 last tracked = %v, want %v", s.Items[2].LastTracked, want)
+	}
+	if !s.HistoryFrom.Equal(ago(50)) {
+		t.Errorf("history from = %v", s.HistoryFrom)
+	}
+	if s.Checked != 6 {
+		t.Errorf("checked = %d, want 6", s.Checked)
+	}
+	// With a 60 day threshold, A-2 (last tracked 30 days ago) isn't stale.
+	if s := Build(issues, entries, "AB-7", now, 60); len(s.Items) != 2 {
+		t.Errorf("60 days: %d items, want 2", len(s.Items))
+	}
+}
+
+func TestParseDays(t *testing.T) {
+	for in, want := range map[string]int{"7": 7, "30": 30, "": DefaultDays, "5": DefaultDays, "abc": DefaultDays} {
+		if got := ParseDays(in); got != want {
+			t.Errorf("ParseDays(%q) = %d, want %d", in, got, want)
+		}
+	}
+}
