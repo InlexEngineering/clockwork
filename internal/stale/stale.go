@@ -30,10 +30,18 @@ type Item struct {
 	Context     string    // the task's epic, if any
 }
 
+// Group is the stale tasks under one epic (or none).
+type Group struct {
+	ID    string
+	Title string
+	Items []Item
+}
+
 // Screen is everything the Stale page shows.
 type Screen struct {
 	Days        int
 	Items       []Item
+	Groups      []Group   // Items grouped by epic, the group with the stalest task first
 	HistoryFrom time.Time // the oldest entry read; "never tracked" means not since then
 	Checked     int       // open tasks that were considered
 }
@@ -99,7 +107,30 @@ func Build(issues []jira.Issue, entries []toggldesktop.Entry, runningKey string,
 		}
 		return a.Issue.Created.Before(b.Issue.Created)
 	})
+	s.Groups = group(s.Items)
 	return s
+}
+
+// group puts items under their epic, keeping the items' order, and orders
+// groups by their stalest item. Tasks with no epic go last.
+func group(items []Item) []Group {
+	var out []Group
+	index := map[string]int{}
+	for _, it := range items {
+		id, title := "none", "Not under an epic"
+		if it.Issue.ParentIsEpic && it.Issue.ParentKey != "" {
+			id, title = "epic-"+strings.ToLower(it.Issue.ParentKey), it.Issue.ParentSummary
+		}
+		i, ok := index[id]
+		if !ok {
+			i = len(out)
+			index[id] = i
+			out = append(out, Group{ID: id, Title: title})
+		}
+		out[i].Items = append(out[i].Items, it)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[j].ID == "none" && out[i].ID != "none" })
+	return out
 }
 
 // ParseDays reads the page's days setting, falling back to the default.

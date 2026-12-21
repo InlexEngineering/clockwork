@@ -142,3 +142,13 @@ func TestReviewChangeAnswersKeepsChoices(t *testing.T) {
 		t.Errorf("answers should be kept when going back from the preview")
 	}
 }
+
+func TestReviewShowsWeekChart(t *testing.T) {
+	a, _, _ := reviewApp(t)
+	body := get(t, a.routes(), "/review").Body.String()
+	for _, want := range []string{`class="week"`, "Week of ", "Tagged with a task", "at a glance", `class="s-untagged"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}

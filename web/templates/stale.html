@@ -18,12 +18,17 @@
 
   {{if not (or .DBError .JiraError)}}
   {{if .Screen.Items}}
-  <section class="group has-tasks">
-    <ul class="tasks stale">
-      {{range .Screen.Items}}
+  {{range .Screen.Groups}}
+  <section class="group has-tasks collapsible" id="stale-{{.ID}}">
+    <header>
+      <button type="button" class="fold" aria-expanded="true" aria-controls="stale-{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
+      <span class="gtime">{{len .Items}} stale</span>
+    </header>
+    <ul class="tasks stale" id="stale-{{.ID}}-list">
+      {{range .Items}}
       <li>
         <a class="key" href="{{call $jira .Issue.Key}}" target="_blank" rel="noopener">{{.Issue.Key}}</a>
-        <span class="title">{{.Issue.Summary}}{{if .Context}}<span class="ctx">{{.Context}}</span>{{end}}</span>
+        <span class="title">{{.Issue.Summary}}</span>
         <span class="status s-{{slug .Issue.Status}}">{{.Issue.Status}}</span>
         <span class="last">{{if .LastTracked.IsZero}}Not tracked{{else}}Tracked {{daysago .LastTracked $now}}{{end}}</span>
         <form method="post" action="/stale/hold"><input type="hidden" name="key" value="{{.Issue.Key}}"><input type="hidden" name="days" value="{{$days}}"><button class="hold" title="Move {{.Issue.Key}} to On Hold in Jira">On Hold</button></form>
@@ -31,6 +36,7 @@
       {{end}}
     </ul>
   </section>
+  {{end}}
   {{else}}
   <p class="empty">Nothing is stale. All {{.Screen.Checked}} of your open tasks have had time tracked in the last {{$days}} days, or are newer than that.</p>
   {{end}}

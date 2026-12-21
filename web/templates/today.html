@@ -48,14 +48,14 @@
 
   {{$jira := .JiraURL}}{{$runningKey := .Screen.RunningKey}}
   {{range .Screen.Groups}}{{if .Tasks}}
-  <section class="group has-tasks" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
+  <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
     <header>
-      <h2>{{.Title}}</h2>
+      <button type="button" class="fold" aria-expanded="true" aria-controls="{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
       {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
       <span class="gtime">{{dur .Today}}</span>
       {{if and (ne .EP 0) (eq .TogglProjectID 0)}}<span class="warn" title="Timers will start with no Toggl project">No Toggl project</span>{{end}}
     </header>
-    <ul class="tasks">
+    <ul class="tasks" id="{{.ID}}-list">
       {{range .Tasks}}
       <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
         <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>

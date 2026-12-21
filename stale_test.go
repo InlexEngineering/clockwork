@@ -39,6 +39,9 @@ func TestStalePageListsUntrackedTasks(t *testing.T) {
 	if strings.Contains(body, ">PMP-2<") {
 		t.Error("PMP-2 was tracked 2 days ago and shouldn't be listed")
 	}
+	if !strings.Contains(body, `class="group has-tasks collapsible"`) {
+		t.Error("stale tasks should be grouped")
+	}
 	if strings.Contains(body, "EP-5") {
 		t.Error("EP issues must never be listed")
 	}
