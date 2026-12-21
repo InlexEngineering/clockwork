@@ -46,10 +46,7 @@ type app struct {
 	// entry, and which ones have been sent to Jira as worklogs.
 	store *timelog.Store
 
-	// idleFor says how long since the user last touched the keyboard or
-	// mouse (always 0 where Windows can't tell us). openPage brings the
-	// Clockwork window up. Tests replace both.
-	idleFor  func() time.Duration
+	// openPage brings the Clockwork window up; tests replace it.
 	openPage func(path string)
 
 	sendMu sync.Mutex // one worklog sender at a time
@@ -115,7 +112,6 @@ func newApp(port int, storePath string) (*app, error) {
 		},
 		updates: newUpdater(),
 		launch:  launchExe,
-		idleFor: idleTime,
 	}
 	a.openPage = func(path string) { openBrowser(fmt.Sprintf("http://localhost:%d%s", port, path)) }
 	return a, nil

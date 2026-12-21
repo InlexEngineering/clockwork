@@ -12,10 +12,10 @@ import (
 )
 
 const (
-	// awayAfter is how long with no keyboard or mouse input (or with the PC
-	// asleep, or Clockwork closed) counts as being away from the PC.
+	// awayAfter is how long with the PC asleep, or Clockwork closed, counts
+	// as being away from the PC.
 	awayAfter = 10 * time.Minute
-	// activityEvery is how often Clockwork checks for input.
+	// activityEvery is how often Clockwork checks in.
 	activityEvery = 30 * time.Second
 )
 
@@ -34,15 +34,17 @@ func (a *app) watchActivity() {
 	}
 }
 
-// checkActivity notes when the user was last active. When they come back
-// after being away for awayAfter or more with a timer running, the timer is
-// marked as having run while they were away, and the Clockwork window is
-// brought up to ask what to do with that time.
+// checkActivity notes that the PC is awake and Clockwork is running. When
+// it finds a gap of awayAfter or more since it last checked, with a timer
+// running, the PC was asleep or Clockwork was closed: the timer is marked as
+// having run while the user was away, and the Clockwork window is brought up
+// to ask what to do with that time.
 //
-// "Last active" is the latest keyboard or mouse input Windows reports, and
-// it is saved, so time asleep or with Clockwork closed counts as away too.
+// The last check is saved, so a timer left running overnight is caught the
+// next time Clockwork runs. Clockwork deliberately doesn't watch keyboard or
+// mouse input: antivirus software treats that as suspicious.
 func (a *app) checkActivity(now time.Time) {
-	seen := now.Add(-a.idleFor())
+	seen := now
 	a.mu.Lock()
 	if !a.activity.loaded {
 		a.activity.lastActive, _ = a.store.MetaTime("last_active")

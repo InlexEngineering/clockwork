@@ -23,11 +23,11 @@ progress / to do, counted from their child issues), read from Jira when first ne
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
 changes its status. Stale leaves them out.
 
-**Forgotten timers.** Clockwork starts quietly when you sign in to Windows and notices when you're
-away: no keyboard or mouse for 10 minutes, the PC asleep or locked, or Clockwork closed. If a timer
-was running, its window comes up when you're back and asks what to do: **Stop at** the time you
-left, **Drop the away time, keep going**, or **keep it all**. Nothing is logged in Jira until you
-choose.
+**Forgotten timers.** Clockwork notices when the PC was asleep or Clockwork was closed for 10
+minutes or more while a timer was running, for example a timer left on overnight. The next time it
+runs, its window comes up and asks what to do: **Stop at** the time you left, **Drop the away time,
+keep going**, or **keep it all**. Nothing is logged in Jira until you choose. (It doesn't watch the
+keyboard or mouse, or start itself at sign-in: antivirus software flags apps that do.)
 
 **Review** (end of day, or any earlier day): a chart of the week's hours per day (in Jira, or not
 yet), a breakdown of the chosen day, and each task's entries. Fix a start or end time, move an entry
@@ -51,8 +51,7 @@ marks explain each part of a page.
 
 1. Download `clockwork.exe` from the [latest release](https://github.com/InlexEngineering/clockwork/releases/latest) and double-click it. That's the whole install: Clockwork copies itself to
    `%LOCALAPPDATA%\Programs\Clockwork` and adds a **Clockwork** shortcut to the Start menu and the
-   desktop, and one in your Startup folder so it starts (without opening a window) when you sign
-   in. No admin rights are needed. After that, open it from the shortcut, and delete the file you
+   desktop. No admin rights are needed. After that, open it from the shortcut, and delete the file you
    downloaded.
 2. The first time, Clockwork asks for your Jira email and an API token. It links you to the page
    where you create the token.
@@ -64,14 +63,12 @@ Clockwork opens in its own window (Microsoft Edge's app mode, or Chrome's if Edg
 browser tab, so it gets its own taskbar button. Run `clockwork.exe -tab` to use a normal tab instead. The
 page can also be installed as an app from the browser's menu.
 
-Closing the window leaves Clockwork running, so it can still notice a forgotten timer. **Quit
-Clockwork** at the bottom of the page stops it until you next sign in or open it. Opening it again
+Closing the window leaves Clockwork running. **Quit Clockwork** at the bottom of the page stops it. Opening it again
 while it's running just brings the page back up. To update, use **Update now** when Clockwork offers
 it, or download the new exe and double-click it: it closes the older copy, replaces the installed
 one, and takes over. The shortcuts are refreshed too.
 
-To stop Clockwork starting at sign-in, turn it off under **Startup apps** in Task Manager, or delete
-the Clockwork shortcut from `shell:startup`. To uninstall, delete the `%LOCALAPPDATA%\Programs\Clockwork`
+To uninstall, delete the `%LOCALAPPDATA%\Programs\Clockwork`
 folder and the shortcuts. Your settings are in `%USERPROFILE%\.inlex\jira\clockwork.json`, and your
 time log and the log file in `%USERPROFILE%\.inlex\clockwork`. Set `CLOCKWORK_NO_INSTALL=1` to run an
 exe without installing it.
@@ -84,8 +81,8 @@ exe without installing it.
   task's remaining estimate left alone and no notifications. Entries under a minute are dropped. If
   Jira can't be reached, the entry waits and is sent again every 5 minutes, or with **Send now** in
   the footer. Time is never logged on EP ideas.
-- **Away detection** uses Windows' last keyboard or mouse input time, checked every 30 seconds, and
-  the last time it saw you is saved, so time asleep or with Clockwork closed counts as away too.
+- **Away detection**: Clockwork checks in every 30 seconds and saves the time. A gap of 10 minutes
+  or more means the PC was asleep or Clockwork was closed.
 - **Jira** is read and written with Jira Cloud REST v3, using your email and an API token. Issues
   in project `EP` (Jira Product Discovery) are never changed.
 - **Credentials** live in `%USERPROFILE%\.inlex\jira\clockwork.json` and are never sent to the
@@ -133,7 +130,7 @@ Environment overrides for testing: `CLOCKWORK_HOME` (instead of `~/.inlex`).
 1. **Today screen**: tasks by EP, Start and Stop timers, new task and start. *(done)*
 2. **Review screen**: preview, then one Apply. *(done)*
 3. **Stale screen** with one-click On Hold, plus the installer and release automation. *(done)*
-4. **Clockwork's own timer instead of Toggl**: worklogs in Jira, forgotten-timer prompt, start at
-   sign-in, Review edits entries, Team screen. *(done)*
+4. **Clockwork's own timer instead of Toggl**: worklogs in Jira, forgotten-timer prompt, Review
+   edits entries, Team screen. *(done)*
 5. **General time**: the General epic (INS-321) holds standing tasks for meetings, admin, support and
    leave. *(done)*

@@ -92,29 +92,6 @@ func TestShortBreaksAreNotAway(t *testing.T) {
 	}
 }
 
-func TestIdleInputCountsAsAway(t *testing.T) {
-	a, fj, c := testApp(t)
-	idle := time.Duration(0)
-	a.idleFor = func() time.Duration { return idle }
-	post(t, a.routes(), "/start", url.Values{"key": {"PMP-2"}}, here)
-	a.checkActivity(c.add(30 * time.Minute))
-	// No input for an hour while Clockwork keeps checking.
-	for i := 0; i < 120; i++ {
-		c.add(30 * time.Second)
-		idle += 30 * time.Second
-		a.checkActivity(c.t)
-	}
-	if fj.opened != 0 {
-		t.Fatal("ask when the user comes back, not while they're away")
-	}
-	idle = 0
-	a.checkActivity(c.add(30 * time.Second))
-	run, _ := a.store.Running()
-	if !run.Away() || run.AwayFrom.Format("15:04") != "09:30" || fj.opened != 1 {
-		t.Fatalf("away = %v from %v, opened %d", run.Away(), run.AwayFrom, fj.opened)
-	}
-}
-
 func TestAwayWithNoTimerDoesNothing(t *testing.T) {
 	a, fj, c := testApp(t)
 	a.checkActivity(c.t)
