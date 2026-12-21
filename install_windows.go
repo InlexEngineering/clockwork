@@ -124,15 +124,22 @@ func copyExe(src, dst string) error {
 	return nil
 }
 
-// makeShortcuts adds or refreshes the Start menu shortcut, and the desktop
-// shortcut on a fresh install or if the user still has one.
+// makeShortcuts adds or refreshes the Start menu shortcut, the Startup
+// shortcut that starts Clockwork quietly at sign-in (so it can notice a
+// forgotten timer), and the desktop shortcut on a fresh install or if the
+// user still has one.
 func makeShortcuts(target string, fresh bool) error {
 	programs, err := windows.KnownFolderPath(windows.FOLDERID_Programs, windows.KF_FLAG_CREATE)
 	if err != nil {
 		return err
 	}
-	if err := writeShortcut(filepath.Join(programs, "Clockwork.lnk"), target); err != nil {
+	if err := writeShortcut(filepath.Join(programs, "Clockwork.lnk"), target, ""); err != nil {
 		return err
+	}
+	if startup, err := windows.KnownFolderPath(windows.FOLDERID_Startup, windows.KF_FLAG_CREATE); err == nil {
+		if err := writeShortcut(filepath.Join(startup, "Clockwork.lnk"), target, "-no-browser"); err != nil {
+			return err
+		}
 	}
 	desktop, err := windows.KnownFolderPath(windows.FOLDERID_Desktop, 0)
 	if err != nil {
@@ -140,14 +147,14 @@ func makeShortcuts(target string, fresh bool) error {
 	}
 	link := filepath.Join(desktop, "Clockwork.lnk")
 	if _, err := os.Stat(link); fresh || err == nil {
-		return writeShortcut(link, target)
+		return writeShortcut(link, target, "")
 	}
 	return nil
 }
 
 // writeShortcut creates a .lnk file with the Windows Script Host shell
 // object, the standard way to make one without an installer.
-func writeShortcut(link, target string) (err error) {
+func writeShortcut(link, target, args string) (err error) {
 	// COM state belongs to an OS thread, and Go can move a goroutine between
 	// threads at any call, so pin it for the whole COM conversation.
 	runtime.LockOSThread()
@@ -179,6 +186,7 @@ func writeShortcut(link, target string) (err error) {
 	defer sc.Release()
 	for name, val := range map[string]string{
 		"TargetPath":       target,
+		"Arguments":        args,
 		"WorkingDirectory": filepath.Dir(target),
 		"Description":      "Track time on your Jira tasks",
 		"IconLocation":     target + ",0",

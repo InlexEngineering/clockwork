@@ -24,7 +24,7 @@ func TestCopyExeAndShortcut(t *testing.T) {
 		t.Fatalf("dst = %q", b)
 	}
 	link := filepath.Join(dir, "Clockwork.lnk")
-	if err := writeShortcut(link, dst); err != nil {
+	if err := writeShortcut(link, dst, "-no-browser"); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(link); err != nil || fi.Size() == 0 {
