@@ -55,6 +55,7 @@ type app struct {
 	issuesAt   time.Time
 	roadmap    map[int]string // EP number -> roadmap column, nil until loaded
 	roadmapAt  time.Time
+	epInfo     map[int]epInfoEntry // hover cards, by EP number
 	toggl      togglAPI
 	togglToken string
 	flash      flash
@@ -75,6 +76,7 @@ type jiraAPI interface {
 	EpicsForEP(ep int) ([]jira.Issue, error)
 	OpenChildren(epicKeys []string) ([]jira.Issue, error)
 	EPRoadmap() (map[int]string, error)
+	EPInfo(ep int) (jira.EPInfo, error)
 	URL(key string) string
 }
 
@@ -100,6 +102,7 @@ func newApp(port int) (*app, error) {
 		"newkey":  func(s string) string { return strings.ReplaceAll(s, review.KeyPlaceholder, "[new key]") },
 		"ago":     func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
 		"daysago": daysAgo,
+		"add":     func(a, b int) int { return a + b },
 	}).ParseFS(webFS, "web/templates/*.html")
 	if err != nil {
 		return nil, err
@@ -135,6 +138,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /stop", a.handleStop)
 	mux.HandleFunc("POST /new", a.handleNew)
 	mux.HandleFunc("POST /refresh", a.handleRefresh)
+	mux.HandleFunc("GET /ep/{n}", a.handleEPInfo)
 	mux.HandleFunc("GET /review", a.handleReview)
 	mux.HandleFunc("POST /review/preview", a.handleReviewPreview)
 	mux.HandleFunc("POST /review/apply", a.handleReviewApply)
@@ -632,6 +636,9 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		}
 		a.cachedRoadmap(jc, true)
 	}
+	a.mu.Lock()
+	a.epInfo = nil
+	a.mu.Unlock()
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 

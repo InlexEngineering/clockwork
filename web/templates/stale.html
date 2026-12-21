@@ -14,6 +14,7 @@
       </select>
       <noscript><button>Show</button></noscript>
     </form>
+    {{template "help" "Stale tasks are open tasks assigned to you that nobody has tracked Toggl time on for this many days. On Hold moves one to On Hold in Jira so it drops off your Today list. Toggl history comes from Toggl Desktop on this PC, so it costs no Toggl API calls."}}
   </div>
 
   {{if not (or .DBError .JiraError)}}

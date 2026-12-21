@@ -1,3 +1,37 @@
+// Collapsible groups on Today and Stale: click a group's title to fold it.
+// Folded groups are remembered per page in this browser. Other code uses
+// ClockworkFold to fold groups it creates or to fold many at once.
+var ClockworkFold = (function () {
+  var KEY = "clockwork.folded." + location.pathname;
+  var folded = {};
+  try { (JSON.parse(localStorage.getItem(KEY)) || []).forEach(function (id) { folded[id] = true; }); } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.keys(folded))); } catch (e) {} }
+  function show(g, on) {
+    g.classList.toggle("folded", on);
+    var b = g.querySelector(":scope > header button.fold");
+    if (b) b.setAttribute("aria-expanded", on ? "false" : "true");
+  }
+  function set(g, on) {
+    show(g, on);
+    if (on) folded[g.id] = true; else delete folded[g.id];
+  }
+  // init shows g as it was left. A group with the running timer starts open.
+  function init(g) { show(g, !!folded[g.id] && !g.querySelector("li.is-running")); }
+  document.querySelectorAll("section.collapsible").forEach(init);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("button.fold");
+    if (!b) return;
+    var g = b.closest("section.collapsible");
+    if (!g) return;
+    set(g, !g.classList.contains("folded"));
+    save();
+  });
+  return {
+    init: init,
+    setAll: function (list, on) { list.forEach(function (g) { set(g, on); }); save(); }
+  };
+})();
+
 // Live timer and gentle auto-refresh for the Today page.
 (function () {
   function fmt(ms) {
@@ -30,13 +64,14 @@
   });
 })();
 
-// Status filter and search on the Today page. The choice of statuses is
-// remembered in this browser.
+// Today page: status and roadmap filters, search, grouping by roadmap
+// column, and expand / collapse all. Choices are remembered in this browser.
 (function () {
   var bar = document.getElementById("filters");
-  if (!bar) return;
+  var box = document.getElementById("groups");
+  if (!bar || !box) return;
   bar.hidden = false;
-  var KEY = "clockwork.hiddenStatuses", RKEY = "clockwork.hiddenRoadmaps";
+  var KEY = "clockwork.hiddenStatuses", RKEY = "clockwork.hiddenRoadmaps", GKEY = "clockwork.groupBy";
   function load(k) {
     var h = {};
     try { (JSON.parse(localStorage.getItem(k)) || []).forEach(function (s) { h[s] = true; }); } catch (e) {}
@@ -50,6 +85,12 @@
   if (rbar) rbar.hidden = false;
   var search = document.getElementById("search");
   var nomatch = document.getElementById("nomatch");
+  var viewbar = document.getElementById("viewbar");
+  var groups = Array.prototype.slice.call(box.querySelectorAll(":scope > section.group"));
+  var groupBy = "ep";
+  try { groupBy = localStorage.getItem(GKEY) === "roadmap" && rbar ? "roadmap" : "ep"; } catch (e) {}
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
   function apply() {
     var q = search.value.trim().toLowerCase();
@@ -65,20 +106,101 @@
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
-    document.querySelectorAll("section.group.has-tasks").forEach(function (g) {
+    groups.forEach(function (g) {
       var visible = 0;
       var roadOff = rbar && hiddenRoad[g.dataset.roadmap] && !g.querySelector("li.is-running");
-      if (roadOff) { g.hidden = true; return; }
+      if (roadOff) { g.hidden = true; g.dataset.visible = 0; return; }
+      var inTitle = q && g.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1;
       g.querySelectorAll("li[data-status]").forEach(function (li) {
         var show = (li.classList.contains("is-running") || !hidden[li.dataset.status]) &&
-          (!q || li.dataset.text.indexOf(q) !== -1 || g.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1);
+          (!q || inTitle || li.dataset.text.indexOf(q) !== -1);
         li.hidden = !show;
         if (show) visible++;
       });
       g.hidden = visible === 0;
+      g.dataset.visible = visible;
       if (visible) any = true;
     });
+    box.querySelectorAll("section.rmcol").forEach(function (col) {
+      var eps = 0, tasks = 0;
+      col.querySelectorAll("section.group").forEach(function (g) {
+        if (!g.hidden) { eps++; tasks += Number(g.dataset.visible || 0); }
+      });
+      col.hidden = eps === 0;
+      col.querySelector(".rmcount").textContent = plural(eps, "EP", "EPs") + " · " + plural(tasks, "task", "tasks");
+    });
     nomatch.hidden = any;
+  }
+
+  // Grouping by roadmap column wraps the EP boxes in a foldable section per
+  // column, in the roadmap's order. Grouping by EP puts them back.
+  function regroup() {
+    box.querySelectorAll("section.rmcol").forEach(function (c) { c.remove(); });
+    if (groupBy !== "roadmap") {
+      groups.forEach(function (g) { box.appendChild(g); });
+    } else {
+      var cols = {};
+      var order = [];
+      rchips.forEach(function (c) { order.push({ slug: c.dataset.roadmap, label: c.dataset.label }); });
+      function col(slug, label) {
+        if (cols[slug]) return cols[slug];
+        var sec = document.createElement("section");
+        sec.className = "rmcol collapsible";
+        sec.id = "rm-" + slug;
+        var head = document.createElement("header");
+        var fold = document.createElement("button");
+        fold.type = "button";
+        fold.className = "fold";
+        fold.setAttribute("aria-expanded", "true");
+        var chev = document.createElement("span");
+        chev.className = "chev";
+        chev.setAttribute("aria-hidden", "true");
+        var h = document.createElement("h2");
+        var badge = document.createElement("span");
+        badge.className = "roadmap r-" + slug;
+        badge.textContent = label;
+        h.appendChild(badge);
+        var count = document.createElement("span");
+        count.className = "rmcount";
+        fold.appendChild(chev);
+        fold.appendChild(h);
+        fold.appendChild(count);
+        var links = document.createElement("span");
+        links.className = "rmlinks";
+        [["expand", "Expand EPs"], ["collapse", "Collapse EPs"]].forEach(function (p, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "link";
+          b.dataset.colfold = p[0];
+          b.textContent = p[1];
+          if (i) links.appendChild(document.createTextNode(" · "));
+          links.appendChild(b);
+        });
+        var body = document.createElement("div");
+        body.className = "rmbody";
+        head.appendChild(fold);
+        head.appendChild(links);
+        sec.appendChild(head);
+        sec.appendChild(body);
+        cols[slug] = sec;
+        return sec;
+      }
+      order.forEach(function (o) { box.appendChild(col(o.slug, o.label)); });
+      groups.forEach(function (g) {
+        var c = cols[g.dataset.roadmap] || col(g.dataset.roadmap || "other", "Other");
+        if (!c.parentNode) box.appendChild(c);
+        c.querySelector(".rmbody").appendChild(g);
+      });
+      Object.keys(cols).forEach(function (k) { ClockworkFold.init(cols[k]); });
+    }
+    if (viewbar) {
+      viewbar.querySelectorAll("[data-groupby]").forEach(function (b) {
+        b.setAttribute("aria-pressed", b.dataset.groupby === groupBy ? "true" : "false");
+      });
+      var rm = viewbar.querySelector(".rmonly");
+      if (rm) rm.hidden = groupBy !== "roadmap";
+    }
+    apply();
   }
 
   chips.forEach(function (c) {
@@ -95,8 +217,49 @@
       apply();
     });
   });
+  // All / None next to each set of chips.
+  document.querySelectorAll("[data-all], [data-none]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var which = b.dataset.all || b.dataset.none, none = !!b.dataset.none;
+      var set = which === "status" ? hidden : hiddenRoad;
+      var list = which === "status" ? chips : rchips;
+      Object.keys(set).forEach(function (k) { delete set[k]; });
+      if (none) list.forEach(function (c) { set[which === "status" ? c.dataset.status : c.dataset.roadmap] = true; });
+      save(which === "status" ? KEY : RKEY, set);
+      apply();
+    });
+  });
   search.addEventListener("input", apply);
-  apply();
+
+  if (viewbar) {
+    viewbar.hidden = false;
+    viewbar.querySelectorAll("[data-groupby]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        groupBy = b.dataset.groupby;
+        try { localStorage.setItem(GKEY, groupBy); } catch (e) {}
+        regroup();
+      });
+    });
+    viewbar.querySelectorAll("[data-fold]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var cols = Array.prototype.slice.call(box.querySelectorAll("section.rmcol"));
+        if (b.dataset.fold === "expand") { ClockworkFold.setAll(cols.concat(groups), false); }
+        else if (b.dataset.fold === "collapse") { ClockworkFold.setAll(groups, true); ClockworkFold.setAll(cols, true); }
+        else { ClockworkFold.setAll(cols, false); ClockworkFold.setAll(groups, true); }
+      });
+    });
+  }
+  // Expand / collapse the EPs inside one roadmap column.
+  box.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-colfold]");
+    if (!b) return;
+    var col = b.closest("section.rmcol");
+    var inner = Array.prototype.slice.call(col.querySelectorAll("section.group"));
+    ClockworkFold.setAll([col], false);
+    ClockworkFold.setAll(inner, b.dataset.colfold === "collapse");
+  });
+
+  regroup();
 })();
 
 // Review page: show the new-task fields only when "+ New task…" is picked,
@@ -128,29 +291,98 @@
   setTimeout(poll, 1500);
 })();
 
-// Collapsible groups on Today and Stale: click a group's title to fold it.
-// Folded groups are remembered per page in this browser.
+
+// Light / dark theme: Auto follows Windows, or pick Light or Dark. The
+// choice is remembered in this browser; theme.js applies it before paint.
 (function () {
-  var groups = document.querySelectorAll("section.collapsible");
-  if (!groups.length) return;
-  var KEY = "clockwork.folded." + location.pathname;
-  var folded = {};
-  try { (JSON.parse(localStorage.getItem(KEY)) || []).forEach(function (id) { folded[id] = true; }); } catch (e) {}
-  function set(g, on) {
-    g.classList.toggle("folded", on);
-    var b = g.querySelector("button.fold");
-    if (b) b.setAttribute("aria-expanded", on ? "false" : "true");
+  var b = document.getElementById("theme");
+  if (!b) return;
+  var modes = ["auto", "light", "dark"];
+  var names = { auto: "Auto", light: "Light", dark: "Dark" };
+  var titles = { auto: "Theme: follows Windows. Click for Light.", light: "Theme: Light. Click for Dark.", dark: "Theme: Dark. Click to follow Windows." };
+  var mode = "auto";
+  try { mode = localStorage.getItem("clockwork.theme") || "auto"; } catch (e) {}
+  if (modes.indexOf(mode) < 0) mode = "auto";
+  function show() {
+    if (mode === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", mode);
+    b.dataset.mode = mode;
+    b.querySelector(".tname").textContent = names[mode];
+    b.title = titles[mode];
   }
-  groups.forEach(function (g) {
-    // The group with the running timer always starts open.
-    set(g, !!folded[g.id] && !g.querySelector("li.is-running"));
-    var b = g.querySelector("button.fold");
-    if (!b) return;
-    b.addEventListener("click", function () {
-      var on = !g.classList.contains("folded");
-      set(g, on);
-      if (on) folded[g.id] = true; else delete folded[g.id];
-      try { localStorage.setItem(KEY, JSON.stringify(Object.keys(folded))); } catch (e) {}
-    });
+  b.hidden = false;
+  show();
+  b.addEventListener("click", function () {
+    mode = modes[(modes.indexOf(mode) + 1) % modes.length];
+    try { if (mode === "auto") localStorage.removeItem("clockwork.theme"); else localStorage.setItem("clockwork.theme", mode); } catch (e) {}
+    show();
   });
+})();
+
+// "?" help marks: hover or focus shows the tip; a click pins it open (for
+// touch screens) and Escape or a click elsewhere closes it.
+(function () {
+  document.addEventListener("click", function (e) {
+    var h = e.target.closest && e.target.closest(".help");
+    document.querySelectorAll(".help.open").forEach(function (o) { if (o !== h) o.classList.remove("open"); });
+    if (h && !e.target.closest(".tip")) h.classList.toggle("open");
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.querySelectorAll(".help.open").forEach(function (o) { o.classList.remove("open"); });
+    var h = document.activeElement;
+    if ((e.key === "Enter" || e.key === " ") && h && h.classList && h.classList.contains("help")) {
+      e.preventDefault();
+      h.classList.toggle("open");
+    }
+  });
+})();
+
+// EP hover card on Today: hovering (or focusing) an EP's "Jira" link shows
+// the EP's description and its delivery epics' progress, read from Jira.
+(function () {
+  var links = document.querySelectorAll("a.jlink[data-ep]");
+  if (!links.length) return;
+  var card = document.createElement("div");
+  card.className = "epcard";
+  card.hidden = true;
+  card.setAttribute("role", "tooltip");
+  document.body.appendChild(card);
+  var cache = {}, showT = null, hideT = null, current = null;
+
+  function place(a) {
+    var r = a.getBoundingClientRect();
+    var w = Math.min(380, window.innerWidth - 24);
+    var left = Math.min(Math.max(12, r.right - w), window.innerWidth - w - 12);
+    card.style.width = w + "px";
+    card.style.left = (left + window.scrollX) + "px";
+    card.style.top = (r.bottom + window.scrollY + 6) + "px";
+  }
+  function open(a) {
+    var ep = a.dataset.ep;
+    current = a;
+    place(a);
+    card.hidden = false;
+    if (cache[ep]) { card.innerHTML = cache[ep]; place(a); return; }
+    card.innerHTML = '<div class="epcard-body"><span class="hint">Loading EP-' + Number(ep) + ' from Jira…</span></div>';
+    fetch("/ep/" + encodeURIComponent(ep), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(function (html) {
+      cache[ep] = html;
+      if (current === a && !card.hidden) { card.innerHTML = html; place(a); }
+    }).catch(function () {
+      if (current === a) card.innerHTML = '<div class="epcard-body"><span class="bad">Couldn\u2019t load this EP from Jira.</span></div>';
+    });
+  }
+  function close() { card.hidden = true; current = null; }
+  function later(fn, ms) { return setTimeout(fn, ms); }
+  links.forEach(function (a) {
+    a.addEventListener("mouseenter", function () { clearTimeout(hideT); clearTimeout(showT); showT = later(function () { open(a); }, 300); });
+    a.addEventListener("mouseleave", function () { clearTimeout(showT); hideT = later(close, 250); });
+    a.addEventListener("focus", function () { open(a); });
+    a.addEventListener("blur", function () { hideT = later(close, 250); });
+  });
+  card.addEventListener("mouseenter", function () { clearTimeout(hideT); });
+  card.addEventListener("mouseleave", function () { hideT = later(close, 250); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
 })();
