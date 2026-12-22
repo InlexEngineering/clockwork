@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -35,6 +36,7 @@ func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 	start := startOfDay(day)
 	end := start.AddDate(0, 0, 1)
 	weekStart := review.WeekStart(start)
+	a.syncEntries(jc, weekStart, weekStart.AddDate(0, 0, 7))
 	week, err := a.store.Entries(weekStart, weekStart.AddDate(0, 0, 7))
 	if err != nil {
 		return nil, fmt.Errorf("couldn't read Clockwork's time log: %v", err)
@@ -339,6 +341,8 @@ func (a *app) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 // in step), then statuses. An entry whose worklog can't be changed in Jira
 // is left as it was, so the two never disagree.
 func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
+	a.jiraTimeChanged()
+	defer a.jiraTimeChanged()
 	jcl := a.newJira(jc)
 	var lines []resultLine
 	fail := func(key, format string, args ...any) {
@@ -356,6 +360,8 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 			sent := e.WorklogID != ""
 			switch {
 			case sent && act.Moved():
+				// If it's gone, another computer may have moved it already,
+				// and logging it again here would count the time twice.
 				if err := jcl.DeleteWorklog(e.Key, e.WorklogID); err != nil {
 					fail(e.Key, "Couldn't move the %s entry off %s: %v", when, e.Key, err)
 					continue
@@ -388,7 +394,7 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 
 		case review.Delete:
 			if e.WorklogID != "" {
-				if err := jcl.DeleteWorklog(e.Key, e.WorklogID); err != nil {
+				if err := jcl.DeleteWorklog(e.Key, e.WorklogID); err != nil && !errors.Is(err, jira.ErrWorklogGone) {
 					fail(e.Key, "Couldn't delete the %s worklog on %s: %v", when, e.Key, err)
 					continue
 				}

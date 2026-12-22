@@ -1,10 +1,11 @@
 // Package timelog is Clockwork's own record of time: the running timer and
-// every entry tracked on this PC, kept in a small SQLite database in the
+// every entry, kept in a small SQLite database in the
 // user's ~/.inlex/clockwork folder.
 //
 // Jira worklogs are the shared record. Each stopped entry is sent to Jira as
 // a worklog, and the database remembers which ones were sent, so an entry
-// stopped while Jira can't be reached is sent later. Entries that ran while
+// stopped while Jira can't be reached is sent later. Entries logged from
+// another computer are copied in from Jira by Sync. Entries that ran while
 // the user was away are held back until they say what to do with that time.
 package timelog
 

@@ -125,7 +125,142 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	return out, nil
 }
 
-// UpdateWorklog changes when a worklog started and how long it was.
+// MyWorklog is one block of time in Jira, normally the current user's own.
+type MyWorklog struct {
+	ID       string
+	Key      string
+	Summary  string // the issue's title; empty from WorklogsOn
+	Started  time.Time
+	Duration time.Duration
+}
+
+type rawMyWorklog struct {
+	ID string `json:"id"`
+	rawWorklog
+}
+
+// myWorklogs turns the worklogs among ws by one person, or by anyone if
+// accountID is empty, into MyWorklogs.
+func myWorklogs(accountID, key, summary string, ws []rawMyWorklog) []MyWorklog {
+	var out []MyWorklog
+	for _, w := range ws {
+		t, err := time.Parse(worklogTime, w.Started)
+		if err != nil || w.ID == "" || (accountID != "" && w.Author.AccountID != accountID) {
+			continue
+		}
+		out = append(out, MyWorklog{ID: w.ID, Key: key, Summary: summary, Started: t,
+			Duration: time.Duration(w.TimeSpentSeconds) * time.Second})
+	}
+	return out
+}
+
+// issueWorklogs reads an issue's worklogs that started in [from, to), or all
+// of them if from is zero.
+func (c *Client) issueWorklogs(key string, from, to time.Time) ([]rawMyWorklog, error) {
+	if !keyRe.MatchString(key) {
+		return nil, fmt.Errorf("%q isn't a Jira key", key)
+	}
+	q := url.Values{"maxResults": {"5000"}}
+	if !from.IsZero() {
+		q.Set("startedAfter", fmt.Sprint(from.UnixMilli()-1))
+		q.Set("startedBefore", fmt.Sprint(to.UnixMilli()))
+	}
+	var all struct {
+		Total    int            `json:"total"`
+		Worklogs []rawMyWorklog `json:"worklogs"`
+	}
+	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"/worklog?"+q.Encode(), nil, &all); err != nil {
+		return nil, err
+	}
+	if all.Total > len(all.Worklogs) {
+		return nil, fmt.Errorf("%s has too many worklogs to read", key)
+	}
+	return all.Worklogs, nil
+}
+
+// MyWorklogs returns the current user's worklogs that started in [from, to),
+// wherever they were logged from.
+func (c *Client) MyWorklogs(from, to time.Time) ([]MyWorklog, error) {
+	me, _, err := c.Me()
+	if err != nil {
+		return nil, err
+	}
+	// Jira compares dates in the time zone of the user's Jira profile, which
+	// may not be this PC's, so ask for a day more on each side.
+	jql := fmt.Sprintf(`worklogAuthor = currentUser() AND worklogDate >= "%s" AND worklogDate <= "%s"`,
+		from.AddDate(0, 0, -1).Format("2006-01-02"), to.AddDate(0, 0, 1).Format("2006-01-02"))
+	var out []MyWorklog
+	token := ""
+	for page := 0; page < 10; page++ {
+		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "summary"}}
+		if token != "" {
+			req["nextPageToken"] = token
+		}
+		var resp struct {
+			Issues []struct {
+				Key    string `json:"key"`
+				Fields struct {
+					Summary string `json:"summary"`
+					Worklog struct {
+						Total    int            `json:"total"`
+						Worklogs []rawMyWorklog `json:"worklogs"`
+					} `json:"worklog"`
+				} `json:"fields"`
+			} `json:"issues"`
+			NextPageToken string `json:"nextPageToken"`
+			IsLast        bool   `json:"isLast"`
+		}
+		if err := c.do(http.MethodPost, "/rest/api/3/search/jql", req, &resp); err != nil {
+			return nil, err
+		}
+		for _, is := range resp.Issues {
+			ws := is.Fields.Worklog.Worklogs
+			if is.Fields.Worklog.Total > len(ws) {
+				// Search only embeds the first worklogs; read the rest.
+				if ws, err = c.issueWorklogs(is.Key, from, to); err != nil {
+					return nil, err
+				}
+			}
+			for _, w := range myWorklogs(me, is.Key, is.Fields.Summary, ws) {
+				if !w.Started.Before(from) && w.Started.Before(to) {
+					out = append(out, w)
+				}
+			}
+		}
+		if resp.IsLast || resp.NextPageToken == "" || len(resp.Issues) == 0 {
+			break
+		}
+		token = resp.NextPageToken
+	}
+	return out, nil
+}
+
+// WorklogsOn returns every worklog on one issue, whoever logged it. It reads
+// the issue itself, so unlike MyWorklogs it doesn't depend on Jira's search
+// having caught up, and it fails rather than leave any out.
+func (c *Client) WorklogsOn(key string) ([]MyWorklog, error) {
+	ws, err := c.issueWorklogs(key, time.Time{}, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	return myWorklogs("", key, "", ws), nil
+}
+
+// ErrWorklogGone means the worklog isn't in Jira any more: it was deleted
+// there, or deleted or moved to another task on another computer.
+var ErrWorklogGone = errors.New("it was moved or deleted on another computer or in Jira")
+
+// worklogErr turns Jira's "not found" for a worklog into ErrWorklogGone.
+func worklogErr(err error) error {
+	var je *Error
+	if errors.As(err, &je) && je.Status == http.StatusNotFound {
+		return ErrWorklogGone
+	}
+	return err
+}
+
+// UpdateWorklog changes when a worklog started and how long it was. It
+// returns ErrWorklogGone if the worklog isn't there.
 func (c *Client) UpdateWorklog(key, id string, start time.Time, d time.Duration) error {
 	if !keyRe.MatchString(key) || id == "" {
 		return fmt.Errorf("%q isn't a Jira key", key)
@@ -136,22 +271,17 @@ func (c *Client) UpdateWorklog(key, id string, start time.Time, d time.Duration)
 	}
 	body := map[string]any{"started": start.Format(worklogTime), "timeSpentSeconds": secs}
 	path := "/rest/api/3/issue/" + key + "/worklog/" + url.PathEscape(id) + "?adjustEstimate=leave&notifyUsers=false"
-	return c.do(http.MethodPut, path, body, nil)
+	return worklogErr(c.do(http.MethodPut, path, body, nil))
 }
 
-// DeleteWorklog removes a worklog. One that is already gone counts as
-// deleted.
+// DeleteWorklog removes a worklog. It returns ErrWorklogGone if the worklog
+// isn't there.
 func (c *Client) DeleteWorklog(key, id string) error {
 	if !keyRe.MatchString(key) || id == "" {
 		return fmt.Errorf("%q isn't a Jira key", key)
 	}
 	path := "/rest/api/3/issue/" + key + "/worklog/" + url.PathEscape(id) + "?adjustEstimate=leave&notifyUsers=false"
-	err := c.do(http.MethodDelete, path, nil, nil)
-	var je *Error
-	if errors.As(err, &je) && je.Status == http.StatusNotFound {
-		return nil
-	}
-	return err
+	return worklogErr(c.do(http.MethodDelete, path, nil, nil))
 }
 
 // Worklog is one person's logged time on an issue.
