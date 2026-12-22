@@ -1461,12 +1461,36 @@ var ClockworkPick = (function () {
 })();
 
 // "?" help marks: hover or focus shows the tip; a click pins it open (for
-// touch screens) and Escape or a click elsewhere closes it.
+// touch screens) and Escape or a click elsewhere closes it. The tip is centred
+// under its mark, moved sideways to stay inside the window, and goes above the
+// mark when there isn't room below.
 (function () {
+  var edge = 12, gap = 6;
+  function place(h) {
+    var tip = h && h.querySelector(".tip");
+    if (!tip || !tip.offsetWidth) return; // not showing
+    var r = h.getBoundingClientRect();
+    var bar = document.querySelector(".topbar");
+    var ceiling = bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+    var room = document.documentElement.clientWidth - edge - tip.offsetWidth;
+    var left = Math.max(edge, Math.min(r.left + (r.width - tip.offsetWidth) / 2, room));
+    tip.style.left = (left - r.left) + "px";
+    var below = window.innerHeight - r.bottom, above = r.top - ceiling;
+    tip.classList.toggle("above", below < tip.offsetHeight + gap + edge && above > below);
+  }
+  function placeFor(e) { place(e.target.closest && e.target.closest(".help")); }
+  function placeAll() { document.querySelectorAll(".help").forEach(place); }
+  document.addEventListener("mouseover", function (e) {
+    // Not from inside the tip, so it can't jump away from the mouse.
+    if (!(e.target.closest && e.target.closest(".tip"))) placeFor(e);
+  });
+  document.addEventListener("focusin", placeFor);
+  window.addEventListener("resize", placeAll);
   document.addEventListener("click", function (e) {
     var h = e.target.closest && e.target.closest(".help");
     document.querySelectorAll(".help.open").forEach(function (o) { if (o !== h) o.classList.remove("open"); });
     if (h && !e.target.closest(".tip")) h.classList.toggle("open");
+    if (h) place(h);
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape") document.querySelectorAll(".help.open").forEach(function (o) { o.classList.remove("open"); });
@@ -1474,6 +1498,7 @@ var ClockworkPick = (function () {
     if ((e.key === "Enter" || e.key === " ") && h && h.classList && h.classList.contains("help")) {
       e.preventDefault();
       h.classList.toggle("open");
+      place(h);
     }
   });
 })();
