@@ -353,7 +353,7 @@ button.caladd:hover { border-color: var(--accent); }
 .calblock.tiny .calgrip { height: 3px; }
 .calblock.tiny .calgrip::after { display: none; }
 .calblock.dragging { z-index: 3; box-shadow: var(--shadow); user-select: none; cursor: grabbing; }
-.calblock.saving { opacity: .6; cursor: progress; }
+.cal.saving, .cal.saving * { cursor: progress; }
 .weekdays { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0; }
 .card .weekdays label { display: flex; align-items: center; gap: 5px; margin: 0; font-size: 14px; }
 .card .weekdays label input { display: inline-block; width: auto; margin: 0; }
