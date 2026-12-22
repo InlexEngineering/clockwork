@@ -23,7 +23,7 @@
       <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>{{else}}All tracked time is in Jira.{{end}}</div>
     {{end}}
     <div class="aboutbuttons">
-      {{if .Update}}<form method="post" action="/update"><button class="start">Update to {{.Update.Tag}}</button></form>
+      {{if .Update}}<strong>{{.Update.Tag}} is available.</strong><form method="post" action="/update"><button class="start">Update now</button></form>
       {{else}}<form method="post" action="/update/check"><button class="plain">Check for updates</button></form>{{end}}
       <form method="post" action="/quit"><button class="plain">Quit Clockwork</button></form>
     </div>

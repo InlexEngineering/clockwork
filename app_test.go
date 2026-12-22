@@ -32,6 +32,9 @@ type fakeJira struct {
 	opened       int // times the Clockwork window was brought up
 	team         []jira.Worklog
 	teamCalls    int
+	eps          []jira.Issue
+	assigned     []string
+	assignErr    error
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -48,6 +51,13 @@ func (f *fakeJira) OpenChildren(epicKeys []string) ([]jira.Issue, error) {
 	return out, nil
 }
 
+func (f *fakeJira) EPs() ([]jira.Issue, error) { return f.eps, nil }
+func (f *fakeJira) AssignToMe(key string) error {
+	if f.assignErr == nil {
+		f.assigned = append(f.assigned, key)
+	}
+	return f.assignErr
+}
 func (f *fakeJira) EPRoadmap() (map[int]string, error) { return f.roadmap, nil }
 func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
 	f.infoCalls++
@@ -366,6 +376,14 @@ func TestUpdateBannerAndInstall(t *testing.T) {
 	a.checkForUpdate()
 	if !strings.Contains(get(t, h, "/").Body.String(), "Clockwork v9.0.0 is available.") {
 		t.Fatal("expected the update banner")
+	}
+	post(t, h, "/update/check", nil, here)
+	if body := get(t, h, "/setup").Body.String(); strings.Count(body, "is available") != 1 {
+		t.Error("Settings should say once that an update is available")
+	}
+	post(t, h, "/update/check", nil, here)
+	if body := get(t, h, "/").Body.String(); strings.Count(body, "is available") != 1 {
+		t.Error("Today should say once that an update is available")
 	}
 	rec := post(t, h, "/update", url.Values{}, "http://localhost:7420")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Updating to v9.0.0") {

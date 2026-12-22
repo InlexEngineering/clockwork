@@ -119,7 +119,7 @@ func (a *app) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	case a.updateErr != "":
 		a.flash = flash{Kind: "error", Text: "Couldn't check for updates: " + a.updateErr}
 	case a.available != nil:
-		a.flash = flash{Kind: "ok", Text: "Clockwork " + a.available.Tag + " is available."}
+		// Settings already says so, beside the button that installs it.
 	default:
 		a.flash = flash{Kind: "ok", Text: "Clockwork " + version + " is the latest version."}
 	}

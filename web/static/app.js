@@ -53,7 +53,7 @@ var ClockworkFold = (function () {
   var loaded = Date.now();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && Date.now() - loaded > 30000 &&
-        !document.querySelector("dialog[open]")) {
+        !document.querySelector("dialog[open]") && !(document.getElementById("workq") || {}).value) {
       location.reload();
     }
   });
@@ -65,18 +65,248 @@ var ClockworkFold = (function () {
   });
 })();
 
-// Stop reloads the page, so ask first if that would lose edits in Review.
+// Starting or stopping the timer reloads the page, so ask first if that
+// would lose edits in Review.
 (function () {
-  var stop = document.getElementById("stoptimer");
-  if (!stop) return;
+  var forms = document.querySelectorAll("#stoptimer, #workform, #resumeform");
   var edits = document.getElementById("reviewform"), changed = !!document.querySelector('form[action="/review/apply"]');
   if (edits) edits.addEventListener("input", function () { changed = true; });
-  stop.addEventListener("submit", function (e) {
-    if (changed && !confirm("Stop the timer? Your changes on this page haven't been applied and will be lost.")) {
+  forms.forEach(function (form) {
+    form.addEventListener("submit", function (e) {
+      if (changed && !confirm((form.id === "stoptimer" ? "Stop" : "Start") + " the timer? Your changes on this page haven't been applied and will be lost.")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    });
+  });
+})();
+
+// "What are you working on?": search your tasks, or pick an EP and search
+// everyone's in it, and start a timer on the one you choose. The server
+// sends the suggestions already in order; this only matches what is typed.
+(function () {
+  var bar = document.getElementById("work");
+  if (!bar) return;
+  bar.hidden = false;
+  var input = document.getElementById("workq"), list = document.getElementById("worklist");
+  var chip = document.getElementById("workep"), form = document.getElementById("workform");
+  var all = null;  // your tasks and the EPs: {tasks, eps}
+  var after = null; // the entry the timer carries on from: {id, end}
+  var ep = null;   // the EP picked, and once loaded its {tasks, epics}
+  var rows = [], active = -1, open = false;
+
+  function load(url, done) {
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).catch(function () {
+      return { error: "Couldn't load suggestions. Is Clockwork still running?" };
+    }).then(function (d) {
+      done({ error: d.error, tasks: d.tasks || [], eps: d.eps || [], epics: d.epics || [] });
+      if (open) draw();
+    });
+  }
+  function loadAll() {
+    if (all && !all.error) return;
+    all = null;
+    load("/work", function (d) { all = d; splitEP(); });
+  }
+
+  function pick(e, keep) {
+    ep = { n: e.n, title: e.title, data: null };
+    chip.textContent = "EP-" + e.n + " ✕";
+    chip.title = e.title + ". Click to search everything again.";
+    chip.hidden = false;
+    input.value = keep;
+    input.placeholder = "Search tasks in EP-" + e.n + ", or type a new one";
+    show();
+    var mine = ep;
+    load("/work/ep/" + e.n, function (d) { mine.data = d; });
+  }
+  function unpick() {
+    ep = null;
+    chip.hidden = true;
+    input.placeholder = "What are you working on?";
+    input.focus();
+    show();
+  }
+  // Typing "EP-17 uat" picks EP-17 and searches it for "uat".
+  function splitEP() {
+    var m = !ep && all && /^\s*ep[-\s]?(\d+)\s+(.*)$/i.exec(input.value);
+    if (!m) return;
+    all.eps.forEach(function (e) { if (e.n === Number(m[1])) pick(e, m[2]); });
+  }
+
+  function words() { return input.value.toLowerCase().split(/\s+/).filter(Boolean); }
+  function matches(text, ws) {
+    text = text.toLowerCase();
+    return ws.every(function (w) { return text.indexOf(w) >= 0; });
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function head(text) { list.appendChild(el("div", "workhead", text)); }
+  function note(text) { list.appendChild(el("div", "worknote", text)); }
+  function row(parts, go) {
+    var r = el("div", "workrow"), i = rows.length;
+    r.id = "workrow" + i;
+    r.setAttribute("role", "option");
+    parts.forEach(function (p) { if (p) r.appendChild(p); });
+    r.addEventListener("mousemove", function () { if (active !== i) mark(i); });
+    r.addEventListener("click", go);
+    list.appendChild(r);
+    rows.push({ el: r, go: go });
+  }
+  function mark(i) {
+    if (rows[active]) { rows[active].el.classList.remove("on"); rows[active].el.setAttribute("aria-selected", "false"); }
+    active = i;
+    if (!rows[i]) { input.removeAttribute("aria-activedescendant"); return; }
+    rows[i].el.classList.add("on");
+    rows[i].el.setAttribute("aria-selected", "true");
+    input.setAttribute("aria-activedescendant", rows[i].el.id);
+  }
+
+  var sent = false;
+  function send(action, values) {
+    if (sent) return;
+    form.action = action;
+    ["key", "ep", "epic", "summary"].forEach(function (k) { form.elements[k].value = values[k] || ""; });
+    form.elements.after.value = after ? after.id : "";
+    form.requestSubmit();
+  }
+  form.addEventListener("submit", function (e) {
+    hide();
+    if (e.defaultPrevented) return; // kept edits on the Review page
+    sent = true;
+    input.disabled = true;
+  });
+
+  function taskRows(tasks) {
+    var section = "";
+    tasks.forEach(function (t) {
+      if (t.section !== section) head(section = t.section);
+      var badge = el("span", "status " + (t.standing ? "s-standing" : "s-" + t.status.toLowerCase().replace(/ /g, "-")), t.standing ? "Team" : t.status);
+      row([el("span", "wkey", t.key), el("span", "wtitle", t.summary),
+        el("span", "wsub", t.who || (ep ? "" : t.epic)), badge],
+        function () { send("/work/start", { key: t.key }); });
+    });
+  }
+  function epRows(eps, keep) {
+    eps.forEach(function (e) {
+      var title = e.title.replace(/^\s*EP[-\s]?\d+\s*[-:–]?\s*/i, "") || e.title;
+      row([el("span", "wkey", "EP-" + e.n), el("span", "wtitle", title),
+        e.roadmap && el("span", "roadmap r-" + e.roadmap.toLowerCase().replace(/ /g, "-"), e.roadmap)],
+        function () { pick(e, keep); });
+    });
+  }
+
+  function drawEP(d, ws) {
+    var title = input.value.trim();
+    if (!d.epics.length) {
+      note("EP-" + ep.n + " has no open delivery epic in Jira, so new tasks can't be added to it here.");
+    } else if (!title) {
+      note("Type a title to add a new task.");
+    } else {
+      d.epics.forEach(function (e) {
+        row([el("span", "wkey", "+ New task"), el("span", "wtitle", title), d.epics.length > 1 && el("span", "wsub", e.key + " " + e.summary)],
+          function () { send("/new", { ep: ep.n, epic: e.key, summary: title }); });
+      });
+    }
+    var first = rows.length;
+    var found = d.tasks.filter(function (t) { return matches(t.key + " " + t.summary, ws); });
+    taskRows(exactFirst(found));
+    if (!found.length) note(d.tasks.length ? "No open tasks in EP-" + ep.n + " match." : "EP-" + ep.n + " has no open tasks.");
+    return found.length ? first : 0;
+  }
+  function exactFirst(tasks) {
+    var key = input.value.trim().toUpperCase();
+    return tasks.filter(function (t) { return t.key === key; }).concat(tasks.filter(function (t) { return t.key !== key; }));
+  }
+  function drawAll(d, ws) {
+    if (!ws.length) {
+      var recent = d.tasks.filter(function (t) { return t.section === "Recent"; });
+      taskRows(recent);
+      if (d.eps.length) { head("Pick an EP"); epRows(d.eps.slice(0, 6), ""); }
+      taskRows(d.tasks.filter(function (t) { return t.section !== "Recent"; }));
+      return 0;
+    }
+    var tasks = exactFirst(d.tasks.filter(function (t) { return matches(t.key + " " + t.summary + " " + t.epic, ws); }));
+    var eps = d.eps.filter(function (e) { return matches("EP-" + e.n + " EP" + e.n + " " + e.title, ws); });
+    var epFirst = /^\s*(ep[-\s]?)?\d*\s*$/i.test(input.value);
+    if (epFirst && eps.length) { head("EPs"); epRows(eps.slice(0, 8), ""); }
+    taskRows(tasks);
+    if (!epFirst && eps.length) { head("EPs"); epRows(eps.slice(0, 8), ""); }
+    // Not one of yours: look in an EP, or add it there, with the same words.
+    var rest = d.eps.filter(function (e) { return eps.indexOf(e) < 0; });
+    if (!epFirst && rest.length) {
+      head(tasks.length ? "Not there? Look in an EP, or add it to one" : "Not in your tasks. Look in an EP, or add it to one");
+      epRows(rest.slice(0, 6), input.value.trim());
+    }
+    if (!rows.length) note("Nothing matches.");
+    return 0;
+  }
+
+  function draw() {
+    list.textContent = "";
+    rows = [];
+    active = -1;
+    var d = ep ? ep.data : all, first = 0;
+    if (!d) note("Loading…");
+    else if (d.error) note(d.error);
+    else first = ep ? drawEP(d, words()) : drawAll(d, words());
+    list.scrollTop = 0;
+    mark(rows.length ? first : -1);
+  }
+  function show() {
+    open = true;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    draw();
+  }
+  function hide() {
+    open = false;
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+
+  input.addEventListener("focus", function () { loadAll(); show(); });
+  input.addEventListener("click", function () { if (!open) show(); });
+  input.addEventListener("input", function () { splitEP(); show(); });
+  input.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
-      e.stopPropagation();
+      if (!open) return show();
+      if (!rows.length) return;
+      mark((active + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length);
+      rows[active].el.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (open && rows[active]) rows[active].go();
+    } else if (e.key === "Escape") {
+      if (open) hide(); else input.blur();
+    } else if (e.key === "Backspace" && ep && !input.value) {
+      e.preventDefault();
+      unpick();
     }
   });
+  // Keep the typing in the box when the list is clicked or scrolled.
+  list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  chip.addEventListener("click", unpick);
+  // The calendar asks to start from the end of an entry.
+  var since = document.getElementById("workfrom");
+  document.addEventListener("clockwork:after", function (e) {
+    after = e.detail;
+    since.textContent = "From " + after.end + " ✕";
+    since.hidden = false;
+    input.focus();
+  });
+  since.addEventListener("click", function () { after = null; since.hidden = true; input.focus(); });
+  input.addEventListener("blur", hide);
 })();
 
 // Today page: status and roadmap filters, search, grouping by roadmap
@@ -372,7 +602,7 @@ var ClockworkFold = (function () {
     try { sessionStorage.setItem(SKEY, JSON.stringify({ day: cal.dataset.day, top: scroll.scrollTop })); } catch (e) {}
   }
   document.addEventListener("submit", function (e) {
-    if (/\/calendar\/(add|edit|move)$/.test(e.target.action)) keepScroll();
+    if (/\/(calendar\/(add|edit|move)|work\/start|new|stop)$/.test(e.target.action)) keepScroll();
   });
   // Coming back with the Back button must not show times from before a change.
   window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
@@ -529,13 +759,19 @@ var ClockworkFold = (function () {
   var editor = document.getElementById("caledit");
   var fields = editor.querySelector("form").elements;
   var del = document.getElementById("caldelete");
+  var chosen = null; // the entry in the popup
+  function fill(el) {
+    fields.id.value = el.dataset.id;
+    fields.task.value = el.dataset.key;
+    fields.start.value = el.dataset.start;
+    fields.end.value = el.dataset.end;
+  }
   function edit(el, keep) {
     var running = el.classList.contains("is-running");
+    chosen = el;
+    document.getElementById("caleditcontinue").hidden = running;
     if (!keep) {
-      fields.id.value = el.dataset.id;
-      fields.task.value = el.dataset.key;
-      fields.start.value = el.dataset.start;
-      fields.end.value = el.dataset.end;
+      fill(el);
       editor.querySelectorAll(".bad").forEach(function (p) { p.remove(); });
     }
     document.getElementById("caleditwhat").textContent = el.querySelector(".calwhat").textContent;
@@ -563,6 +799,73 @@ var ClockworkFold = (function () {
     del.dataset.sure = "1";
     del.textContent = "Really delete?";
   });
+
+  // Continue starts a timer now on the same task.
+  var resume = document.getElementById("resumeform");
+  function carryOn(key) { resume.elements.key.value = key; resume.requestSubmit(); }
+  document.getElementById("caleditcontinue").addEventListener("click", function () { carryOn(chosen.dataset.key); });
+
+  // Right-clicking an entry offers what else can be done with it.
+  var menu = document.getElementById("calmenu"), items = menu.querySelectorAll("button"), menuFor = null;
+  function item(what) { return menu.querySelector('[data-do="' + what + '"]'); }
+  function closeMenu() { menu.hidden = true; menuFor = null; }
+  blocks.forEach(function (b) {
+    if (!("editable" in b.el.dataset)) return;
+    b.el.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      if (saving || drag) return;
+      menuFor = b;
+      var running = b.el.classList.contains("is-running");
+      item("continue").hidden = item("delete").hidden = running;
+      // Only from the day's last entry, or the timer would overlap others.
+      item("after").hidden = now() === null || !document.getElementById("work") ||
+        blocks.some(function (o) { return o.to > b.to || o.el.classList.contains("is-running"); });
+      item("delete").textContent = "Delete this entry";
+      delete item("delete").dataset.sure;
+      menu.hidden = false;
+      var r = b.el.getBoundingClientRect();
+      var x = e.clientX || r.left + 20, y = e.clientY || r.top + 20; // 0 from the keyboard
+      menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + "px";
+      menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + "px";
+      menu.querySelector("button:not([hidden])").focus();
+    });
+  });
+  menu.addEventListener("click", function (e) {
+    var it = e.target.closest("button"), b = menuFor;
+    if (!it || !b) return;
+    // As in the popup, deleting takes a second click.
+    if (it.dataset.do === "delete" && !it.dataset.sure) {
+      it.dataset.sure = "1";
+      it.textContent = "Really delete?";
+      return;
+    }
+    closeMenu();
+    if (it.dataset.do === "continue") carryOn(b.el.dataset.key);
+    else if (it.dataset.do === "edit") edit(b.el, false);
+    else if (it.dataset.do === "after") {
+      document.dispatchEvent(new CustomEvent("clockwork:after", { detail: { id: b.el.dataset.id, end: b.el.dataset.end } }));
+    } else {
+      saving = true;
+      fill(b.el);
+      editor.querySelector("form").requestSubmit(del);
+    }
+  });
+  menu.addEventListener("keydown", function (e) {
+    var list = Array.prototype.filter.call(items, function (i) { return !i.hidden; }), i = list.indexOf(document.activeElement);
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+    } else if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      var back = menuFor;
+      closeMenu();
+      if (back) back.el.focus();
+    }
+  });
+  document.addEventListener("pointerdown", function (e) { if (!menu.contains(e.target)) closeMenu(); });
+  scroll.addEventListener("scroll", closeMenu);
+  window.addEventListener("blur", closeMenu);
+
   if (editor.dataset.open) {
     var was = track.querySelector('.calblock[data-id="' + Number(editor.dataset.open) + '"]');
     if (was) edit(was, true);

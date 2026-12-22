@@ -28,6 +28,7 @@
       <header>
         <h2><a href="{{call $p.JiraURL .Key}}" target="_blank" rel="noopener" class="key">{{.Key}}</a> {{if $is.Summary}}{{$is.Summary}}{{else}}{{.Summary}}{{end}}</h2>
         {{if $is.Status}}<span class="status s-{{slug $is.Status}}">{{$is.Status}}</span>{{end}}
+        {{if ne $is.ProjectKey "EP"}}{{if ne .Key $p.RunningKey}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Resume: start a timer on {{.Key}} now" aria-label="Resume {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}{{end}}
         <span class="gtime">{{dur .Total}}</span>
       </header>
       <ul class="entries edit">
@@ -80,6 +81,7 @@
     <div class="actions"><button class="start big">Preview changes</button></div>
     {{end}}
   </form>
+  <form method="post" action="/work/start" id="resumeform" hidden></form>
 </main>
 {{template "foot"}}{{end}}
 
