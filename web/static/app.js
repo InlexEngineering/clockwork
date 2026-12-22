@@ -65,6 +65,20 @@ var ClockworkFold = (function () {
   });
 })();
 
+// Stop reloads the page, so ask first if that would lose edits in Review.
+(function () {
+  var stop = document.getElementById("stoptimer");
+  if (!stop) return;
+  var edits = document.getElementById("reviewform"), changed = !!document.querySelector('form[action="/review/apply"]');
+  if (edits) edits.addEventListener("input", function () { changed = true; });
+  stop.addEventListener("submit", function (e) {
+    if (changed && !confirm("Stop the timer? Your changes on this page haven't been applied and will be lost.")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+})();
+
 // Today page: status and roadmap filters, search, grouping by roadmap
 // column, and expand / collapse all. Choices are remembered in this browser.
 (function () {
@@ -72,18 +86,38 @@ var ClockworkFold = (function () {
   var box = document.getElementById("groups");
   if (!bar || !box) return;
   bar.hidden = false;
-  var KEY = "clockwork.hiddenStatuses", RKEY = "clockwork.hiddenRoadmaps", GKEY = "clockwork.groupBy";
-  function load(k) {
-    var h = {};
-    try { (JSON.parse(localStorage.getItem(k)) || []).forEach(function (s) { h[s] = true; }); } catch (e) {}
-    return h;
+  var GKEY = "clockwork.groupBy";
+  function slugOf(c) { return c.dataset.status || c.dataset.roadmap; }
+  // choice is which of a row of chips are showing: a list, or null for all.
+  // While a list is chosen, a column that turns up later stays hidden.
+  function choice(key, chips) {
+    var all = Array.prototype.map.call(chips, slugOf);
+    var shown = null;
+    try { shown = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    if (!Array.isArray(shown)) shown = null;
+    function has(s) { return !shown || shown.indexOf(s) >= 0; }
+    function show(list) {
+      shown = list;
+      try { if (list) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key); } catch (e) {}
+    }
+    return {
+      has: has,
+      show: show,
+      // pick shows only s, or everything again if it was already the only
+      // one. With add, s is switched on or off and the rest stay as they are.
+      pick: function (s, add) {
+        var now = all.filter(has);
+        if (!add) return show(now.length === 1 && now[0] === s ? null : [s]);
+        now = has(s) ? now.filter(function (x) { return x !== s; }) : now.concat(s);
+        show(now.length === all.length ? null : now);
+      }
+    };
   }
-  function save(k, h) { try { localStorage.setItem(k, JSON.stringify(Object.keys(h))); } catch (e) {} }
-  var hidden = load(KEY), hiddenRoad = load(RKEY);
   var chips = bar.querySelectorAll(".chip");
   var rbar = document.getElementById("roadmapfilters");
   var rchips = rbar ? rbar.querySelectorAll(".chip") : [];
   if (rbar) rbar.hidden = false;
+  var statuses = choice("clockwork.shownStatuses", chips), roads = choice("clockwork.shownRoadmaps", rchips);
   var search = document.getElementById("search");
   var nomatch = document.getElementById("nomatch");
   var viewbar = document.getElementById("viewbar");
@@ -98,22 +132,22 @@ var ClockworkFold = (function () {
     var any = false;
     document.body.classList.toggle("searching", q !== "");
     chips.forEach(function (c) {
-      var on = !hidden[c.dataset.status];
+      var on = statuses.has(c.dataset.status);
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
     rchips.forEach(function (c) {
-      var on = !hiddenRoad[c.dataset.roadmap];
+      var on = roads.has(c.dataset.roadmap);
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
     groups.forEach(function (g) {
       var visible = 0;
-      var roadOff = rbar && hiddenRoad[g.dataset.roadmap] && !g.querySelector("li.is-running");
+      var roadOff = rbar && !roads.has(g.dataset.roadmap) && !g.querySelector("li.is-running");
       if (roadOff) { g.hidden = true; g.dataset.visible = 0; return; }
       var inTitle = q && g.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1;
       g.querySelectorAll("li[data-status]").forEach(function (li) {
-        var show = (li.classList.contains("is-running") || !hidden[li.dataset.status]) &&
+        var show = (li.classList.contains("is-running") || statuses.has(li.dataset.status)) &&
           (!q || inTitle || li.dataset.text.indexOf(q) !== -1);
         li.hidden = !show;
         if (show) visible++;
@@ -204,29 +238,20 @@ var ClockworkFold = (function () {
     apply();
   }
 
-  chips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      if (hidden[c.dataset.status]) delete hidden[c.dataset.status]; else hidden[c.dataset.status] = true;
-      save(KEY, hidden);
-      apply();
-    });
-  });
-  rchips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      if (hiddenRoad[c.dataset.roadmap]) delete hiddenRoad[c.dataset.roadmap]; else hiddenRoad[c.dataset.roadmap] = true;
-      save(RKEY, hiddenRoad);
-      apply();
+  [[chips, statuses], [rchips, roads]].forEach(function (p) {
+    p[0].forEach(function (c) {
+      c.title = "Click to show only " + c.textContent + ". Ctrl+click to add or remove it.";
+      c.addEventListener("click", function (e) {
+        p[1].pick(slugOf(c), e.ctrlKey || e.metaKey || e.shiftKey);
+        apply();
+      });
     });
   });
   // All / None next to each set of chips.
   document.querySelectorAll("[data-all], [data-none]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var which = b.dataset.all || b.dataset.none, none = !!b.dataset.none;
-      var set = which === "status" ? hidden : hiddenRoad;
-      var list = which === "status" ? chips : rchips;
-      Object.keys(set).forEach(function (k) { delete set[k]; });
-      if (none) list.forEach(function (c) { set[which === "status" ? c.dataset.status : c.dataset.roadmap] = true; });
-      save(which === "status" ? KEY : RKEY, set);
+      var set = (b.dataset.all || b.dataset.none) === "status" ? statuses : roads;
+      set.show(b.dataset.none ? [] : null);
       apply();
     });
   });
@@ -284,7 +309,7 @@ var ClockworkFold = (function () {
 (function () {
   var cal = document.getElementById("cal");
   if (!cal) return;
-  var DAY = 86400, SLOT = 1800, MIN_SLOT = 300;
+  var DAY = 86400, SLOT = 1800, STEP = 300, SHORTEST = 60;
   var scroll = document.getElementById("calscroll");
   var track = document.getElementById("caltrack");
   var slot = document.getElementById("calslot");
@@ -365,21 +390,19 @@ var ClockworkFold = (function () {
     });
   });
 
-  // free returns the empty half-hour slot around sec, trimmed to whole
-  // minutes between its neighbours and to now, or null if there isn't one.
+  // free is what the "+" offers at sec: the whole gap between two entries, or
+  // from the last entry to now. Where there is no entry on one side to fill
+  // up to, it is the half hour around sec. null if there is no room.
   function free(sec) {
-    var from = Math.floor(sec / SLOT) * SLOT, to = Math.min(from + SLOT, DAY - 60);
-    var n = now();
-    if (n !== null) to = Math.min(to, n);
-    for (var i = 0; i < blocks.length; i++) {
-      var b = blocks[i];
-      if (b.from <= sec && sec < b.to) return null;
-      if (b.to <= sec) from = Math.max(from, b.to);
-      else to = Math.min(to, b.from);
+    var room = gap(sec);
+    if (!room) return null;
+    var before = blocks.some(function (b) { return b.to <= sec; });
+    var after = now() !== null || blocks.some(function (b) { return b.from > sec; });
+    if (!before || !after) {
+      var half = Math.floor(sec / SLOT) * SLOT;
+      room = { from: Math.max(room.from, half), to: Math.min(room.to, half + SLOT) };
     }
-    from = Math.ceil(from / 60) * 60;
-    to = Math.floor(to / 60) * 60;
-    return to - from >= MIN_SLOT ? { from: from, to: to } : null;
+    return room.to - room.from >= SHORTEST ? room : null;
   }
   var offered = null, making = null, made = false;
   function offer(e) {
@@ -387,7 +410,8 @@ var ClockworkFold = (function () {
     slot.hidden = !offered;
     if (!offered) return;
     slot.style.top = px(offered.from) + 1 + "px";
-    slot.style.height = px(offered.to - offered.from) - 2 + "px";
+    slot.style.height = Math.max(px(offered.to - offered.from) - 2, 8) + "px";
+    slot.title = "Add time here: " + clock(offered.from) + "–" + clock(offered.to) + " (" + lengthText(offered.to - offered.from) + ")";
   }
   track.addEventListener("pointermove", function (e) { if (!drag && !making) offer(e); });
   track.addEventListener("pointerleave", function () { slot.hidden = true; });
@@ -405,7 +429,7 @@ var ClockworkFold = (function () {
 
   // Dragging: the grips change when an entry started or ended, and the
   // middle moves it. Times snap to 5 minutes, or to a neighbour's edge.
-  var STEP = 300, SHORTEST = 60, saving = false, dragged = false;
+  var saving = false, dragged = false;
   var move = document.getElementById("calmove");
   function snap(sec, b) {
     var best = Math.round(sec / STEP) * STEP, near = 6 * 3600 / zoom, edges = [];

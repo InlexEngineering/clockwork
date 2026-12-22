@@ -24,20 +24,12 @@
   </section>
   {{end}}
 
-  <section class="running {{if .Running}}on{{else}}off{{end}}">
-    {{with .Running}}
-      <div class="dot" aria-hidden="true"></div>
-      <div class="what">
-        <div class="desc">{{if .Description}}{{.Description}}{{else}}(no description){{end}}</div>
-        <div class="meta">started {{.Start.Local.Format "3:04 pm"}}</div>
-      </div>
-      <div class="elapsed" data-since="{{unixms .Start}}">…</div>
-      <form method="post" action="/stop"><button class="stop">Stop</button></form>
-    {{else}}
-      <div class="dot" aria-hidden="true"></div>
-      <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
-    {{end}}
+  {{if not .Running}}
+  <section class="running off">
+    <div class="dot" aria-hidden="true"></div>
+    <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
   </section>
+  {{end}}
 
   <div class="summary">
     <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
@@ -50,7 +42,7 @@
     <span class="flabel">Status:</span>
     {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
     <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span>
-    {{template "help" "Click a status to hide or show its tasks. All and None switch every status at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
+    {{template "help" "Click a status to show only its tasks, and click it again to show them all. Ctrl+click adds or removes a status, to show a few at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
     <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
   </div>
   {{if gt (len .Roadmaps) 1}}
@@ -58,7 +50,7 @@
     <span class="flabel">Roadmap:</span>
     {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}
     <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span>
-    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Hide the columns you aren't working on. Clockwork only reads the roadmap, it never changes it."}}
+    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Click a column to show only its EPs, and Ctrl+click to add or remove one. Clockwork only reads the roadmap, it never changes it."}}
   </div>
   {{end}}
   <div class="viewbar" id="viewbar" hidden>
@@ -121,13 +113,12 @@
 
   {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">You have no open Jira tasks. Nice.</p>{{end}}
 </main>
+{{if .Unsent}}
 <footer>
-  {{if .Unsent}}<span class="unsent" title="{{.SendError}}">{{.Unsent}} {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet.</span>
-  <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>{{else}}All tracked time is in Jira.{{end}}
-  <span class="ver">Clockwork {{.Version}}</span>
-  <form method="post" action="/update/check" class="inline"><button class="link">Check for updates</button></form>
-  <form method="post" action="/quit" class="inline"><button class="link">Quit Clockwork</button></form>
+  <span class="unsent" title="{{.SendError}}">{{.Unsent}} {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet.</span>
+  <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>
 </footer>
+{{end}}
 {{template "foot"}}{{end}}
 
 {{define "newtask"}}

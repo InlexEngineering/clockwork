@@ -87,16 +87,18 @@ type flash struct {
 
 // newApp builds the app around the time log at storePath.
 func newApp(port int, storePath string) (*app, error) {
+	var a *app // set below, before any page is shown
 	t, err := template.New("").Funcs(template.FuncMap{
-		"dur":      formatDuration,
-		"lower":    strings.ToLower,
-		"slug":     func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
-		"unixms":   func(t time.Time) int64 { return t.UnixMilli() },
-		"ago":      func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
-		"daysago":  daysAgo,
-		"add":      func(a, b int) int { return a + b },
-		"clock":    review.Clock,
-		"weekdays": weekdays,
+		"runningTimer": func() *runningView { return a.runningTimer() },
+		"dur":          formatDuration,
+		"lower":        strings.ToLower,
+		"slug":         func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
+		"unixms":       func(t time.Time) int64 { return t.UnixMilli() },
+		"ago":          func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
+		"daysago":      daysAgo,
+		"add":          func(a, b int) int { return a + b },
+		"clock":        review.Clock,
+		"weekdays":     weekdays,
 	}).ParseFS(webFS, "web/templates/*.html")
 	if err != nil {
 		return nil, err
@@ -105,7 +107,7 @@ func newApp(port int, storePath string) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &app{
+	a = &app{
 		port:  port,
 		tmpl:  t,
 		now:   time.Now,
@@ -211,6 +213,17 @@ type runningView struct {
 	Description string
 	Start       time.Time
 	Key         string
+	Away        bool // waiting for an answer about time away
+}
+
+// runningTimer is what the bar at the top of every page shows, nil when
+// nothing is running.
+func (a *app) runningTimer() *runningView {
+	run, err := a.store.Running()
+	if err != nil || run == nil {
+		return nil
+	}
+	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Away: run.Away()}
 }
 
 func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
@@ -232,9 +245,7 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		page.Flash = flash{Kind: "error", Text: "Couldn't read Clockwork's time log: " + err.Error()}
 	}
-	if run, _ := a.store.Running(); run != nil {
-		page.Running = &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key}
-	}
+	page.Running = a.runningTimer()
 	page.Away = a.awayViews()
 	if un, err := a.store.Unsent(); err == nil {
 		page.Unsent = len(un)
@@ -394,8 +405,21 @@ func (a *app) stoppedText(jc config.Jira, e *timelog.Entry) string {
 	}
 }
 
+// timerPages are the pages Stop can go back to.
+var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/stale": true, "/team": true, "/setup": true}
+
+// backTo is the page a form was sent from, or Today if that can't be shown
+// again (a preview, for example).
+func backTo(r *http.Request) string {
+	ref, err := url.Parse(r.Header.Get("Referer"))
+	if err != nil || !timerPages[ref.Path] {
+		return "/"
+	}
+	return (&url.URL{Path: ref.Path, RawQuery: ref.RawQuery}).String()
+}
+
 func (a *app) handleStop(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	defer http.Redirect(w, r, backTo(r), http.StatusSeeOther)
 	stopped, err := a.store.Stop(a.now())
 	switch {
 	case err != nil:
@@ -516,7 +540,9 @@ type setupPage struct {
 	Error    string
 	TokenURL string
 	Hours    calendar.Hours
-	Notice   flash // shown but kept, so Today shows it again after setup
+	Notice   flash // until Jira is connected it is kept, so Today shows it too
+	Unsent   int   // stopped entries not yet in Jira
+	Update   *update.Release
 }
 
 func (a *app) setupPage() setupPage {
@@ -533,7 +559,14 @@ func (a *app) setupPage() setupPage {
 	}
 	a.mu.Lock()
 	p.Notice = a.flash
+	if p.HasToken {
+		a.flash = flash{}
+	}
+	p.Update = a.available
 	a.mu.Unlock()
+	if un, err := a.store.Unsent(); err == nil {
+		p.Unsent = len(un)
+	}
 	return p
 }
 

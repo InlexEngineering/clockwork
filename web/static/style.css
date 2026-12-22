@@ -28,29 +28,28 @@
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
 a { color: var(--accent); }
-header.top { display: flex; align-items: center; gap: 24px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+header.top { display: flex; align-items: center; gap: 24px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 nav { display: flex; gap: 4px; flex: 1; }
 nav a, nav .soon { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--muted); }
 nav a.active { background: var(--bg); color: var(--text); font-weight: 600; }
 nav .soon { opacity: .5; cursor: default; }
-.settings { color: var(--muted); text-decoration: none; }
+.settings { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.settings:hover { color: var(--text); }
+.settings.active { background: var(--bg); color: var(--text); font-weight: 600; }
 main { max-width: 980px; margin: 0 auto; padding: 20px 24px 40px; }
 main.narrow { max-width: 620px; }
 footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
-footer .ver { margin-left: 8px; }
 .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
 .flash.ok { background: var(--ok-bg); }
 .flash.error { background: var(--err-bg); color: var(--err); }
 .running { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
-.running.on { background: var(--run-bg); border-color: transparent; }
 .running .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
-.running.on .dot { background: var(--run); animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .running .what { flex: 1; min-width: 0; }
 .running .desc { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .running .meta { color: var(--muted); font-size: 13px; }
-.running .elapsed { font: 600 22px/1 ui-monospace, Consolas, monospace; }
 .away { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px; margin-bottom: 12px; border-radius: 10px; background: var(--closing-bg); border: 1px solid var(--warn); }
 .away .what { flex: 1 1 340px; min-width: 0; }
 .away .desc { font-weight: 600; }
@@ -109,8 +108,9 @@ select { max-width: 260px; }
 }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 2px 10px; }
 .filters .flabel { color: var(--muted); font-size: 13px; margin-right: 2px; }
-.chip { font-size: 13px; padding: 3px 12px; border-radius: 99px; background: none; border: 1px solid var(--line); color: var(--muted); text-decoration: line-through; }
-.chip.on { background: var(--card); color: var(--text); border-color: var(--accent); text-decoration: none; }
+.chip { font-size: 13px; padding: 3px 12px; border-radius: 99px; background: none; border: 1px solid var(--line); color: var(--muted); }
+.chip:hover { color: var(--text); }
+.chip.on { background: color-mix(in srgb, var(--accent) 18%, var(--card)); color: var(--text); border-color: var(--accent); }
 .filters input[type=search] { margin-left: auto; min-width: 200px; font-size: 13px; }
 [hidden] { display: none !important; }
 h1 { font-size: 22px; margin: 4px 0 14px; }
@@ -325,7 +325,7 @@ button.caladd:hover { border-color: var(--accent); }
 .calblock.tiny .caldur { font-size: 10px; }
 .calblock.c0 { --c: #2f80ed; } .calblock.c1 { --c: #e8710a; } .calblock.c2 { --c: #1d9e75; } .calblock.c3 { --c: #c2479d; }
 .calblock.c4 { --c: #8a63d2; } .calblock.c5 { --c: #b8900b; } .calblock.c6 { --c: #d64545; } .calblock.c7 { --c: #1797a6; }
-.calslot { position: absolute; left: 0; width: min(220px, 100%); padding: 0; border: 1px dashed var(--muted); border-radius: 5px; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.calslot { position: absolute; left: 0; width: min(220px, 100%); padding: 0; border: 1px dashed var(--muted); border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--muted); font-size: 18px; line-height: 1; }
 .calslot:hover { border-color: var(--accent); color: var(--accent); }
 .calnow { position: absolute; left: 56px; right: 0; height: 0; border-top: 2px solid var(--err); pointer-events: none; }
 .calnow::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--err); }
@@ -365,3 +365,22 @@ button.caladd:hover { border-color: var(--accent); }
 .caldialog .hint { margin: -6px 0 12px; }
 .calbuttons a { font-size: 14px; }
 button.caldelete { margin-left: auto; color: var(--err); }
+
+/* Settings: version, updates and Quit */
+.aboutbuttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.card .aboutbuttons button.start { margin-top: 0; }
+button.plain { background: var(--card); border-color: var(--line); color: var(--text); }
+button.plain:hover { border-color: var(--accent); }
+.about .hint { margin-bottom: 0; }
+
+/* The running timer, at the top of every page */
+.timerbar { background: var(--run-bg); border-bottom: 1px solid var(--line); }
+.timerin { display: flex; align-items: center; gap: 12px; max-width: 980px; margin: 0 auto; padding: 7px 24px; }
+.timerbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--run); flex: none; animation: pulse 1.6s infinite; }
+.timerbar .desc { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timerbar .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.timerbar a { font-size: 13px; color: var(--warn); white-space: nowrap; }
+.timerbar .elapsed { font: 600 18px/1 ui-monospace, Consolas, monospace; }
+.timerbar button.stop { padding: 4px 14px; }
+body:has(.timerbar) .calscroll { height: calc(100vh - 196px); }
+@media (max-width: 700px) { .timerbar .meta { display: none; } }

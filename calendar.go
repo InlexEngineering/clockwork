@@ -30,7 +30,7 @@ type calendarPage struct {
 	Error    string
 	Flash    flash
 
-	// Working hours are shaded when they are set in Setup. WorkFrom and
+	// Working hours are shaded when they are set in Settings. WorkFrom and
 	// WorkTo are seconds since midnight, equal on a day off.
 	HasHours         bool
 	WorkFrom, WorkTo int
@@ -285,7 +285,7 @@ func (a *app) workingHours() calendar.Hours {
 	return h
 }
 
-// handleHoursSave saves the working hours from Setup.
+// handleHoursSave saves the working hours from Settings.
 func (a *app) handleHoursSave(w http.ResponseWriter, r *http.Request) {
 	r.ParseForm()
 	days := map[int]bool{}
@@ -315,7 +315,7 @@ func (a *app) handleHoursSave(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/calendar", http.StatusSeeOther)
 }
 
-// weekday is one day's tick box in Setup.
+// weekday is one day's tick box in Settings.
 type weekday struct {
 	N    int
 	Name string

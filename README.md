@@ -10,14 +10,18 @@ and logs the time on the task in Jira. You can also create a new task under an e
 one go.
 
 Each EP group shows its **roadmap** column from the EP project (Now, Closing, Next, Later, Done),
-and groups are ordered by it, Now first. Roadmap chips under the status filter hide or show whole
-columns; both choices are remembered in your browser. Click a group's title to fold it away
+and groups are ordered by it, Now first. Click a **status** or **roadmap** chip to show only that
+one, click it again to show everything, or Ctrl+click to show a few at once; both choices are
+remembered in your browser. Click a group's title to fold it away
 (also remembered; Stale groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
 field (read only) and refreshed with the task list. Each filter row has **All** and **None**, and
 **Group by Roadmap** puts the EPs under a foldable heading per roadmap column, with **Expand all**,
 **Collapse all** and **Collapse EPs only** (and per-column expand/collapse). Each EP has a **Jira**
 link; hovering it shows the EP's description and how far its delivery epics have got (done / in
 progress / to do, counted from their child issues), read from Jira when first needed.
+
+**Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
+**Stop**.
 
 **General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
@@ -37,10 +41,10 @@ in step.
 
 **Calendar**: one day on a timeline, with each entry drawn as a block showing its task, epic and
 time, coloured by epic. Use the arrows, **Today** or the date box to change day, and **+** and **−**
-to zoom. To add time you didn't track, drag across an empty space or point at it and click the **+**,
-then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
+to zoom. To add time you didn't track, drag across an empty space, or click its **+** to fill
+the whole gap (between two entries, or from the last one to now), then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
-task or times, or delete it, in a small popup. Set your **working hours** in Setup to have them stand out on the timeline.
+task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
 
 **Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no
 time logged in that time, longest-neglected first, each with an **On Hold** button. "Last tracked"
@@ -53,6 +57,9 @@ Everyone sees the same report.
 
 The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
 marks explain each part of a page.
+
+**Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, your working
+hours, and the Jira connection.
 
 ## Install and run
 
@@ -70,7 +77,7 @@ Clockwork opens in its own window (Microsoft Edge's app mode, or Chrome's if Edg
 browser tab, so it gets its own taskbar button. Run `clockwork.exe -tab` to use a normal tab instead. The
 page can also be installed as an app from the browser's menu.
 
-Closing the window leaves Clockwork running. **Quit Clockwork** at the bottom of the page stops it. Opening it again
+Closing the window leaves Clockwork running. **Quit Clockwork** in **Settings** stops it. Opening it again
 while it's running just brings the page back up. To update, use **Update now** when Clockwork offers
 it, or download the new exe and double-click it: it closes the older copy, replaces the installed
 one, and takes over. The shortcuts are refreshed too.

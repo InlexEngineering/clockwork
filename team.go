@@ -27,6 +27,7 @@ type teamPage struct {
 	Next      string
 	ThisWeek  bool
 	Unsent    int
+	Flash     flash
 }
 
 // handleTeam shows where the team's logged time went in a week, from
@@ -58,6 +59,9 @@ func (a *app) handleTeam(w http.ResponseWriter, r *http.Request) {
 	} else {
 		page.Report = rep
 	}
+	a.mu.Lock()
+	page.Flash, a.flash = a.flash, flash{}
+	a.mu.Unlock()
 	a.render(w, "team.html", page)
 }
 

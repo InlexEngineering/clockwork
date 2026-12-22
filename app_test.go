@@ -159,7 +159,7 @@ func TestStartStopsRunningAndLogsIt(t *testing.T) {
 		t.Fatalf("running = %+v", run)
 	}
 	body := get(t, h, "/").Body.String()
-	for _, want := range []string{"Logged 1h on PMP-2. Started ENG-319.", "ENG-319 Document it", "Tracked today: <strong>1h</strong>", "All tracked time is in Jira."} {
+	for _, want := range []string{"Logged 1h on PMP-2. Started ENG-319.", "ENG-319 Document it", "Tracked today: <strong>1h</strong>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page should contain %q", want)
 		}
@@ -284,7 +284,7 @@ func TestSetupPageRenders(t *testing.T) {
 	req.Host = "localhost:7420"
 	rec := httptest.NewRecorder()
 	a.routes().ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Connect to Jira") || strings.Contains(rec.Body.String(), "Toggl") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "Jira connection") || strings.Contains(rec.Body.String(), "Toggl") {
 		t.Errorf("code = %d body = %s", rec.Code, rec.Body.String())
 	}
 	if strings.Contains(rec.Body.String(), `value="x"`) {
@@ -406,5 +406,93 @@ func TestStandingTaskShowsAndDoesNotMove(t *testing.T) {
 	post(t, h, "/stop", nil, here)
 	if strings.Join(fj.worklogs, ",") != "INS-322 09:00 30m" {
 		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+}
+
+func TestSettingsHasVersionUpdatesAndQuit(t *testing.T) {
+	a, fj, c := testApp(t)
+	h := a.routes()
+	settings := get(t, h, "/setup").Body.String()
+	for _, want := range []string{"Clockwork " + version, "All tracked time is in Jira.", "Check for updates", "Quit Clockwork", "Working hours", "Jira connection"} {
+		if !strings.Contains(settings, want) {
+			t.Errorf("Settings should contain %q", want)
+		}
+	}
+	today := get(t, h, "/").Body.String()
+	for _, gone := range []string{"Check for updates", "Quit Clockwork", "All tracked time is in Jira."} {
+		if strings.Contains(today, gone) {
+			t.Errorf("Today shouldn't contain %q any more", gone)
+		}
+	}
+
+	// Checking for updates answers on Settings, once.
+	if rec := post(t, h, "/update/check", nil, here); rec.Header().Get("Location") != "/setup" {
+		t.Errorf("went to %q", rec.Header().Get("Location"))
+	}
+	if !strings.Contains(get(t, h, "/setup").Body.String(), "Update checks are turned off") {
+		t.Error("Settings should show the answer")
+	}
+	if strings.Contains(get(t, h, "/").Body.String(), "Update checks are turned off") {
+		t.Error("Today shouldn't repeat it")
+	}
+
+	// Time that isn't in Jira shows in both places.
+	fj.worklogErr = errors.New("could not reach Jira")
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(time.Hour)
+	post(t, h, "/stop", nil, here)
+	for _, page := range []string{"/", "/setup"} {
+		if !strings.Contains(get(t, h, page).Body.String(), "1 entry isn't in Jira yet.") {
+			t.Errorf("%s should say an entry is waiting", page)
+		}
+	}
+}
+
+func TestRunningTimerShowsOnEveryTab(t *testing.T) {
+	a, _, c := testApp(t)
+	h := a.routes()
+	pages := []string{"/", "/calendar", "/review", "/stale", "/team", "/setup"}
+	for _, p := range pages {
+		if strings.Contains(get(t, h, p).Body.String(), "timerbar") {
+			t.Errorf("%s: no timer is running", p)
+		}
+	}
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(10 * time.Minute)
+	for _, p := range pages {
+		body := get(t, h, p).Body.String()
+		if strings.Count(body, `class="timerbar"`) != 1 || !strings.Contains(body, "PMP-2 Import models") || strings.Count(body, `action="/stop"`) != 1 {
+			t.Errorf("%s should show the running timer once", p)
+		}
+	}
+}
+
+func TestStopGoesBackToThePageItWasOn(t *testing.T) {
+	a, _, c := testApp(t)
+	h := a.routes()
+	for referer, want := range map[string]string{
+		here + "/team?week=2026-12-14": "/team?week=2026-12-14",
+		here + "/calendar":             "/calendar",
+		here + "/review/preview":       "/",
+		"https://evil.example//x":      "/",
+		"":                             "/",
+	} {
+		post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+		c.add(5 * time.Minute)
+		req := httptest.NewRequest(http.MethodPost, here+"/stop", nil)
+		req.Host = "localhost:7420"
+		req.Header.Set("Origin", here)
+		req.Header.Set("Referer", referer)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Location"); got != want {
+			t.Errorf("from %q went to %q, want %q", referer, got, want)
+		}
+	}
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(5 * time.Minute)
+	post(t, h, "/stop", nil, here)
+	if !strings.Contains(get(t, h, "/team").Body.String(), "Logged 5m on PMP-2.") {
+		t.Error("Team should say the time was logged")
 	}
 }
