@@ -33,8 +33,11 @@ Filter menu has:
 - **Status** and **EP roadmap**: click one to show only that one, click it again to show everything,
   or Ctrl+click to show a few at once. **All** and **None** set the whole row. Both choices are
   remembered in your browser.
-- **Group by** EP or Roadmap (a foldable heading per roadmap column), with **Expand all**,
-  **Collapse all** and **Collapse EPs only** (and per-column expand/collapse).
+- **Group by** EP or Roadmap (a foldable heading per roadmap column).
+
+The two arrow icons beside Filter collapse and expand the list. Grouped by roadmap, they go a level at
+a time: collapse folds the EPs, then the columns, and expand opens the columns, then the EPs. The icon
+beside a column's own arrow collapses or expands just the EPs in it.
 
 The filters in use show under the tabs; click one to clear it. **↻** re-reads Jira now. The roadmap
 comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has
@@ -42,7 +45,7 @@ a **Jira** link; hovering it shows the EP's description and how far its delivery
 / in progress / to do, counted from their child issues), read from Jira when first needed.
 
 **Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
-**Stop**.
+**Stop**. Click the time it started to change it.
 
 **What are you working on?**: with no timer running, the same place holds a search box. Type to find
 one of your tasks and press Enter to start it. Or pick an EP first (typing `EP-17 uat` does it in one
@@ -77,7 +80,9 @@ time, coloured by epic. Use the arrows, **Today** or the date box to change day,
 to zoom. To add time you didn't track, drag across an empty space, or click its **+** to fill
 the whole gap (between two entries, or from the last one to now), then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
-task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
+task or times, or delete it, in a small popup. Tasks are listed by title: type any words of the title, or
+the key, to search them. Click a time box to pick the hour and then the minute in steps of 5, use the up and
+down arrow keys, or type an exact time (`9:32`, `0932` or `9:32 am`). Set your **working hours** in Settings to have them stand out on the timeline.
 
 **Tasks › Gone quiet**: grouped by epic, your In Progress tasks that are older than 14 days (or 7 or 30)
 and have had no time logged in that time, longest-neglected first. All my tasks says how many there
@@ -103,8 +108,8 @@ Everyone sees the same report.
 The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
 marks explain each part of a page.
 
-**Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, your working
-hours, and the Jira connection.
+**Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, the time
+format (24-hour, or 12-hour with am and pm), your working hours, and the Jira connection.
 
 ## Install and run
 

@@ -116,9 +116,9 @@ func (a *app) handleCalendarAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f := review.Form{
-		AddKey:  r.PostForm.Get("add_task"),
-		AddFrom: r.PostForm.Get("add_from"),
-		AddTo:   r.PostForm.Get("add_to"),
+		AddKey:  taskField(r, "add_task"),
+		AddFrom: clockField(r, "add_from"),
+		AddTo:   clockField(r, "add_to"),
 	}
 	actions, problems := review.Plan(d.Day, nil, f, d.Lookup, a.now())
 	problem := problems["add"]
@@ -165,9 +165,9 @@ func (a *app) handleCalendarEdit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ed := review.EntryEdit{
-		Start:  r.PostForm.Get("start"),
-		End:    r.PostForm.Get("end"),
-		Key:    r.PostForm.Get("task"),
+		Start:  clockField(r, "start"),
+		End:    clockField(r, "end"),
+		Key:    taskField(r, "task"),
 		Delete: r.PostForm.Get("delete") != "",
 	}
 	f := review.Form{Entries: map[int64]review.EntryEdit{id: ed}}
@@ -294,7 +294,7 @@ func (a *app) handleHoursSave(w http.ResponseWriter, r *http.Request) {
 			days[d] = true
 		}
 	}
-	from, to := r.PostForm.Get("from"), r.PostForm.Get("to")
+	from, to := clockField(r, "from"), clockField(r, "to")
 	h, err := calendar.ParseHours(from, to, days)
 	if err == nil {
 		err = a.store.SetMeta(workingHoursKey, h.Encode())

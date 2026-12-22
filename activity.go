@@ -123,7 +123,7 @@ func (a *app) handleAway(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jc, _ := config.LoadJira()
-	at := e.AwayFrom.Local().Format("3:04 pm")
+	at := a.clockText(e.AwayFrom)
 	switch r.FormValue("do") {
 	case "stop":
 		stopped, err := a.store.StopAt(id, e.AwayFrom)
@@ -138,7 +138,7 @@ func (a *app) handleAway(w http.ResponseWriter, r *http.Request) {
 			a.setFlash("error", "Couldn't change the timer: "+err.Error())
 			return
 		}
-		a.setFlash("ok", fmt.Sprintf("%s Restarted %s from %s.", a.stoppedText(jc, stopped), started.Key, started.Start.Local().Format("3:04 pm")))
+		a.setFlash("ok", fmt.Sprintf("%s Restarted %s from %s.", a.stoppedText(jc, stopped), started.Key, a.clockText(started.Start)))
 	case "keep":
 		if err := a.store.KeepAway(id); err != nil {
 			a.setFlash("error", "Couldn't keep the time: "+err.Error())

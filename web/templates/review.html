@@ -18,7 +18,7 @@
   {{$p := .}}
   <form method="post" action="/review/preview" id="reviewform">
     <input type="hidden" name="day" value="{{.DayValue}}">
-    <datalist id="tasks">{{range .Data.Tasks}}<option value="{{.Key}}">{{.Key}} · {{.Summary}} ({{.Status}})</option>{{end}}</datalist>
+    <datalist id="tasks">{{range .Data.Tasks}}<option value="{{.Key}}" data-title="{{.Summary}}" data-status="{{.Status}}">{{.Summary}} ({{.Status}})</option>{{end}}</datalist>
 
     {{if .Data.Groups}}
     <p class="lead">Tracked <strong>{{dur .Data.Total}}</strong>. Change anything that isn't right, then preview.</p>
@@ -39,13 +39,13 @@
           <span class="estate away-note">Answer "you were away" on <a href="/">Today</a> first</span>
           {{else}}
           <span class="when">
-            <input type="time" name="start:{{.ID}}" value="{{$r.Start}}" aria-label="Start" required>
+            <input class="timebox" name="start:{{.ID}}" value="{{clockvalue $r.Start}}" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Start" required>
             –
-            {{if .Running}}<span class="now">running</span>{{else}}<input type="time" name="end:{{.ID}}" value="{{$r.End}}" aria-label="End" required>{{end}}
+            {{if .Running}}<span class="now">running</span>{{else}}<input class="timebox" name="end:{{.ID}}" value="{{clockvalue $r.End}}" maxlength="8" autocomplete="off" spellcheck="false" aria-label="End" required>{{end}}
           </span>
           <span class="edur">{{if .Running}}{{dur (.Duration $p.Now)}}{{else}}{{dur (.Duration .End)}}{{end}}</span>
           <span class="estate">{{if .Running}}{{else if .WorklogID}}✓ In Jira{{else if .SendError}}<span class="bad" title="{{.SendError}}">Not sent: Jira refused it</span>{{else}}Waiting to send{{end}}</span>
-          <input class="ekey" name="task:{{.ID}}" value="{{$r.Key}}" list="tasks" aria-label="Task" title="Change to move this time to another task" size="9">
+          <input class="ekey" name="task:{{.ID}}" value="{{$r.Key}}" list="tasks" data-pick="key" aria-label="Task" title="Change to move this time to another task" size="9" autocomplete="off" spellcheck="false">
           {{if not .Running}}<label class="del"><input type="checkbox" name="del:{{.ID}}" value="1" {{if $r.Delete}}checked{{end}}> Delete</label>{{end}}
           {{end}}
         </li>
@@ -72,9 +72,9 @@
     <section class="group rgroup addtime {{if index .Problems "add"}}has-problem{{end}}" id="add">
       <header><h2>Add time you didn't track</h2></header>
       <div class="answer">
-        <label>Task <input name="add_task" value="{{.Form.AddKey}}" list="tasks" placeholder="e.g. ENG-319" size="12"></label>
-        <label>From <input type="time" name="add_from" value="{{.Form.AddFrom}}"></label>
-        <label>to <input type="time" name="add_to" value="{{.Form.AddTo}}"></label>
+        <label>Task <input name="add_task" value="{{.Form.AddKey}}" list="tasks" data-pick="full" placeholder="Search your tasks by title or key" size="38" autocomplete="off" spellcheck="false"></label>
+        <label>From <input class="timebox" name="add_from" value="{{clockvalue .Form.AddFrom}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
+        <label>to <input class="timebox" name="add_to" value="{{clockvalue .Form.AddTo}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
       </div>
       {{with index .Problems "add"}}<p class="problem">{{.}}</p>{{end}}
     </section>

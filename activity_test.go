@@ -40,7 +40,7 @@ func TestAwayQuestionShowsAndStopsWhenLeft(t *testing.T) {
 	a, fj, _, id := leaveAndReturn(t)
 	h := a.routes()
 	body := get(t, h, "/").Body.String()
-	for _, want := range []string{"You were away from 9:50 am until 5:00 pm (7h 10m) and the timer kept running.", "Stop at 9:50 am", "Drop the away time, keep going", "keep it all"} {
+	for _, want := range []string{"You were away from 09:50 until 17:00 (7h 10m) and the timer kept running.", "Stop at 09:50", "Drop the away time, keep going", "keep it all"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page should contain %q", want)
 		}

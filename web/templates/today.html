@@ -13,11 +13,11 @@
   {{range .Away}}
   <section class="away" id="away-{{.ID}}" role="alert">
     <div class="what">
-      <div class="desc">You were away from {{.From.Local.Format "3:04 pm"}}{{if ne (.From.Local.Format "2006-01-02") (.Until.Local.Format "2006-01-02")}} {{.From.Local.Format "Mon 2 Jan"}}{{end}} until {{.Until.Local.Format "3:04 pm"}} ({{dur .Gone}}){{if .Running}} and the timer kept running{{end}}.</div>
-      <div class="meta">{{.Key}} {{.Summary}} · started {{.Start.Local.Format "3:04 pm"}}, {{with dur .Before}}{{.}}{{else}}no time{{end}} before you left. Nothing goes to Jira until you choose.</div>
+      <div class="desc">You were away from {{clock .From}}{{if ne (.From.Local.Format "2006-01-02") (.Until.Local.Format "2006-01-02")}} {{.From.Local.Format "Mon 2 Jan"}}{{end}} until {{clock .Until}} ({{dur .Gone}}){{if .Running}} and the timer kept running{{end}}.</div>
+      <div class="meta">{{.Key}} {{.Summary}} · started {{clock .Start}}, {{with dur .Before}}{{.}}{{else}}no time{{end}} before you left. Nothing goes to Jira until you choose.</div>
     </div>
     <div class="choices">
-      <form method="post" action="/away"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="do" value="stop"><button class="stop">Stop at {{.From.Local.Format "3:04 pm"}}</button></form>
+      <form method="post" action="/away"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="do" value="stop"><button class="stop">Stop at {{clock .From}}</button></form>
       {{if .Running}}<form method="post" action="/away"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="do" value="skip"><button class="start" title="Log the time up to when you left, and carry on from when you came back">Drop the away time, keep going</button></form>{{end}}
       <form method="post" action="/away"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="do" value="keep"><button class="link">I was working, keep it all</button></form>
     </div>
@@ -44,7 +44,7 @@
       <ul class="entries timeline">
         {{range .Entries}}
         <li class="{{if .Running}}is-running{{end}}">
-          <span class="when">{{.Start.Local.Format "3:04 pm"}} – {{if .Running}}now{{else}}{{.End.Local.Format "3:04 pm"}}{{end}}</span>
+          <span class="when">{{clock .Start}} – {{if .Running}}now{{else}}{{clock .End}}{{end}}</span>
           <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
           <span class="title" title="{{.Summary}}">{{.Summary}}</span>
           {{if .Context}}<span class="ctx" title="{{.Context}}">{{.Context}}</span>{{end}}

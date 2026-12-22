@@ -47,7 +47,7 @@ func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 		Day:    start,
 		Groups: review.Build(dayEntries, now),
 		Week:   review.BuildWeek(week, weekStart, start, now),
-		Lookup: review.Lookup{Issues: map[string]jira.Issue{}},
+		Lookup: review.Lookup{Issues: map[string]jira.Issue{}, ClockText: a.clockText},
 	}
 	var keys []string
 	for _, g := range d.Groups {
@@ -110,9 +110,9 @@ func formFrom(r *http.Request) review.Form {
 	f := review.Form{
 		Entries: map[int64]review.EntryEdit{},
 		Status:  map[string]string{},
-		AddKey:  r.PostForm.Get("add_task"),
-		AddFrom: r.PostForm.Get("add_from"),
-		AddTo:   r.PostForm.Get("add_to"),
+		AddKey:  taskField(r, "add_task"),
+		AddFrom: clockField(r, "add_from"),
+		AddTo:   clockField(r, "add_to"),
 	}
 	for k := range r.PostForm {
 		if key, ok := strings.CutPrefix(k, "status:"); ok {
@@ -129,9 +129,9 @@ func formFrom(r *http.Request) review.Form {
 				continue
 			}
 			f.Entries[id] = review.EntryEdit{
-				Start:  r.PostForm.Get("start:" + idText),
-				End:    r.PostForm.Get("end:" + idText),
-				Key:    r.PostForm.Get("task:" + idText),
+				Start:  clockField(r, "start:"+idText),
+				End:    clockField(r, "end:"+idText),
+				Key:    taskField(r, "task:"+idText),
 				Delete: r.PostForm.Get("del:"+idText) != "",
 			}
 		}
@@ -350,7 +350,7 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 	resend := false
 	for _, act := range actions {
 		e := act.Entry
-		when := e.Start.Local().Format("3:04 pm")
+		when := a.clockText(e.Start)
 		switch act.Kind {
 		case review.Update:
 			sent := e.WorklogID != ""
@@ -374,12 +374,12 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 				fail(act.Key, "Couldn't save the %s entry: %v", when, err)
 				continue
 			}
-			span := review.Clock(act.Start) + "–" + review.Clock(act.End)
+			span := a.clockText(act.Start) + "–" + a.clockText(act.End)
 			if act.End.IsZero() {
-				span = "from " + review.Clock(act.Start)
+				span = "from " + a.clockText(act.Start)
 			}
 			if act.End.IsZero() && !act.Moved() {
-				ok(act.Key, "Changed the running timer on %s to start at %s", e.Key, review.Clock(act.Start))
+				ok(act.Key, "Changed the running timer on %s to start at %s", e.Key, a.clockText(act.Start))
 			} else if act.Moved() {
 				ok(act.Key, "Moved the %s entry from %s to %s (%s)", when, e.Key, act.Key, span)
 			} else {
@@ -405,7 +405,7 @@ func (a *app) apply(jc config.Jira, actions []review.Action) []resultLine {
 				continue
 			}
 			resend = true
-			ok(act.Key, "Added %s on %s (%s–%s)", formatDuration(act.Duration()), act.Key, review.Clock(act.Start), review.Clock(act.End))
+			ok(act.Key, "Added %s on %s (%s–%s)", formatDuration(act.Duration()), act.Key, a.clockText(act.Start), a.clockText(act.End))
 
 		case review.Transition:
 			moved, err := jcl.TransitionTo(act.Key, act.Project, act.Status)

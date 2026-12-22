@@ -11,12 +11,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/calendar"
 	"github.com/InlexEngineering/clockwork/internal/config"
 	"github.com/InlexEngineering/clockwork/internal/jira"
-	"github.com/InlexEngineering/clockwork/internal/review"
 	"github.com/InlexEngineering/clockwork/internal/timelog"
 	"github.com/InlexEngineering/clockwork/internal/today"
 	"github.com/InlexEngineering/clockwork/internal/update"
@@ -55,6 +55,8 @@ type app struct {
 
 	sendMu sync.Mutex // one worklog sender at a time
 	planMu sync.Mutex // one change to the week plan at a time
+
+	clock12 atomic.Bool // show times as 3:04 pm, not 15:04
 
 	mu        sync.Mutex
 	issues    []jira.Issue
@@ -120,7 +122,10 @@ func newApp(port int, storePath string) (*app, error) {
 		"daysago":      daysAgo,
 		"daylabel":     dayLabel,
 		"add":          func(a, b int) int { return a + b },
-		"clock":        review.Clock,
+		"clock":        func(t time.Time) string { return a.clockText(t) },
+		"clockvalue":   func(s string) string { return a.clockValue(s) },
+		"hourtext":     func(h int) string { return a.hourText(h) },
+		"clock12":      func() bool { return a.clock12.Load() },
 		"weekdays":     weekdays,
 	}).ParseFS(webFS, "web/templates/*.html")
 	if err != nil {
@@ -142,6 +147,7 @@ func newApp(port int, storePath string) (*app, error) {
 		launch:   launchExe,
 		trayPoke: make(chan struct{}, 1),
 	}
+	a.loadClock()
 	a.openPage = func(path string) { openBrowser(fmt.Sprintf("http://localhost:%d%s", port, path)) }
 	return a, nil
 }
@@ -154,7 +160,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /setup", a.handleSetup)
 	mux.HandleFunc("POST /setup", a.handleSetupSave)
 	mux.HandleFunc("POST /setup/hours", a.handleHoursSave)
+	mux.HandleFunc("POST /setup/clock", a.handleClockSave)
 	mux.HandleFunc("POST /start", a.handleStart)
+	mux.HandleFunc("POST /timer/start", a.handleTimerStart)
 	mux.HandleFunc("GET /work", a.handleWork)
 	mux.HandleFunc("GET /work/ep/{n}", a.handleWorkEP)
 	mux.HandleFunc("POST /work/start", a.handleWorkStart)
@@ -395,7 +403,7 @@ func (a *app) start(jc config.Jira, task jira.Issue, move bool, at time.Time) {
 	}
 	msg := "Started " + task.Key + "."
 	if a.now().Sub(at) >= time.Minute {
-		msg = "Started " + task.Key + " from " + at.Local().Format("3:04 pm") + "."
+		msg = "Started " + task.Key + " from " + a.clockText(at) + "."
 	}
 	if stopped != nil {
 		msg = a.stoppedText(jc, stopped) + " " + msg

@@ -1,5 +1,5 @@
 {{define "head"}}<!DOCTYPE html>
-<html lang="en">
+<html lang="en"{{if clock12}} data-clock="12"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,8 +32,15 @@
   <div class="timerin">
     <span class="dot" aria-hidden="true"></span>
     <span class="desc" title="{{.Description}}">{{.Description}}</span>
-    {{if .Away}}<a href="/">You were away</a>{{end}}
-    <span class="meta">started {{.Start.Local.Format "3:04 pm"}}</span>
+    {{if .Away}}<a href="/">You were away</a>
+    <span class="meta"><span class="word">started </span>{{clock .Start}}</span>
+    {{else}}<button type="button" class="meta" id="startbtn" title="Change when this timer started"><span class="word">started </span><span class="at">{{clock .Start}}</span></button>
+    <form method="post" action="/timer/start" id="startform" hidden>
+      <input type="hidden" name="id" value="{{.ID}}">
+      <label><span class="word">started </span><input class="timebox" name="start" value="{{clock .Start}}" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Started at" required></label>
+      <button class="start">Save</button>
+      <button type="button" class="link" id="startcancel">Cancel</button>
+    </form>{{end}}
     <span class="elapsed" data-since="{{unixms .Start}}">…</span>
     <form method="post" action="/stop" id="stoptimer"><button class="stop">Stop</button></form>
   </div>

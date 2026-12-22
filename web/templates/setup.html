@@ -6,6 +6,7 @@
 
   {{if .HasToken}}
   {{template "about" .}}
+  {{template "clock" .}}
   {{template "hours" .}}
   {{template "jiraform" .}}
   {{else}}
@@ -31,13 +32,22 @@
   </section>
 {{end}}
 
+{{define "clock"}}
+  <form method="post" action="/setup/clock" class="card" id="clock">
+    <h2>Time format</h2>
+    <span class="seg" role="group" aria-label="Time format">
+      <button name="clock" value="24" aria-pressed="{{not clock12}}">24-hour (14:30)</button><button name="clock" value="12" aria-pressed="{{clock12}}">12-hour (2:30 pm)</button>
+    </span>
+  </form>
+{{end}}
+
 {{define "hours"}}
   <form method="post" action="/setup/hours" class="card" id="hours">
     <h2>Working hours</h2>
     <p class="hint">The calendar shows these hours in a lighter shade. Leave both times blank to turn this off.</p>
     <div class="calspan">
-      <label>From <input type="time" name="from" value="{{.Hours.From}}"></label>
-      <label>To <input type="time" name="to" value="{{.Hours.To}}"></label>
+      <label>From <input class="timebox" name="from" value="{{clockvalue .Hours.From}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
+      <label>To <input class="timebox" name="to" value="{{clockvalue .Hours.To}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
     </div>
     <div class="weekdays" role="group" aria-label="Working days">
       {{range weekdays .Hours}}<label><input type="checkbox" name="day" value="{{.N}}" {{if .On}}checked{{end}}> {{.Name}}</label>{{end}}
