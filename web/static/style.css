@@ -206,7 +206,6 @@ ul.shares .sval { text-align: right; color: var(--muted); font-variant-numeric: 
 .collapsible.folded > header .chev { transform: rotate(-45deg); margin-bottom: 0; }
 body:not(.searching) .collapsible.folded > :not(header) { display: none; }
 .collapsible.folded > header { border-bottom: 0; }
-.tasks.stale li { grid-template-columns: 90px minmax(0, 1fr) auto 145px auto; }
 .tasks.stale .last { text-align: right; }
 
 /* Theme switch in the top bar */
@@ -413,3 +412,76 @@ button.resume:hover, button.resume:focus-visible { border-color: var(--run); bac
 .calmenu [data-do=delete] { color: var(--err); }
 #caledit { width: min(500px, calc(100vw - 32px)); }
 .calbuttons > * { white-space: nowrap; }
+
+/* Today: the list of entries by day, with the tasks to start beside it */
+main.wide { max-width: 1240px; }
+.todaygrid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .todaygrid { grid-template-columns: minmax(0, 1fr); } }
+.dayblock > header { align-items: center; }
+.dayblock > header h2 { flex: none; }
+.dayblock > header .muted, .dayblock > header .inj, .dayblock > header .pending { font-size: 13px; }
+.dayblock > header .edit { font-size: 13px; margin-left: auto; }
+.dayblock > header .gtime { font-weight: 600; font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+.inj { color: var(--run); }
+.pending { color: var(--warn); }
+.bad { color: var(--err); }
+.entries.timeline { padding: 0; font-size: 14px; color: var(--text); }
+.entries.timeline li { display: flex; align-items: center; gap: 12px; padding: 7px 16px; border-top: 1px solid var(--line); min-height: 34px; }
+.entries.timeline li:first-child { border-top: 0; }
+.entries.timeline li.is-running { background: var(--run-bg); }
+.entries.timeline .when { flex: none; width: 150px; color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.entries.timeline .key { flex: none; min-width: 72px; }
+.entries.timeline .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entries.timeline .ctx { flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--badge); color: var(--muted); }
+.entries.timeline .pending, .entries.timeline .bad { font-size: 12px; }
+.entries.timeline .edur { flex: none; width: 56px; text-align: right; font-variant-numeric: tabular-nums; }
+.entries.timeline .now { flex: none; min-width: 38px; font-size: 12px; text-align: center; }
+.resume-gap { flex: none; width: 38px; }
+@media (max-width: 640px) { .entries.timeline .when, .entries.timeline .ctx { display: none; } }
+
+.wrap { border-top: 1px solid var(--line); padding: 10px 16px 12px; background: var(--bg); }
+.wrap h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); }
+.wrap ul { list-style: none; margin: 0; padding: 0; }
+.wrap li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px 0; font-size: 14px; }
+.wrap .title { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrap form { margin: 0; }
+button.small { font-size: 13px; padding: 3px 10px; background: var(--card); border: 1px solid var(--line); color: var(--text); }
+button.small:hover { border-color: var(--accent); color: var(--accent); }
+
+.side { position: sticky; top: 130px; display: flex; flex-direction: column; gap: 12px; margin-top: 52px; }
+@media (max-width: 900px) { .side { position: static; margin-top: 0; } }
+.sidecard { margin: 0; padding: 12px 14px; }
+.sidecard h2 { font-size: 14px; margin: 0 0 6px; }
+.sidecard ul { list-style: none; margin: 0; padding: 0; }
+.sidecard li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 14px; }
+.sidecard .sk { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidecard .key { color: var(--muted); }
+.sidecard p { margin: 0; font-size: 14px; }
+.alltasks { margin: -4px 2px 0; font-size: 13px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button.chipbtn { font-size: 13px; padding: 4px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--text); }
+button.chipbtn:hover { border-color: var(--run); color: var(--run); }
+
+/* Tasks: All my tasks / Gone quiet */
+.tabs2 { margin: 4px 0 6px; }
+.tabs2 a { padding: 5px 14px; font-size: 14px; color: var(--muted); text-decoration: none; }
+.tabs2 a + a { border-left: 1px solid var(--line); }
+.tabs2 a[aria-current="page"] { background: var(--accent); color: #fff; font-weight: 600; }
+.tabs2 .n { opacity: .8; font-weight: 400; }
+.flash.info { background: var(--info-bg); color: var(--text); }
+.quietnote { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+a.button { display: inline-block; padding: 5px 14px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; white-space: nowrap; }
+a.button:hover { background: var(--accent-dark); }
+.bulkbar { position: sticky; top: 130px; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.bulkbar .count { font-weight: 600; }
+.bulkbar .allq { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.bulkbar .grow { flex: 1; }
+.bulkbar button { font-size: 13px; padding: 5px 12px; background: var(--accent); color: #fff; }
+.bulkbar button:hover { background: var(--accent-dark); }
+.bulkbar button.quiet { background: var(--card); color: var(--text); border-color: var(--line); }
+.bulkbar button:disabled { opacity: .45; cursor: not-allowed; }
+.tasks.stale li { grid-template-columns: 22px 90px minmax(0, 1fr) auto 145px; }
+.group > header input.tickgroup { margin: 0; align-self: center; }
+input.tick, input.tickgroup, #tickall { width: 17px; height: 17px; }
+.summary.left { justify-content: flex-start; gap: 8px; }

@@ -63,7 +63,9 @@ type app struct {
 	epInfo    map[int]epInfoEntry // hover cards, by EP number
 	flash     flash
 	activity  activity
-	team      *teamCache // the Team screen's last read from Jira
+	team      *teamCache           // the Team screen's last read from Jira
+	worked    map[string]time.Time // when each task last had time logged, for quiet tasks
+	workedAt  time.Time
 }
 
 type jiraAPI interface {
@@ -78,6 +80,7 @@ type jiraAPI interface {
 	EpicsForEP(ep int) ([]jira.Issue, error)
 	OpenChildren(epicKeys []string) ([]jira.Issue, error)
 	AssignToMe(key string) error
+	Unassign(key string) error
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
@@ -104,6 +107,7 @@ func newApp(port int, storePath string) (*app, error) {
 		"unixms":       func(t time.Time) int64 { return t.UnixMilli() },
 		"ago":          func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
 		"daysago":      daysAgo,
+		"daylabel":     dayLabel,
 		"add":          func(a, b int) int { return a + b },
 		"clock":        review.Clock,
 		"weekdays":     weekdays,
@@ -155,9 +159,14 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/add", a.handleCalendarAdd)
 	mux.HandleFunc("POST /calendar/edit", a.handleCalendarEdit)
 	mux.HandleFunc("POST /calendar/move", a.handleCalendarMove)
-	mux.HandleFunc("GET /stale", a.handleStale)
+	mux.HandleFunc("GET /tasks", a.handleTasks)
+	mux.HandleFunc("GET /tasks/quiet", a.handleQuiet)
+	mux.HandleFunc("POST /tasks/quiet", a.handleQuietApply)
+	mux.HandleFunc("POST /status", a.handleStatus)
+	mux.HandleFunc("GET /stale", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/tasks/quiet?"+r.URL.RawQuery, http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("GET /team", a.handleTeam)
-	mux.HandleFunc("POST /stale/hold", a.handleHold)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
@@ -205,7 +214,8 @@ func (a *app) guard(next http.Handler) http.Handler {
 
 type todayPage struct {
 	Version   string
-	Screen    today.Screen
+	List      today.List
+	Side      today.Side
 	Running   *runningView
 	Away      []awayView
 	Unsent    int    // stopped entries not yet in Jira
@@ -213,10 +223,8 @@ type todayPage struct {
 	Flash     flash
 	JiraURL   func(string) string
 	JiraError string
-	HasEmpty  bool
-	Statuses  []string // statuses present, for the filter
-	Roadmaps  []string // EP roadmap columns present, for the filter
 	Update    *update.Release
+	Now       time.Time
 }
 
 type runningView struct {
@@ -237,6 +245,8 @@ func (a *app) runningTimer() *runningView {
 	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Away: run.Away()}
 }
 
+// handleToday shows the day's time as a list, newest first, with the days
+// before it, and beside it the tasks the user is likely to start next.
 func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
@@ -245,14 +255,14 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	}
 	go a.sendWorklogs(jc) // retry anything that couldn't be sent earlier
 	now := a.now()
-	page := todayPage{Version: version, JiraURL: a.newJira(jc).URL}
+	page := todayPage{Version: version, JiraURL: a.newJira(jc).URL, Now: now}
 
 	issues, err := a.cachedIssues(jc, false)
 	if err != nil {
 		page.JiraError = err.Error()
 	}
-
-	entries, err := a.store.Entries(startOfDay(now), now.Add(time.Second))
+	from := startOfDay(now).AddDate(0, 0, 1-today.ListDays)
+	entries, err := a.store.Entries(from, now.Add(time.Second))
 	if err != nil {
 		page.Flash = flash{Kind: "error", Text: "Couldn't read Clockwork's time log: " + err.Error()}
 	}
@@ -274,22 +284,9 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	a.flash = flash{}
 	a.mu.Unlock()
 
-	page.Screen = today.Build(issues, entries, now)
+	page.List = today.BuildList(entries, issues, now)
+	page.Side = today.BuildSide(issues, a.recentlyTracked(), page.List.RunningKey)
 	page.Update = a.availableUpdate()
-	page.Roadmaps = today.ApplyRoadmap(&page.Screen, a.cachedRoadmap(jc, false))
-	seen := map[string]bool{}
-	for _, g := range page.Screen.Groups {
-		if len(g.Tasks) == 0 {
-			page.HasEmpty = true
-		}
-		for _, t := range g.Tasks {
-			if !seen[t.Status] {
-				seen[t.Status] = true
-				page.Statuses = append(page.Statuses, t.Status)
-			}
-		}
-	}
-	today.SortStatuses(page.Statuses)
 	a.render(w, "today.html", page)
 }
 
@@ -336,7 +333,7 @@ func (a *app) cachedRoadmap(jc config.Jira, force bool) map[int]string {
 // --- Actions -----------------------------------------------------------------
 
 func (a *app) handleStart(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	defer http.Redirect(w, r, backTo(r), http.StatusSeeOther)
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
 		a.setFlash("error", "Set up Jira first.")
@@ -420,7 +417,7 @@ func (a *app) stoppedText(jc config.Jira, e *timelog.Entry) string {
 }
 
 // timerPages are the pages Stop can go back to.
-var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/stale": true, "/team": true, "/setup": true}
+var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/team": true, "/setup": true}
 
 // backTo is the page a form was sent from, or Today if that can't be shown
 // again (a preview, for example).
@@ -697,4 +694,17 @@ func daysAgo(t, now time.Time) string {
 	default:
 		return fmt.Sprintf("%d weeks ago", d/7)
 	}
+}
+
+// dayLabel names a day on the Today list: "Today, Tue 22 Dec",
+// "Yesterday, Mon 21 Dec", or "Friday 18 Dec".
+func dayLabel(day, now time.Time) string {
+	d := startOfDay(day)
+	switch t := startOfDay(now); {
+	case d.Equal(t):
+		return "Today, " + d.Format("Mon 2 Jan")
+	case d.Equal(t.AddDate(0, 0, -1)):
+		return "Yesterday, " + d.Format("Mon 2 Jan")
+	}
+	return d.Format("Monday 2 Jan")
 }
