@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/InlexEngineering/clockwork/internal/calendar"
 	"github.com/InlexEngineering/clockwork/internal/config"
 	"github.com/InlexEngineering/clockwork/internal/jira"
 	"github.com/InlexEngineering/clockwork/internal/review"
@@ -81,19 +82,21 @@ type jiraAPI interface {
 type flash struct {
 	Kind string // "ok" or "error"
 	Text string
+	Undo *calendarUndo // set after an entry was dragged on the calendar
 }
 
 // newApp builds the app around the time log at storePath.
 func newApp(port int, storePath string) (*app, error) {
 	t, err := template.New("").Funcs(template.FuncMap{
-		"dur":     formatDuration,
-		"lower":   strings.ToLower,
-		"slug":    func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
-		"unixms":  func(t time.Time) int64 { return t.UnixMilli() },
-		"ago":     func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
-		"daysago": daysAgo,
-		"add":     func(a, b int) int { return a + b },
-		"clock":   review.Clock,
+		"dur":      formatDuration,
+		"lower":    strings.ToLower,
+		"slug":     func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
+		"unixms":   func(t time.Time) int64 { return t.UnixMilli() },
+		"ago":      func(t time.Time) string { return formatDuration(time.Since(t).Round(time.Second)) },
+		"daysago":  daysAgo,
+		"add":      func(a, b int) int { return a + b },
+		"clock":    review.Clock,
+		"weekdays": weekdays,
 	}).ParseFS(webFS, "web/templates/*.html")
 	if err != nil {
 		return nil, err
@@ -124,6 +127,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", a.handleToday)
 	mux.HandleFunc("GET /setup", a.handleSetup)
 	mux.HandleFunc("POST /setup", a.handleSetupSave)
+	mux.HandleFunc("POST /setup/hours", a.handleHoursSave)
 	mux.HandleFunc("POST /start", a.handleStart)
 	mux.HandleFunc("POST /stop", a.handleStop)
 	mux.HandleFunc("POST /away", a.handleAway)
@@ -136,6 +140,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /review/apply", a.handleReviewApply)
 	mux.HandleFunc("GET /calendar", a.handleCalendar)
 	mux.HandleFunc("POST /calendar/add", a.handleCalendarAdd)
+	mux.HandleFunc("POST /calendar/edit", a.handleCalendarEdit)
+	mux.HandleFunc("POST /calendar/move", a.handleCalendarMove)
 	mux.HandleFunc("GET /stale", a.handleStale)
 	mux.HandleFunc("GET /team", a.handleTeam)
 	mux.HandleFunc("POST /stale/hold", a.handleHold)
@@ -509,6 +515,7 @@ type setupPage struct {
 	HasToken bool
 	Error    string
 	TokenURL string
+	Hours    calendar.Hours
 	Notice   flash // shown but kept, so Today shows it again after setup
 }
 
@@ -518,6 +525,7 @@ func (a *app) setupPage() setupPage {
 		Version:  version,
 		Jira:     config.Jira{Site: jc.Site, Email: jc.Email},
 		HasToken: jc.APIToken != "",
+		Hours:    a.workingHours(),
 		TokenURL: "https://id.atlassian.com/manage-profile/security/api-tokens",
 	}
 	if p.Jira.Site == "" {

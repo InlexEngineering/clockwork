@@ -19,5 +19,20 @@
     <p class="hint">Saved on this PC only, in your user folder under <code>.inlex</code>. It is never shown in the page or sent anywhere except Jira.</p>
     <button class="start">Save and continue</button>
   </form>
+
+  {{if .HasToken}}
+  <form method="post" action="/setup/hours" class="card" id="hours">
+    <h2>Working hours</h2>
+    <p class="hint">The calendar shows these hours in a lighter shade. Leave both times blank to turn this off.</p>
+    <div class="calspan">
+      <label>From <input type="time" name="from" value="{{.Hours.From}}"></label>
+      <label>To <input type="time" name="to" value="{{.Hours.To}}"></label>
+    </div>
+    <div class="weekdays" role="group" aria-label="Working days">
+      {{range weekdays .Hours}}<label><input type="checkbox" name="day" value="{{.N}}" {{if .On}}checked{{end}}> {{.Name}}</label>{{end}}
+    </div>
+    <button class="start">Save working hours</button>
+  </form>
+  {{end}}
 </main>
 {{template "foot"}}{{end}}
