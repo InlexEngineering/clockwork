@@ -57,6 +57,7 @@ func main() {
 	if kind, text := installMessage(selfInstall()); text != "" {
 		app.setFlash(kind, text)
 	}
+	go watchWindows()
 	go app.watchForUpdates()
 	go app.watchActivity()
 	go app.retryWorklogs()

@@ -119,7 +119,8 @@ If Windows shows "Windows protected your PC", click **More info**, then **Run an
 because the exe isn't code-signed.
 
 Clockwork opens in its own window (Microsoft Edge's app mode, or Chrome's if Edge isn't there), not a
-browser tab, so it gets its own taskbar button. Run `clockwork.exe -tab` to use a normal tab instead. The
+browser tab, so it gets its own taskbar button with Clockwork's clock on it (Clockwork gives the
+window its own taskbar identity, so it isn't grouped with the browser). Run `clockwork.exe -tab` to use a normal tab instead. The
 page can also be installed as an app from the browser's menu.
 
 Closing the window leaves Clockwork running, with its clock icon in the notification area next to the
