@@ -67,7 +67,7 @@ func TestDepartments(t *testing.T) {
 		t.Fatalf("departments = %+v", d)
 	}
 	p := d.Lines[0]
-	if p.Total != 3*time.Hour || p.Share != 75 || p.Months[3].Total != time.Hour || p.Months[11].Level != 4 || p.Months[0].Level != 0 {
+	if p.Total != 3*time.Hour || p.Share != 75 || p.Steps[3].Total != time.Hour || p.Steps[11].Level != 4 || p.Steps[0].Level != 0 {
 		t.Errorf("Production = %+v", p)
 	}
 }
@@ -100,6 +100,18 @@ func TestProjects(t *testing.T) {
 	}
 }
 
+func TestWeek(t *testing.T) {
+	rs := append(records(t), Record{Person: "Sam Example", Kind: EP, Project: "ep-1", Month: monthOf(now), Time: time.Hour}) // Toggl time in the same month
+	r := BuildProjects(rs, ParsePeriod("week", "2026-12-23", "", "", now), "", "")
+	if r.Total != 9*time.Hour || len(r.Chart.Columns) != 7 || r.Chart.Columns[0].Total != 9*time.Hour || r.Chart.Columns[0].Label != "Mon 21" {
+		t.Errorf("week = %+v", r)
+	}
+	d := BuildDepartments(rs, ParsePeriod("week", "2026-12-14", "", "", now))
+	if d.Total != 0 {
+		t.Errorf("the week before = %+v", d)
+	}
+}
+
 func TestPeriods(t *testing.T) {
 	for _, tc := range []struct{ kind, at, from, to, title, prev string }{
 		{"", "", "", "", "2026", "2025"},
@@ -108,6 +120,9 @@ func TestPeriods(t *testing.T) {
 		{"custom", "", "2025-07", "2026-06", "Jul 2025 to Jun 2026", "Jul 2024 to Jun 2025"},
 		{"custom", "", "2026-06", "2026-05", "May to June 2026", "March to April 2026"},
 		{"custom", "", "2010-01", "2026-06", "Jul 2024 to Jun 2026", "Jul 2022 to Jun 2024"},
+		{"week", "", "", "", "21 to 27 Dec 2026", "14 to 20 Dec 2026"},
+		{"week", "2026-01-04", "", "", "29 Dec to 4 Jan 2026", "22 to 28 Dec 2025"},
+		{"month", "2026-02-28", "", "", "February 2026", "January 2026"},
 		{"year", "nonsense", "", "", "2026", "2025"},
 	} {
 		p := ParsePeriod(tc.kind, tc.at, tc.from, tc.to, now)

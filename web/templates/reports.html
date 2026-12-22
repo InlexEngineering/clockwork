@@ -6,8 +6,8 @@
   <div class="rephead">
     {{template "teamtabs" "reports"}}
     <nav class="seg tabs2" aria-label="Report">
-      <a href="{{.Link "view" "" "person" "" "project" ""}}"{{if not .Projects}} aria-current="page"{{end}}>Departments</a>
-      <a href="{{.Link "view" "projects"}}"{{if .Projects}} aria-current="page"{{end}}>Projects</a>
+      <a href="{{.Link "view" ""}}"{{if .Projects}} aria-current="page"{{end}}>Projects</a>
+      <a href="{{.Link "view" "departments" "person" "" "project" ""}}"{{if not .Projects}} aria-current="page"{{end}}>Departments</a>
     </nav>
   </div>
   <div class="wkhead">
@@ -27,11 +27,11 @@
   {{if or .Projects (eq .Period.Kind "custom")}}
   <form class="repfilters" method="get" action="/team/reports" data-autosubmit>
     <input type="hidden" name="period" value="{{.Period.Kind}}">
-    {{if .Projects}}<input type="hidden" name="view" value="projects">{{end}}
+    {{if not .Projects}}<input type="hidden" name="view" value="departments">{{end}}
     {{if eq .Period.Kind "custom"}}
     <label>From <input type="month" name="from" value="{{.Period.From.Format "2006-01"}}" required></label>
     <label>To <input type="month" name="to" value="{{.Period.Last.Format "2006-01"}}" required></label>
-    {{else}}<input type="hidden" name="at" value="{{.Period.From.Format "2006-01"}}">{{end}}
+    {{else}}<input type="hidden" name="at" value="{{.Period.From.Format "2006-01-02"}}">{{end}}
     {{if .Projects}}{{with .Proj}}
     <label>Person <select name="person"><option value="">Everyone</option>{{$sel := .Person}}{{range .Persons}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
     <label class="grow">Project <select name="project"><option value="">All projects</option>{{$sel := .Project}}{{range .Projects}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
@@ -57,12 +57,12 @@
       <tbody>{{range $d.Lines}}<tr><th scope="row">{{.Title}}</th><td class="barcol"><svg class="rbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="k-ep" width="{{printf "%.1f" .Width}}" height="10"></rect></svg></td><td class="tot">{{hours .Total}}</td><td>{{share .Share .Total}}</td></tr>{{end}}</tbody>
     </table>
   </section>
-  {{if gt (len .Months) 1}}
+  {{$per := .Period}}{{if gt (len $per.Steps) 1}}
   <section class="card">
     <div class="tablewrap">
     <table class="heat">
-      <thead><tr><th scope="col">Hours by month</th>{{range .Months}}<th scope="col" title="{{.Format "January 2006"}}">{{.Format "Jan"}}</th>{{end}}</tr></thead>
-      <tbody>{{range $d.Lines}}<tr><th scope="row">{{.Title}}</th>{{range .Months}}<td class="h{{.Level}}">{{if .Total}}{{hoursnum .Total}}{{else}}–{{end}}</td>{{end}}</tr>{{end}}</tbody>
+      <thead><tr><th scope="col">Hours by {{if $per.Week}}day{{else}}month{{end}}</th>{{range $per.Steps}}<th scope="col" title="{{$per.StepTitle .}}">{{$per.StepLabel .}}</th>{{end}}</tr></thead>
+      <tbody>{{range $d.Lines}}<tr><th scope="row">{{.Title}}</th>{{range .Steps}}<td class="h{{.Level}}">{{if .Total}}{{hoursnum .Total}}{{else}}–{{end}}</td>{{end}}</tr>{{end}}</tbody>
     </table>
     </div>
   </section>
@@ -78,9 +78,9 @@
       {{if gt (len $r.Kinds) 1}}<div class="legend">{{range $r.Kinds}}<span><svg class="key-sw" viewBox="0 0 10 10" aria-hidden="true"><rect class="k-{{.}}" width="10" height="10" rx="2"></rect></svg>{{.Label}}</span>{{end}}</div>{{end}}
     </div>
     {{with $r.Chart}}{{if .Columns}}
-    <svg class="repchart" viewBox="0 0 726 148" role="img" aria-label="Hours for each month in {{$p.Period.Title}}">
+    <svg class="repchart" viewBox="0 0 726 148" role="img" aria-label="Hours for each {{if $p.Period.Week}}day{{else}}month{{end}} in {{$p.Period.Title}}">
       {{range $i, $g := .Lines}}<line class="{{if $i}}grid{{else}}base{{end}}" x1="34" x2="714" y1="{{printf "%.1f" .Y}}" y2="{{printf "%.1f" .Y}}"></line><text class="axis" x="28" y="{{printf "%.1f" .Y}}" dy="4" text-anchor="end">{{.Label}}</text>{{end}}
-      {{range .Columns}}{{$c := .}}<g><title>{{.Month.Format "January 2006"}}: {{hours .Total}}{{range .Parts}}
+      {{range .Columns}}{{$c := .}}<g><title>{{.Title}}: {{hours .Total}}{{range .Parts}}
 {{.Kind.Label}}: {{hours .Total}}{{end}}</title><rect class="hit" x="{{printf "%.1f" .X}}" y="8" width="{{printf "%.1f" .Width}}" height="116"></rect>{{range .Parts}}<rect class="k-{{.Kind}}" x="{{printf "%.1f" $c.X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" $c.Width}}" height="{{printf "%.1f" .Height}}"></rect>{{end}}</g>
       <text class="axis" x="{{printf "%.1f" .Mid}}" y="142" text-anchor="middle">{{.Label}}</text>{{end}}
     </svg>
@@ -110,8 +110,9 @@
 {{define "repline"}}<tr><th scope="row" title="{{.Line.Title}}">{{if .Href}}<a href="{{.Href}}">{{.Line.Title}}</a>{{else}}{{if .Line.Key}}<a class="key" href="{{call .Page.JiraURL .Line.Key}}" target="_blank" rel="noopener">{{.Line.Key}}</a> {{end}}{{.Line.Title}}{{end}}</th><td class="barcol"><svg class="rbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="k-{{.Line.Kind}}" width="{{printf "%.1f" .Line.Width}}" height="10"></rect></svg></td><td class="tot">{{hours .Line.Total}}</td><td>{{share .Line.Share .Line.Total}}</td></tr>{{end}}
 
 {{define "reptoggl"}}
+  {{if .Period.Week}}<p class="hint reptoggl">Time from Toggl is only kept by month, so weeks show Jira time only.</p>{{else}}
   {{range .History}}<div class="hint reptoggl">{{.Year}} includes Toggl time up to {{longday .Through}}, added by {{.SavedBy}}.
-    <form method="post" action="/team/reports/toggl/remove" class="inline" data-confirm="Remove the Toggl time for {{.Year}} for everyone? You can add it again from the export."><input type="hidden" name="year" value="{{.Year}}"><button class="link">Remove</button></form></div>{{end}}
+    <form method="post" action="/team/reports/toggl/remove" class="inline" data-confirm="Remove the Toggl time for {{.Year}} for everyone? You can add it again from the export."><input type="hidden" name="year" value="{{.Year}}"><button class="link">Remove</button></form></div>{{end}}{{end}}
   <details class="reptoggl">
     <summary>Add time from Toggl</summary>
     <form method="post" action="/team/reports/toggl" enctype="multipart/form-data">

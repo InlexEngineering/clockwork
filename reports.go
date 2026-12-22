@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -35,7 +36,6 @@ type reportsPage struct {
 	Version   string
 	Projects  bool // the projects report, not departments
 	Period    reports.Period
-	Months    []time.Time
 	Dept      reports.Departments
 	Proj      reports.Projects
 	History   []*jira.History
@@ -72,11 +72,11 @@ func (p reportsPage) query(pairs ...string) string {
 
 // PeriodLink switches to another length of period, around the same time.
 func (p reportsPage) PeriodLink(kind string) string {
-	at := p.Period.Last()
+	at := p.Period.LastDay()
 	if at.After(p.now) {
 		at = p.now
 	}
-	return p.Link("period", kind, "at", at.Format("2006-01"),
+	return p.Link("period", kind, "at", at.Format("2006-01-02"),
 		"from", ifText(kind == "custom", p.Period.From.Format("2006-01")), "to", ifText(kind == "custom", p.Period.Last().Format("2006-01")))
 }
 
@@ -85,7 +85,7 @@ func (p reportsPage) move(by int) string {
 	if to.Kind == "custom" {
 		return p.Link("from", to.From.Format("2006-01"), "to", to.Last().Format("2006-01"))
 	}
-	return p.Link("at", to.From.Format("2006-01"))
+	return p.Link("at", to.From.Format("2006-01-02"))
 }
 
 // Prev and Next are the periods either side; Next is empty for the latest.
@@ -115,7 +115,7 @@ func reportPeriod(r *http.Request, now time.Time) reports.Period {
 	return reports.ParsePeriod(q.Get("period"), q.Get("at"), q.Get("from"), q.Get("to"), now)
 }
 
-// handleReports shows where the team's time went over months or years, by
+// handleReports shows where the team's time went over a week, months or years, by
 // department supported or by project.
 func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 	jc, err := config.LoadJira()
@@ -125,7 +125,7 @@ func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	p := reportPeriod(r, a.now())
-	page := reportsPage{Version: version, Projects: q.Get("view") == "projects", Period: p, Months: p.Months(),
+	page := reportsPage{Version: version, Projects: q.Get("view") != "departments", Period: p,
 		JiraURL: a.newJira(jc).URL, now: a.now(), q: url.Values{}, next: !p.To.After(a.now())}
 	for _, k := range []string{"view", "period", "at", "from", "to", "person", "project"} {
 		if v := q.Get(k); v != "" {
@@ -150,7 +150,7 @@ func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) reportData(jc config.Jira, p reports.Period, fresh bool) (*reportData, error) {
-	key := p.From.Format("2006-01") + p.To.Format("2006-01")
+	key := p.From.Format("2006-01-02") + p.To.Format("2006-01-02")
 	a.mu.Lock()
 	d := a.reports[key]
 	a.mu.Unlock()
@@ -164,7 +164,8 @@ func (a *app) reportData(jc config.Jira, p reports.Period, fresh bool) (*reportD
 	}
 	loc := a.now().Location()
 	d = &reportData{at: a.now(), records: reports.FromWorklogs(ws, loc)}
-	for y := p.From.Year(); y <= p.Last().Year(); y++ {
+	// Toggl time is only kept by month, so a week can't include it.
+	for y := p.From.Year(); !p.Week() && y <= p.Last().Year(); y++ {
 		h, err := j.History(y)
 		if err != nil {
 			return nil, err
@@ -184,7 +185,7 @@ func (a *app) reportData(jc config.Jira, p reports.Period, fresh bool) (*reportD
 }
 
 // handleReportsCSV downloads the time behind the report on screen, as one
-// line per person, task and month.
+// line per person, task and month (or day, for a week).
 func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
@@ -200,16 +201,25 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var rs []reports.Record
-	if q.Get("view") == "projects" {
+	projects := q.Get("view") != "departments"
+	step, layout := "Month", "2006-01"
+	if p.Week() {
+		step, layout = "Day", "2006-01-02"
+	}
+	if projects {
 		rs = reports.Filter(data.records, p, q.Get("person"), q.Get("project"))
 	} else {
 		rs = reports.Filter(data.records, p, "", string(reports.Support))
 	}
-	type row struct{ month, person, project, part, key string }
+	type row struct{ when, person, project, part, key string }
 	sums := map[row]time.Duration{}
 	var rows []row
 	for _, x := range rs {
-		k := row{x.Month.Format("2006-01"), x.Person, x.Title, x.Part, x.Key}
+		at := x.Month
+		if p.Week() {
+			at = x.Day
+		}
+		k := row{at.Format(layout), x.Person, x.Title, x.Part, x.Key}
 		if _, ok := sums[k]; !ok {
 			rows = append(rows, k)
 		}
@@ -217,22 +227,22 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 	}
 	sort.Slice(rows, func(i, j int) bool {
 		a, b := rows[i], rows[j]
-		for _, c := range []int{strings.Compare(a.month, b.month), strings.Compare(a.person, b.person), strings.Compare(a.project, b.project), strings.Compare(a.part, b.part)} {
+		for _, c := range []int{strings.Compare(a.when, b.when), strings.Compare(a.person, b.person), strings.Compare(a.project, b.project), strings.Compare(a.part, b.part)} {
 			if c != 0 {
 				return c < 0
 			}
 		}
 		return a.key < b.key
 	})
-	name := "Clockwork " + ifText(q.Get("view") == "projects", "projects ") + ifText(q.Get("view") != "projects", "departments ") + p.Title() + ".csv"
+	name := "Clockwork " + ifText(projects, "projects ") + ifText(!projects, "departments ") + p.Title() + ".csv"
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	io.WriteString(w, "\ufeff") // so Excel reads it as UTF-8
 	cw := csv.NewWriter(w)
 	cw.UseCRLF = true
-	cw.Write([]string{"Month", "Person", "Project", "Task or department", "Jira key", "Hours"})
+	cw.Write([]string{step, "Person", "Project", "Task or department", "Jira key", "Hours"})
 	for _, k := range rows {
-		cw.Write([]string{k.month, cellText(k.person), cellText(k.project), cellText(k.part), k.key, strconv.FormatFloat(sums[k].Hours(), 'f', 2, 64)})
+		cw.Write([]string{k.when, cellText(k.person), cellText(k.project), cellText(k.part), k.key, strconv.FormatFloat(sums[k].Hours(), 'f', 2, 64)})
 	}
 	cw.Flush()
 }
@@ -332,15 +342,18 @@ func (a *app) forgetReports() {
 	a.mu.Unlock()
 }
 
-// hours writes a long total, as in "1,433 h". Under an hour is "<1 h".
+// hours writes a long total, as in "1,433 h", or "7.5 h" when it's under 10.
 func hours(d time.Duration) string {
 	if d <= 0 {
 		return "0 h"
 	}
-	n := int(d.Round(time.Hour).Hours())
-	if n == 0 {
-		return "<1 h"
+	if d < 3*time.Minute {
+		return "<0.1 h"
 	}
+	if h := math.Round(d.Hours()*10) / 10; h < 10 {
+		return strconv.FormatFloat(h, 'f', -1, 64) + " h"
+	}
+	n := int(d.Round(time.Hour).Hours())
 	s := strconv.Itoa(n)
 	for i := len(s) - 3; i > 0; i -= 3 {
 		s = s[:i] + "," + s[i:]
@@ -379,7 +392,7 @@ func newLineView(l lineList, line reports.Line) lineView {
 }
 
 func reportPeriods() []reports.Option {
-	return []reports.Option{{ID: "month", Title: "Month"}, {ID: "quarter", Title: "Quarter"}, {ID: "year", Title: "Year"}, {ID: "custom", Title: "Custom"}}
+	return []reports.Option{{ID: "week", Title: "Week"}, {ID: "month", Title: "Month"}, {ID: "quarter", Title: "Quarter"}, {ID: "year", Title: "Year"}, {ID: "custom", Title: "Custom"}}
 }
 
 // shareText is a bar's percentage, without calling a small one nothing.
