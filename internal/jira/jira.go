@@ -354,7 +354,7 @@ func (c *Client) do(method, path string, in, out any) error {
 		return fmt.Errorf("could not reach Jira: %w", err)
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return &Error{Status: resp.StatusCode, Body: string(b)}
 	}

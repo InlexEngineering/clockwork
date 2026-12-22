@@ -1920,3 +1920,12 @@ var ClockworkPick = (function () {
   document.addEventListener("visibilitychange", soon);
   soon();
 })();
+
+// Reports: a filter applies as soon as it's changed, and removing the Toggl
+// time asks first.
+document.querySelectorAll("form[data-autosubmit]").forEach(function (f) {
+  f.addEventListener("change", function () { if (f.reportValidity()) f.submit(); });
+});
+document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+  f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
+});

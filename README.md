@@ -119,7 +119,18 @@ It lists you and whoever has a plan for this week or the one before. Everyone ch
 
 **Team › Time logged**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
 delivery epics together, otherwise the epic or Jira project), and the tasks with the most time.
-Everyone sees the same report.
+Everyone sees the same report. Leave is left
+out, because everyone can see this page.
+
+**Team › Reports**: where the time went over a month, quarter, year or any run of months up to two years, with
+**Export CSV**. **Departments** ranks who the team supported, from the "Support:" tasks in General, with the hours
+per month. **Projects** shows hours per month and a bar per EP; pick a person, a project or both to narrow it, or
+click a project to see its tasks and who worked on it. Leave isn't shown or counted.
+
+To include time from before Clockwork, open **Add time from Toggl** at the bottom of Reports and choose a CSV of
+Toggl's Detailed report covering a whole year for the whole team. Clockwork keeps hours per person, project and month as a
+property on GEN-1 in Jira, so everyone sees the same totals. Leave, descriptions and emails aren't kept, and days a
+person already has time in Jira are skipped. Adding a year again replaces it, and **Remove** takes it out.
 
 The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
 marks explain each part of a page.

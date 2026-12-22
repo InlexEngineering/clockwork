@@ -5,7 +5,7 @@
   {{$r := .Report}}{{$j := .JiraURL}}
   {{template "teamtabs" "time"}}
   <div class="dayhead">
-    <h1>Team, week of {{$r.WeekStart.Format "2 January"}}{{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project."}}</h1>
+    <h1>Team, week of {{$r.WeekStart.Format "2 January"}}{{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project. Leave isn't shown or counted."}}</h1>
     <div class="daynav">
       <a href="/team?week={{.Prev}}" title="Previous week">‹</a>
       {{if .Next}}<a href="/team?week={{.Next}}" title="Next week">›</a>{{end}}
@@ -58,7 +58,7 @@
     {{if $r.MoreTasks}}<p class="hint">And {{$r.MoreTasks}} more {{if eq $r.MoreTasks 1}}task{{else}}tasks{{end}}.</p>{{end}}
   </section>
   {{else if not .JiraError}}
-  <p class="empty">Nobody has logged time in Jira this week yet.</p>
+  <p class="empty">No time to show for this week yet.</p>
   {{end}}
 </main>
 {{template "foot"}}{{end}}

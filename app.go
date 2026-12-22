@@ -76,8 +76,9 @@ type app struct {
 	flash     flash
 	activity  activity
 	quick     quickEntry
-	team      *teamCache           // the Team screen's last read from Jira
-	worked    map[string]time.Time // when each task last had time logged, for quiet tasks
+	team      *teamCache             // the Team screen's last read from Jira
+	reports   map[string]*reportData // what the Reports screen last read, by period
+	worked    map[string]time.Time   // when each task last had time logged, for quiet tasks
 	workedAt  time.Time
 	me        jira.WeekPlan         // who the user is in Jira, without tasks
 	plans     map[string]plansEntry // everyone's week plans, by the week's Monday
@@ -105,6 +106,9 @@ type jiraAPI interface {
 	DeleteWorklog(key, id string) error
 	MyLastWorklogs(since time.Time) (map[string]time.Time, error)
 	TeamWorklogs(from, to time.Time) ([]jira.Worklog, error)
+	History(year int) (*jira.History, error)
+	SaveHistory(h jira.History) error
+	DeleteHistory(year int) error
 	URL(key string) string
 }
 
@@ -122,6 +126,13 @@ func newApp(port int, storePath string) (*app, error) {
 		"jiraReady":    jiraReady,
 		"timerState":   func() string { return a.timerState() },
 		"dur":          formatDuration,
+		"hours":        hours,
+		"hoursnum":     func(d time.Duration) string { return strings.TrimSuffix(hours(d), " h") },
+		"share":        shareText,
+		"longday":      longDay,
+		"periods":      reportPeriods,
+		"replines":     newLineList,
+		"repline":      newLineView,
 		"lower":        strings.ToLower,
 		"slug":         func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
 		"unixms":       func(t time.Time) int64 { return t.UnixMilli() },
@@ -210,6 +221,10 @@ func (a *app) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /team", a.handleTeam)
 	mux.HandleFunc("GET /team/plan", a.handleTeamPlan)
+	mux.HandleFunc("GET /team/reports", a.handleReports)
+	mux.HandleFunc("GET /team/reports.csv", a.handleReportsCSV)
+	mux.HandleFunc("POST /team/reports/toggl", a.handleTogglAdd)
+	mux.HandleFunc("POST /team/reports/toggl/remove", a.handleTogglRemove)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
@@ -477,7 +492,7 @@ func (a *app) stoppedText(jc config.Jira, e *timelog.Entry) string {
 }
 
 // timerPages are the pages Stop can go back to.
-var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/tasks/week": true, "/team": true, "/team/plan": true, "/setup": true, "/quick": true}
+var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/tasks/week": true, "/team": true, "/team/plan": true, "/team/reports": true, "/setup": true, "/quick": true}
 
 // backTo is the page a form was sent from, or Today if that can't be shown
 // again (a preview, for example).
@@ -706,6 +721,7 @@ func (a *app) handleSetupSave(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	a.issues, a.teamOpen = nil, nil
 	a.me, a.plans = jira.WeekPlan{}, nil
+	a.reports = nil
 	a.mu.Unlock()
 	a.setFlash("ok", "Connected to Jira as "+name+".")
 	http.Redirect(w, r, "/", http.StatusSeeOther)

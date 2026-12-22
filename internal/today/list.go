@@ -3,6 +3,7 @@ package today
 import (
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
@@ -190,8 +191,21 @@ func BuildSide(issues []jira.Issue, tracked map[string]time.Time, runningKey str
 		s.InProgress = append(s.InProgress, is)
 	}
 	s.Open = open
-	sort.SliceStable(s.General, func(i, j int) bool { return s.General[i].Key < s.General[j].Key })
+	sort.SliceStable(s.General, func(i, j int) bool { return generalRank(s.General[i]) < generalRank(s.General[j]) })
 	return s
+}
+
+// generalRank orders the General tasks: by number, with the support tasks
+// together at the end and "Support: Other" last.
+func generalRank(is jira.Issue) int {
+	n, _ := strconv.Atoi(is.Key[strings.LastIndex(is.Key, "-")+1:])
+	if dept, ok := strings.CutPrefix(is.Summary, "Support:"); ok {
+		n += 1_000_000
+		if strings.EqualFold(strings.TrimSpace(dept), "Other") {
+			n += 1_000_000
+		}
+	}
+	return n
 }
 
 func dayStart(t time.Time) time.Time {

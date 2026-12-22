@@ -33,6 +33,7 @@ type fakeJira struct {
 	quick         int // times quick entry was opened
 	team          []jira.Worklog
 	teamCalls     int
+	history       map[int]jira.History
 	teamOpenCalls int
 	eps           []jira.Issue
 	assigned      []string
@@ -131,6 +132,23 @@ func (f *fakeJira) DeleteWorklog(key, id string) error {
 func (f *fakeJira) TeamWorklogs(from, to time.Time) ([]jira.Worklog, error) {
 	f.teamCalls++
 	return f.team, nil
+}
+func (f *fakeJira) History(year int) (*jira.History, error) {
+	if h, ok := f.history[year]; ok {
+		return &h, nil
+	}
+	return nil, nil
+}
+func (f *fakeJira) SaveHistory(h jira.History) error {
+	if f.history == nil {
+		f.history = map[int]jira.History{}
+	}
+	f.history[h.Year] = h
+	return nil
+}
+func (f *fakeJira) DeleteHistory(year int) error {
+	delete(f.history, year)
+	return nil
 }
 func (f *fakeJira) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	return f.lastWorklogs, nil
