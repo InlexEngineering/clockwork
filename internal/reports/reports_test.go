@@ -19,6 +19,7 @@ const export = "\ufeffDescription,Duration,Member,Email,Project,Tags,Start date,
 	"secret note,2:00:00,Sam Example,sam@example.com,EP-82-Pumps,-,2026-03-02,09:00:00\n" +
 	"x,1:30:00,Sam Example,sam@example.com,EP-82-Pumps,-,2026-03-03,09:00:00\n" +
 	"x,1:00:00,Alex Example,a@example.com,Workshop Production Support,-,2026-04-01,09:00:00\n" +
+	"x,-,Alex Example,a@example.com,-,-,2026-04-05,09:00:00\n" +
 	"x,8:00:00,Alex Example,a@example.com,Annual Leave,-,2026-04-02,09:00:00\n" +
 	"x,3:00:00,Alex Example,a@example.com,-,-,2026-04-03,09:00:00\n" +
 	"x,4:00:00,Sam Example,sam@example.com,Admin,-,2026-12-21,09:00:00\n" +

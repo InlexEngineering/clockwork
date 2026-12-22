@@ -80,6 +80,9 @@ func ReadToggl(r io.Reader, inJira map[string]bool) (Import, error) {
 		if !ok {
 			return imp, fmt.Errorf("line %d has the duration %q, which should look like 1:30:00", line, rec[dur])
 		}
+		if d == 0 {
+			continue
+		}
 		if togglLeave(rec[project]) {
 			imp.Leave += d
 			continue
@@ -141,8 +144,14 @@ func index(m map[string]int) []string {
 	return names
 }
 
+// parseHMS reads a duration like 1:30:00. Toggl writes "-" for an entry that
+// was stopped the moment it started.
 func parseHMS(s string) (time.Duration, bool) {
-	p := strings.Split(strings.TrimSpace(s), ":")
+	s = strings.TrimSpace(s)
+	if s == "" || s == "-" {
+		return 0, true
+	}
+	p := strings.Split(s, ":")
 	if len(p) != 3 {
 		return 0, false
 	}
