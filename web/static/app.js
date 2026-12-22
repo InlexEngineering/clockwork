@@ -65,6 +65,20 @@ var ClockworkFold = (function () {
   });
 })();
 
+// Stop reloads the page, so ask first if that would lose edits in Review.
+(function () {
+  var stop = document.getElementById("stoptimer");
+  if (!stop) return;
+  var edits = document.getElementById("reviewform"), changed = !!document.querySelector('form[action="/review/apply"]');
+  if (edits) edits.addEventListener("input", function () { changed = true; });
+  stop.addEventListener("submit", function (e) {
+    if (changed && !confirm("Stop the timer? Your changes on this page haven't been applied and will be lost.")) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+})();
+
 // Today page: status and roadmap filters, search, grouping by roadmap
 // column, and expand / collapse all. Choices are remembered in this browser.
 (function () {

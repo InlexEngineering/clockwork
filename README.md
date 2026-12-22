@@ -20,6 +20,9 @@ field (read only) and refreshed with the task list. Each filter row has **All** 
 link; hovering it shows the EP's description and how far its delivery epics have got (done / in
 progress / to do, counted from their child issues), read from Jira when first needed.
 
+**Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
+**Stop**.
+
 **General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
 changes its status. Stale leaves them out.

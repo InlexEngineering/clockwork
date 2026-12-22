@@ -28,7 +28,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
 a { color: var(--accent); }
-header.top { display: flex; align-items: center; gap: 24px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+header.top { display: flex; align-items: center; gap: 24px; padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 5; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 nav { display: flex; gap: 4px; flex: 1; }
 nav a, nav .soon { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--muted); }
@@ -44,14 +45,11 @@ footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--mu
 .flash.ok { background: var(--ok-bg); }
 .flash.error { background: var(--err-bg); color: var(--err); }
 .running { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
-.running.on { background: var(--run-bg); border-color: transparent; }
 .running .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--line); flex: none; }
-.running.on .dot { background: var(--run); animation: pulse 1.6s infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 .running .what { flex: 1; min-width: 0; }
 .running .desc { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .running .meta { color: var(--muted); font-size: 13px; }
-.running .elapsed { font: 600 22px/1 ui-monospace, Consolas, monospace; }
 .away { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 18px; margin-bottom: 12px; border-radius: 10px; background: var(--closing-bg); border: 1px solid var(--warn); }
 .away .what { flex: 1 1 340px; min-width: 0; }
 .away .desc { font-weight: 600; }
@@ -374,3 +372,15 @@ button.caldelete { margin-left: auto; color: var(--err); }
 button.plain { background: var(--card); border-color: var(--line); color: var(--text); }
 button.plain:hover { border-color: var(--accent); }
 .about .hint { margin-bottom: 0; }
+
+/* The running timer, at the top of every page */
+.timerbar { background: var(--run-bg); border-bottom: 1px solid var(--line); }
+.timerin { display: flex; align-items: center; gap: 12px; max-width: 980px; margin: 0 auto; padding: 7px 24px; }
+.timerbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--run); flex: none; animation: pulse 1.6s infinite; }
+.timerbar .desc { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timerbar .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.timerbar a { font-size: 13px; color: var(--warn); white-space: nowrap; }
+.timerbar .elapsed { font: 600 18px/1 ui-monospace, Consolas, monospace; }
+.timerbar button.stop { padding: 4px 14px; }
+body:has(.timerbar) .calscroll { height: calc(100vh - 196px); }
+@media (max-width: 700px) { .timerbar .meta { display: none; } }

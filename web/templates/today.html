@@ -24,20 +24,12 @@
   </section>
   {{end}}
 
-  <section class="running {{if .Running}}on{{else}}off{{end}}">
-    {{with .Running}}
-      <div class="dot" aria-hidden="true"></div>
-      <div class="what">
-        <div class="desc">{{if .Description}}{{.Description}}{{else}}(no description){{end}}</div>
-        <div class="meta">started {{.Start.Local.Format "3:04 pm"}}</div>
-      </div>
-      <div class="elapsed" data-since="{{unixms .Start}}">…</div>
-      <form method="post" action="/stop"><button class="stop">Stop</button></form>
-    {{else}}
-      <div class="dot" aria-hidden="true"></div>
-      <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
-    {{end}}
+  {{if not .Running}}
+  <section class="running off">
+    <div class="dot" aria-hidden="true"></div>
+    <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
   </section>
+  {{end}}
 
   <div class="summary">
     <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong>

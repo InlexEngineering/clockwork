@@ -447,3 +447,52 @@ func TestSettingsHasVersionUpdatesAndQuit(t *testing.T) {
 		}
 	}
 }
+
+func TestRunningTimerShowsOnEveryTab(t *testing.T) {
+	a, _, c := testApp(t)
+	h := a.routes()
+	pages := []string{"/", "/calendar", "/review", "/stale", "/team", "/setup"}
+	for _, p := range pages {
+		if strings.Contains(get(t, h, p).Body.String(), "timerbar") {
+			t.Errorf("%s: no timer is running", p)
+		}
+	}
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(10 * time.Minute)
+	for _, p := range pages {
+		body := get(t, h, p).Body.String()
+		if strings.Count(body, `class="timerbar"`) != 1 || !strings.Contains(body, "PMP-2 Import models") || strings.Count(body, `action="/stop"`) != 1 {
+			t.Errorf("%s should show the running timer once", p)
+		}
+	}
+}
+
+func TestStopGoesBackToThePageItWasOn(t *testing.T) {
+	a, _, c := testApp(t)
+	h := a.routes()
+	for referer, want := range map[string]string{
+		here + "/team?week=2026-12-14": "/team?week=2026-12-14",
+		here + "/calendar":             "/calendar",
+		here + "/review/preview":       "/",
+		"https://evil.example//x":      "/",
+		"":                             "/",
+	} {
+		post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+		c.add(5 * time.Minute)
+		req := httptest.NewRequest(http.MethodPost, here+"/stop", nil)
+		req.Host = "localhost:7420"
+		req.Header.Set("Origin", here)
+		req.Header.Set("Referer", referer)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Location"); got != want {
+			t.Errorf("from %q went to %q, want %q", referer, got, want)
+		}
+	}
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	c.add(5 * time.Minute)
+	post(t, h, "/stop", nil, here)
+	if !strings.Contains(get(t, h, "/team").Body.String(), "Logged 5m on PMP-2.") {
+		t.Error("Team should say the time was logged")
+	}
+}
