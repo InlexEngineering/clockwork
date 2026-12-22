@@ -54,7 +54,6 @@ footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--mu
 .away .what { flex: 1 1 340px; min-width: 0; }
 .away .desc { font-weight: 600; }
 .away .meta { color: var(--muted); font-size: 13px; }
-.away .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .unsent { color: var(--warn); }
 .summary { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 8px; color: var(--muted); }
 .group { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; overflow: hidden; }
@@ -604,3 +603,7 @@ input.timebox { font-variant-numeric: tabular-nums; }
 /* Offer to notice time away */
 .flash.update[hidden] { display: none; }
 .awaybuttons { white-space: nowrap; display: flex; align-items: center; gap: 10px; flex: none; }
+
+/* What to do with idle time */
+.away .choices { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+.away button.start { width: auto; }

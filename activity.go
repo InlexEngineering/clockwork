@@ -186,6 +186,19 @@ type awayView struct {
 // Before is the time tracked before the user left.
 func (v awayView) Before() time.Duration { return v.From.Sub(v.Start) }
 
+// OtherDay reports whether the user left on an earlier day than they came
+// back.
+func (v awayView) OtherDay() bool {
+	return !startOfDay(v.From.Local()).Equal(startOfDay(v.Until.Local()))
+}
+
+// CanStartNew reports whether the time away can go to another task: the
+// timer still runs, there is an entry left before it for the new one to
+// carry on from, and it began today, as startTime needs.
+func (v awayView) CanStartNew() bool {
+	return v.Running && !v.OtherDay() && v.Before() >= timelog.MinWorklog
+}
+
 // Gone is how long the user was away.
 func (v awayView) Gone() time.Duration { return v.Until.Sub(v.From) }
 
@@ -202,9 +215,11 @@ func (a *app) awayViews() []awayView {
 }
 
 // handleAway answers a "you were away" question: stop the timer when the
-// user left, drop the away time and carry on, or keep all of it.
+// user left, drop the away time and carry on, stop and pick another task that
+// has been going since then, or keep all of it.
 func (a *app) handleAway(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	next := "/"
+	defer func() { http.Redirect(w, r, next, http.StatusSeeOther) }()
 	id, _ := strconv.ParseInt(r.FormValue("id"), 10, 64)
 	e, err := a.store.Get(id)
 	if err != nil || !e.Away() {
@@ -214,13 +229,18 @@ func (a *app) handleAway(w http.ResponseWriter, r *http.Request) {
 	jc, _ := config.LoadJira()
 	at := a.clockText(e.AwayFrom)
 	switch r.FormValue("do") {
-	case "stop":
+	case "stop", "new":
 		stopped, err := a.store.StopAt(id, e.AwayFrom)
 		if err != nil {
 			a.setFlash("error", "Couldn't stop the timer: "+err.Error())
 			return
 		}
-		a.setFlash("ok", fmt.Sprintf("Stopped %s at %s. %s", e.Key, at, a.stoppedText(jc, stopped)))
+		msg := fmt.Sprintf("Stopped %s at %s. %s", e.Key, at, a.stoppedText(jc, stopped))
+		if r.FormValue("do") == "new" && stopped.ID != 0 {
+			msg += " Now pick what you've been on since " + at + "."
+			next = fmt.Sprintf("/?after=%d", stopped.ID)
+		}
+		a.setFlash("ok", msg)
 	case "skip":
 		stopped, started, err := a.store.SkipAway(id)
 		if err != nil {

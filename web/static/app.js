@@ -1798,3 +1798,12 @@ var ClockworkPick = (function () {
   if (later) later.addEventListener("click", function () { setOff(true); refresh(); });
   refresh();
 })();
+
+// "Start a new entry for idle time" was picked: ask for the task, and start
+// it from when the user left.
+(function () {
+  var from = document.getElementById("startafter");
+  if (!from) return;
+  history.replaceState(null, "", "/");
+  document.dispatchEvent(new CustomEvent("clockwork:after", { detail: { id: from.dataset.id, end: from.dataset.end } }));
+})();

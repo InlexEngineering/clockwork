@@ -40,7 +40,7 @@ func TestAwayQuestionShowsAndStopsWhenLeft(t *testing.T) {
 	a, fj, _, id := leaveAndReturn(t)
 	h := a.routes()
 	body := get(t, h, "/").Body.String()
-	for _, want := range []string{"You were away from 09:50 until 17:00 (7h 10m) and the timer kept running.", "Stop at 09:50", "Remove 7h 10m and keep timing", "keep it all"} {
+	for _, want := range []string{"You were idle from 09:50 until 17:00 (7h 10m)", "Discard idle time<", "Discard idle time and continue", "Start a new entry for idle time", "Keep idle time"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page should contain %q", want)
 		}
@@ -54,7 +54,7 @@ func TestAwayQuestionShowsAndStopsWhenLeft(t *testing.T) {
 	if strings.Join(fj.worklogs, ",") != "PMP-2 09:00 50m" {
 		t.Errorf("worklogs = %v", fj.worklogs)
 	}
-	if strings.Contains(get(t, h, "/").Body.String(), "You were away") {
+	if strings.Contains(get(t, h, "/").Body.String(), "You were idle") {
 		t.Error("the question should be gone once answered")
 	}
 }
@@ -215,5 +215,43 @@ func TestActivityRefusesOtherSites(t *testing.T) {
 	}
 	if rec := post(t, a.routes(), "/activity", url.Values{"state": {"asleep"}}, here); rec.Code != 400 {
 		t.Errorf("code = %d", rec.Code)
+	}
+}
+
+func TestIdleTimeOnANewEntry(t *testing.T) {
+	a, fj, _, id := leaveAndReturn(t)
+	h := a.routes()
+	sid := strconv.FormatInt(id, 10)
+	rec := post(t, h, "/away", url.Values{"id": {sid}, "do": {"new"}}, here)
+	if got := rec.Header().Get("Location"); got != "/?after="+sid {
+		t.Fatalf("location = %q", got)
+	}
+	if body := get(t, h, "/?after="+sid).Body.String(); !strings.Contains(body, `id="startafter" data-id="`+sid+`" data-end="09:50"`) {
+		t.Error("Today should ask for the task from 09:50")
+	}
+	post(t, h, "/work/start", url.Values{"key": {"ENG-319"}, "after": {sid}}, here)
+	run, _ := a.store.Running()
+	if run == nil || run.Key != "ENG-319" || run.Start.Format("15:04") != "09:50" {
+		t.Errorf("running = %+v", run)
+	}
+	if strings.Join(fj.worklogs, ",") != "PMP-2 09:00 50m" {
+		t.Errorf("worklogs = %v", fj.worklogs)
+	}
+}
+
+func TestNewEntryOnlyOfferedWhenItCanStart(t *testing.T) {
+	day := time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local)
+	v := awayView{Running: true, Start: day, From: day.Add(time.Hour), Until: day.Add(2 * time.Hour)}
+	if !v.CanStartNew() {
+		t.Error("should be offered")
+	}
+	overnight, stopped, atOnce := v, v, v
+	overnight.Until = day.Add(24 * time.Hour)
+	stopped.Running = false
+	atOnce.From = day
+	for _, v := range []awayView{overnight, stopped, atOnce} {
+		if v.CanStartNew() {
+			t.Errorf("should not be offered: %+v", v)
+		}
 	}
 }
