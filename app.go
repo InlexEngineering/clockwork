@@ -50,6 +50,8 @@ type app struct {
 
 	// openPage brings the Clockwork window up; tests replace it.
 	openPage func(path string)
+	// trayPoke asks the tray icon to refresh after the timer changes.
+	trayPoke chan struct{}
 
 	sendMu sync.Mutex // one worklog sender at a time
 
@@ -127,8 +129,9 @@ func newApp(port int, storePath string) (*app, error) {
 		newJira: func(c config.Jira) jiraAPI {
 			return jira.New(c.Site, c.Email, c.APIToken)
 		},
-		updates: newUpdater(),
-		launch:  launchExe,
+		updates:  newUpdater(),
+		launch:   launchExe,
+		trayPoke: make(chan struct{}, 1),
 	}
 	a.openPage = func(path string) { openBrowser(fmt.Sprintf("http://localhost:%d%s", port, path)) }
 	return a, nil
@@ -646,9 +649,18 @@ func (a *app) handleSetupSave(w http.ResponseWriter, r *http.Request) {
 func (a *app) setFlash(kind, text string) {
 	a.mu.Lock()
 	a.flash = flash{Kind: kind, Text: text}
+	a.pokeTray()
 	a.mu.Unlock()
 	if kind == "error" {
 		log.Print(text)
+	}
+}
+
+// pokeTray asks the tray icon to refresh, without waiting for it.
+func (a *app) pokeTray() {
+	select {
+	case a.trayPoke <- struct{}{}:
+	default:
 	}
 }
 

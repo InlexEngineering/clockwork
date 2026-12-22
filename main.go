@@ -78,9 +78,16 @@ func main() {
 	if !*noBrowser {
 		openBrowser(url)
 	}
-	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
-	}
+	served := make(chan struct{})
+	go func() {
+		defer close(served)
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Print(err)
+		}
+	}()
+	// The tray icon stays until the server stops: Quit in the tray menu or on
+	// Settings, or a newer Clockwork taking over.
+	runTray(app, served)
 }
 
 // setupLog writes the log to ~/.inlex/clockwork/clockwork.log as well as
