@@ -1881,3 +1881,35 @@ var ClockworkPick = (function () {
   history.replaceState(null, "", "/");
   document.dispatchEvent(new CustomEvent("clockwork:after", { detail: { id: from.dataset.id, end: from.dataset.end } }));
 })();
+
+// Keep Clockwork's own window big enough to use. The browser lets it be
+// dragged down to a sliver, so once the dragging pauses, a window that is too
+// small goes back to the smallest size where every tab still fits. Quick
+// entry has a size of its own, and a normal browser tab is left alone.
+(function () {
+  var WIDTH = 600, HEIGHT = 480, SETTLED = 200, TRIES = 5;
+  if (document.getElementById("quick") || matchMedia("(display-mode: browser)").matches) return;
+  var timer, tries;
+  function check() {
+    if (document.hidden) return; // minimised, which has a tiny size of its own
+    var w = Math.max(outerWidth, Math.min(WIDTH, screen.availWidth));
+    var h = Math.max(outerHeight, Math.min(HEIGHT, screen.availHeight));
+    if (w === outerWidth && h === outerHeight) return;
+    // Growing goes right and down: move back what would leave the screen.
+    var right = screen.availLeft + screen.availWidth, bottom = screen.availTop + screen.availHeight;
+    var x = screenX + outerWidth <= right ? Math.min(screenX, right - w) : screenX;
+    var y = screenY + outerHeight <= bottom ? Math.min(screenY, bottom - h) : screenY;
+    if (x !== screenX || y !== screenY) moveTo(x, y);
+    resizeTo(w, h);
+    // While the edge is still held, Windows may put the old size back.
+    if (--tries > 0) timer = setTimeout(check, SETTLED);
+  }
+  function soon() {
+    clearTimeout(timer);
+    tries = TRIES;
+    timer = setTimeout(check, SETTLED);
+  }
+  window.addEventListener("resize", soon);
+  document.addEventListener("visibilitychange", soon);
+  soon();
+})();

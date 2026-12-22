@@ -38,6 +38,12 @@ nav .soon { opacity: .5; cursor: default; }
 .settings { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
 .settings:hover { color: var(--text); }
 .settings.active { background: var(--bg); color: var(--text); font-weight: 600; }
+/* In a small window, down to the smallest app.js allows, only the icons */
+@media (max-width: 700px) {
+  header.top { gap: 12px; }
+  .settings .word, button.theme .tname { display: none; }
+  button.theme { padding: 6px; }
+}
 main { max-width: 980px; margin: 0 auto; padding: 20px 24px 40px; }
 main.narrow { max-width: 620px; }
 footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
