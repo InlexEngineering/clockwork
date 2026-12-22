@@ -66,6 +66,8 @@ type Lookup struct {
 	// Issues holds the day's tasks and the tasks time can be moved to or
 	// added on, by key.
 	Issues map[string]jira.Issue
+	// ClockText shows a time of day in a problem; Clock if nil.
+	ClockText func(time.Time) string
 }
 
 // EntryEdit is what the form says about one entry.
@@ -118,7 +120,7 @@ func (a Action) Duration() time.Duration {
 // Moved reports whether an Update puts the time on another task.
 func (a Action) Moved() bool { return a.Kind == Update && a.Key != a.Entry.Key }
 
-// Clock formats a time the way the form's time boxes show it.
+// Clock formats a time the way the form holds it.
 func Clock(t time.Time) string { return t.Local().Format("15:04") }
 
 // Plan turns the form into the list of changes, checking each one against
@@ -126,6 +128,10 @@ func Clock(t time.Time) string { return t.Local().Format("15:04") }
 // the add-time row). Entry changes come first, then status changes.
 func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Action, map[string]string) {
 	var edits, moves []Action
+	clockText := lk.ClockText
+	if clockText == nil {
+		clockText = Clock
+	}
 	problems := map[string]string{}
 	bad := func(id, msg string) {
 		if problems[id] == "" {
@@ -180,7 +186,7 @@ func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Ac
 				continue
 			}
 			if msg := CheckSpan(start, end, e.Running(), now); msg != "" {
-				bad(g.ID, fmt.Sprintf("%s: %s", e.Start.Local().Format("3:04 pm"), msg))
+				bad(g.ID, fmt.Sprintf("%s: %s", clockText(e.Start), msg))
 				continue
 			}
 			edits = append(edits, Action{Kind: Update, GroupID: g.ID, Entry: e, Key: key, Summary: summary, Start: start, End: end})

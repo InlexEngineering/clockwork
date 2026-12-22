@@ -54,7 +54,7 @@ func TestReviewPage(t *testing.T) {
 		"Waiting to send",
 		`name="status:PMP-2"`,
 		"Add time you didn't track",
-		`<option value="ENG-319">`,
+		`<option value="ENG-319" data-title="Document it" data-status="`,
 		"Tracked <strong>2h 30m</strong>",
 		`class="week"`, "In Jira", "Not in Jira yet",
 	} {
@@ -82,7 +82,7 @@ func TestReviewPreviewThenApply(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("preview code %d: %s", rec.Code, body)
 	}
-	for _, want := range []string{"to <strong>09:15–10:30</strong> (1h 15m)", "Move the 11:00 am entry from PMP-2 to", "Add <strong>13:00–13:45</strong> (45m)", "to <strong>Done</strong>", "Apply 4 changes"} {
+	for _, want := range []string{"to <strong>09:15–10:30</strong> (1h 15m)", "Move the 11:00 entry from PMP-2 to", "Add <strong>13:00–13:45</strong> (45m)", "to <strong>Done</strong>", "Apply 4 changes"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("preview should contain %q\n%s", want, body)
 		}

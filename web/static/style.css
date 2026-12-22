@@ -122,7 +122,8 @@ h1 { font-size: 22px; margin: 4px 0 14px; }
 .entries .edur { text-align: right; }
 .entries.edit li { grid-template-columns: minmax(190px, auto) 60px 1fr auto auto; align-items: center; padding: 4px 0; }
 .entries.edit li.deleting { opacity: .5; text-decoration: line-through; }
-.entries.edit input[type=time] { font: inherit; padding: 2px 4px; }
+.entries.edit input.timebox { font: inherit; padding: 2px 6px; width: 5.2em; }
+[data-clock="12"] .entries.edit input.timebox { width: 6.2em; }
 .entries .estate { font-size: 12px; }
 .entries .estate .bad { color: var(--err); }
 .entries .ekey { font: inherit; padding: 2px 6px; width: 9em; }
@@ -219,9 +220,9 @@ button.theme[data-mode="dark"] .ticon { background: currentColor; }
 .help:hover .tip, .help:focus .tip, .help.open .tip { display: block; }
 h1 .help { margin-left: 8px; }
 
-/* Today: All / None, group by, expand / collapse */
+/* Tasks: All / None, group by */
 .allnone { font-size: 13px; color: var(--muted); margin-left: 4px; }
-.allnone button.link, .folds button.link, .rmlinks button.link { font-size: 13px; }
+.allnone button.link { font-size: 13px; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 99px; overflow: hidden; background: var(--card); }
 .seg button { border: 0; border-radius: 0; padding: 3px 12px; font-size: 13px; background: none; color: var(--muted); }
 .seg button + button { border-left: 1px solid var(--line); }
@@ -233,7 +234,6 @@ h1 .help { margin-left: 8px; }
 .rmcol > header h2 { margin: 0; font-size: 14px; }
 .rmcol > header .roadmap { font-size: 12px; padding: 3px 9px; }
 .rmcount { color: var(--muted); font-size: 13px; }
-.rmlinks { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .rmbody { padding-left: 14px; border-left: 2px solid var(--line); margin-left: 5px; }
 .rmcol.folded > header { border-bottom: 0; }
 
@@ -375,7 +375,13 @@ button.plain:hover { border-color: var(--accent); }
 .timerbar .elapsed { font: 600 18px/1 ui-monospace, Consolas, monospace; }
 .timerbar button.stop { padding: 4px 14px; }
 body:has(.timerbar) .calscroll, body:has(.workbar:not([hidden])) .calscroll { height: calc(100vh - 196px); }
-@media (max-width: 700px) { .timerbar .meta { display: none; } }
+.timerbar button.meta { padding: 2px 4px; border: 0; background: none; }
+.timerbar button.meta .at { text-decoration: underline dotted; text-underline-offset: 3px; }
+.timerbar button.meta:hover, .timerbar button.meta:focus-visible { color: var(--text); }
+#startform { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+#startform input.timebox { width: 5.6em; padding: 3px 8px; font-size: 14px; }
+#startform button.start { width: auto; padding: 3px 12px; }
+@media (max-width: 700px) { .timerbar .word { display: none; } }
 
 /* "What are you working on?", in the same place while nothing is running */
 .workbar { background: var(--card); border-bottom: 1px solid var(--line); }
@@ -483,7 +489,7 @@ input.tick, input.tickgroup, #tickall { width: 17px; height: 17px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 12px; }
 .toolbar .tabs2 { flex: none; margin: 0; }
 .toolbar .help { margin-left: 0; }
-.tools { position: relative; display: flex; flex: 1 1 280px; align-items: center; gap: 8px; }
+.tools { position: relative; display: flex; flex: 1 1 280px; min-width: 0; align-items: center; gap: 8px; }
 .tools input[type=search] { flex: 1 1 0; min-width: 0; max-width: 320px; margin-left: auto; font-size: 14px; }
 .filterbtn, .iconbtn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; background: var(--card); border-color: var(--line); color: var(--text); font-size: 14px; }
 .filterbtn:hover, .iconbtn:hover, .filterbtn[aria-expanded="true"] { border-color: var(--accent); }
@@ -496,7 +502,6 @@ input.tick, input.tickgroup, #tickall { width: 17px; height: 17px; }
 .fsec .chip .n { opacity: .7; }
 .fnote { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .fview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.fview .folds { margin-left: auto; }
 .activefilters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .pill { padding: 2px 10px; border: 1px solid var(--accent); border-radius: 99px; background: var(--info-bg); color: var(--text); font-size: 13px; text-align: left; text-decoration: none; }
 .pill:hover { border-color: var(--text); }
@@ -554,3 +559,34 @@ button.add:hover { background: var(--info-bg); }
 .weeklist.small .fin .wname { text-decoration: line-through; }
 .lastwk { margin: 0; padding: 7px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 @media (max-width: 680px) { .weekgrid { grid-template-columns: minmax(0, 1fr); } }
+
+/* The time picker and the task list, under their text boxes */
+input.timebox { font-variant-numeric: tabular-nums; }
+.pop { position: fixed; z-index: 40; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); box-shadow: var(--shadow); font-size: 14px; }
+.poptitle { margin: 0 2px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.poptitle:empty { display: none; }
+.popgrid { display: grid; grid-template-columns: repeat(6, 36px); gap: 2px; margin-bottom: 8px; }
+.popgrid.two { grid-template-columns: repeat(2, 1fr); }
+.popgrid button { padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.popgrid button:hover { background: var(--info-bg); }
+.popgrid button.on { background: var(--accent); color: #fff; }
+.pophint { padding: 0 2px; font-size: 12px; color: var(--muted); }
+.taskpop { max-height: min(320px, calc(100vh - 16px)); overflow-y: auto; padding: 5px; }
+.taskpop .pophint { display: block; padding: 6px 8px; }
+.taskrow { padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.taskrow.on { background: var(--info-bg); }
+.taskrow .tname { display: block; font-weight: 600; line-height: 1.35; }
+.taskrow .tsub { display: block; font-size: 12px; color: var(--muted); }
+
+/* Tasks: expand and collapse icons, in the toolbar and on each roadmap column */
+.folds { display: inline-flex; }
+.folds .iconbtn { padding: 7px 8px; }
+.folds .iconbtn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.folds .iconbtn:last-child { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.folds .iconbtn:hover { position: relative; color: var(--text); }
+.iconbtn svg path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.iconbtn:disabled { cursor: default; border-color: var(--line); }
+.rmcol > header .fold.arrow { flex: none; padding: 6px 4px; }
+.rmcol > header { gap: 4px; }
+.rmcol > header .epfold { padding: 4px; margin-right: 4px; border-color: transparent; background: none; }
+.rmcol > header .epfold:hover { border-color: var(--line); color: var(--text); }

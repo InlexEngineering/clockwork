@@ -144,7 +144,7 @@ func TestStartFromEndOfEntry(t *testing.T) {
 	c.add(30 * time.Minute)
 	post(t, h, "/work/start", url.Values{"key": {"ENG-319"}, "after": {id}}, here)
 	run, _ := a.store.Running()
-	if run == nil || !run.Start.Equal(first[0].End) || !strings.Contains(a.flash.Text, "Started ENG-319 from 10:00 am.") {
+	if run == nil || !run.Start.Equal(first[0].End) || !strings.Contains(a.flash.Text, "Started ENG-319 from 10:00.") {
 		t.Fatalf("running %+v flash %q", run, a.flash.Text)
 	}
 	c.add(time.Hour)

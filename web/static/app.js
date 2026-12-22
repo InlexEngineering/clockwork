@@ -5,11 +5,13 @@ var ClockworkFold = (function () {
   var KEY = "clockwork.folded." + location.pathname;
   var folded = {};
   try { (JSON.parse(localStorage.getItem(KEY)) || []).forEach(function (id) { folded[id] = true; }); } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.keys(folded))); } catch (e) {} }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(Object.keys(folded))); } catch (e) {}
+    document.dispatchEvent(new CustomEvent("clockwork:folded"));
+  }
   function show(g, on) {
     g.classList.toggle("folded", on);
-    var b = g.querySelector(":scope > header button.fold");
-    if (b) b.setAttribute("aria-expanded", on ? "false" : "true");
+    g.querySelectorAll(":scope > header button.fold").forEach(function (b) { b.setAttribute("aria-expanded", on ? "false" : "true"); });
   }
   function set(g, on) {
     show(g, on);
@@ -30,6 +32,273 @@ var ClockworkFold = (function () {
     init: init,
     setAll: function (list, on) { list.forEach(function (g) { set(g, on); }); save(); }
   };
+})();
+
+// ClockworkPop is a small panel under a text box: the time picker or the task
+// list. It sits in the box's dialog, if any, so that it shows above it.
+function ClockworkPop(input, cls) {
+  var pop = document.createElement("div");
+  pop.className = "pop " + cls;
+  pop.hidden = true;
+  (input.closest("dialog") || document.body).appendChild(pop);
+  var self = {
+    el: pop,
+    place: function () {
+      var r = input.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+      var below = r.bottom + 4, above = r.top - 4 - h;
+      pop.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px";
+      pop.style.top = (below + h <= innerHeight - 8 ? below : above >= 8 ? above : Math.max(8, innerHeight - 8 - h)) + "px";
+    },
+    show: function () { pop.hidden = false; self.place(); },
+    hide: function () { pop.hidden = true; }
+  };
+  // Clicks in the panel keep the typing in the box.
+  pop.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  input.addEventListener("blur", self.hide);
+  // Follow the box when what it is in scrolls, until it is out of sight.
+  document.addEventListener("scroll", function (e) {
+    if (pop.hidden || e.target === input || !e.target.contains(input)) return;
+    var r = input.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) self.hide(); else self.place();
+  }, true);
+  window.addEventListener("resize", self.hide);
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !pop.hidden) {
+      e.preventDefault(); // closes the panel, not the dialog around it
+      e.stopPropagation();
+      self.hide();
+    }
+  });
+  return self;
+}
+
+// Time boxes: type a time, or pick the hour and then the minute in steps of
+// 5. Times show as 14:30, or 2:30 pm if Settings says so. The server reads
+// what is typed the same way as parse does (review.ParseClock).
+var ClockworkTime = (function () {
+  var h12 = document.documentElement.dataset.clock === "12";
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  // text shows minutes since midnight; parse reads them, or gives null.
+  function text(min) {
+    var h = Math.floor(min / 60), m = pad(min % 60);
+    return h12 ? (h % 12 || 12) + ":" + m + (h % 24 < 12 ? " am" : " pm") : pad(h) + ":" + m;
+  }
+  function parse(s) {
+    var p = /^\s*(\d{1,2})(?:[:.]?(\d{2}))?\s*(?:([ap])\.?m?\.?)?\s*$/i.exec(s);
+    if (!p) return null;
+    var h = Number(p[1]), m = Number(p[2] || 0);
+    if (p[3]) {
+      if (h < 1 || h > 12) return null;
+      h = h % 12 + (p[3].toLowerCase() === "p" ? 12 : 0);
+    }
+    return h > 23 || m > 59 ? null : h * 60 + m;
+  }
+  function check(input) {
+    var bad = input.value.trim() && parse(input.value) === null;
+    input.setCustomValidity(bad ? "Type a time, such as " + text(570) + "." : "");
+  }
+  function set(input, value) { input.value = value; check(input); }
+
+  document.querySelectorAll("input.timebox").forEach(function (input) {
+    var pop = null;
+    function pick(min) {
+      set(input, text(min));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      if (pop && !pop.el.hidden) draw();
+    }
+    function now() { return parse(input.value); }
+    function grid(title, list) {
+      var t = document.createElement("div"), g = document.createElement("div");
+      t.className = "poptitle";
+      t.textContent = title;
+      g.className = "popgrid";
+      list.forEach(function (o) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.tabIndex = -1; // the box itself takes typing and the arrow keys
+        b.textContent = o.label;
+        b.classList.toggle("on", o.on);
+        b.addEventListener("click", o.go);
+        g.appendChild(b);
+      });
+      pop.el.appendChild(t);
+      pop.el.appendChild(g);
+      return g;
+    }
+    function draw() {
+      var at = now(), hour = at === null ? -1 : Math.floor(at / 60), min = at === null ? -1 : at % 60;
+      var pm = hour >= 12, hours = [], mins = [];
+      pop.el.textContent = "";
+      for (var i = 0; i < (h12 ? 12 : 24); i++) (function (i) {
+        var h = h12 && pm ? i + 12 : i;
+        hours.push({ label: h12 ? String(i || 12) : pad(i), on: h === hour, go: function () { pick(h * 60 + Math.max(min, 0)); } });
+      })(i);
+      for (var j = 0; j < 60; j += 5) (function (m) {
+        mins.push({ label: pad(m), on: m === min, go: function () {
+          pick((hour < 0 ? new Date().getHours() : hour) * 60 + m);
+          pop.hide();
+        } });
+      })(j);
+      grid("Hour", hours);
+      if (h12) {
+        grid("", ["am", "pm"].map(function (label, i) {
+          return { label: label, on: hour >= 0 && pm === !!i, go: function () { pick(Math.max(hour, 0) % 12 * 60 + i * 720 + Math.max(min, 0)); } };
+        })).classList.add("two");
+      }
+      grid("Minute", mins);
+      var hint = document.createElement("div");
+      hint.className = "pophint";
+      hint.textContent = "Or type an exact time, like " + text(572);
+      pop.el.appendChild(hint);
+    }
+    function open() {
+      if (!pop) pop = ClockworkPop(input, "timepop");
+      if (!pop.el.hidden) return;
+      draw();
+      pop.show();
+    }
+    input.addEventListener("click", open);
+    input.addEventListener("input", function () {
+      check(input);
+      if (pop && !pop.el.hidden) draw();
+    });
+    input.addEventListener("blur", function () { if (now() !== null) set(input, text(now())); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      if (e.altKey) return open();
+      var at = now(), up = e.key === "ArrowUp";
+      if (at === null) { var d = new Date(); at = d.getHours() * 60 + d.getMinutes(); }
+      // To the next 5 minutes that way, within the day.
+      pick(Math.max(0, Math.min(1435, up ? Math.floor(at / 5) * 5 + 5 : Math.ceil(at / 5) * 5 - 5)));
+    });
+    check(input);
+  });
+  return { text: text, parse: parse, set: set };
+})();
+
+// Task boxes: a list of tasks by title, searched by any words of the title
+// or the key. The tasks come from the page's datalist. A box marked "full"
+// then shows the key and title; the server reads the key at its start.
+var ClockworkPick = (function () {
+  var source = document.getElementById("tasks"), tasks = [];
+  if (source) tasks = Array.prototype.map.call(source.options, function (o) {
+    return { key: o.value, title: o.dataset.title, status: o.dataset.status };
+  });
+  function full(t) { return t.key + (t.title ? " · " + t.title : ""); }
+  // set puts a task's key in a box, with its title where there is room.
+  function set(input, key) {
+    var t = tasks.filter(function (t) { return t.key === key; })[0];
+    input.value = t && input.dataset.pick === "full" ? full(t) : key;
+  }
+  function el(cls, text) {
+    var n = document.createElement("span");
+    n.className = cls;
+    n.textContent = text;
+    return n;
+  }
+  document.querySelectorAll("input[data-pick]").forEach(function (input, n) {
+    input.removeAttribute("list"); // this list replaces the browser's own
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    set(input, input.value);
+    var pop = null, rows = [], active = -1;
+    function isOpen() { return !!pop && !pop.el.hidden; }
+    function mark(i) {
+      if (rows[active]) { rows[active].el.classList.remove("on"); rows[active].el.setAttribute("aria-selected", "false"); }
+      active = i;
+      if (!rows[i]) { input.removeAttribute("aria-activedescendant"); return; }
+      rows[i].el.classList.add("on");
+      rows[i].el.setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", rows[i].el.id);
+    }
+    function choose(t) {
+      set(input, t.key);
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      if (input.form) input.form.dispatchEvent(new Event("input"));
+      pop.hide();
+    }
+    // Opening the list on a task already picked shows them all.
+    function open(typed) {
+      if (!pop) {
+        pop = ClockworkPop(input, "taskpop");
+        pop.el.id = "taskpop" + n;
+        pop.el.setAttribute("role", "listbox");
+        pop.el.setAttribute("aria-label", "Tasks");
+        input.setAttribute("aria-controls", pop.el.id);
+        new MutationObserver(function () {
+          input.setAttribute("aria-expanded", isOpen() ? "true" : "false");
+          if (!isOpen()) input.removeAttribute("aria-activedescendant");
+        }).observe(pop.el, { attributes: true, attributeFilter: ["hidden"] });
+      }
+      var words = typed ? input.value.toLowerCase().split(/[\s·]+/).filter(Boolean) : [];
+      var chosen = -1;
+      pop.el.textContent = "";
+      rows = [];
+      active = -1;
+      tasks.forEach(function (t) {
+        var text = (t.key + " " + t.title).toLowerCase();
+        if (!words.every(function (w) { return text.indexOf(w) >= 0; })) return;
+        var r = document.createElement("div"), i = rows.length;
+        r.className = "taskrow";
+        r.id = pop.el.id + "-" + i;
+        r.setAttribute("role", "option");
+        r.appendChild(el("tname", t.title || t.key));
+        r.appendChild(el("tsub", t.key + (t.status ? " · " + t.status : "")));
+        r.addEventListener("mousemove", function () { if (active !== i) mark(i); });
+        r.addEventListener("click", function () { choose(t); });
+        pop.el.appendChild(r);
+        rows.push({ el: r, task: t });
+        if (input.value === t.key || input.value === full(t)) chosen = i;
+      });
+      if (!rows.length) pop.el.appendChild(el("pophint", tasks.length ? "None of your tasks match." : "No tasks to pick from."));
+      pop.el.style.width = Math.max(input.offsetWidth, Math.min(360, innerWidth - 16)) + "px";
+      pop.show();
+      mark(typed && rows.length ? 0 : chosen);
+      if (rows[active]) rows[active].el.scrollIntoView({ block: "nearest" });
+    }
+    input.addEventListener("click", function () { if (!isOpen()) { input.select(); open(false); } });
+    input.addEventListener("input", function () { open(true); });
+    input.addEventListener("keydown", function (e) {
+      if (e.isComposing) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen()) return open(false);
+        if (!rows.length) return;
+        mark(e.key === "ArrowDown" ? (active + 1) % rows.length : (active <= 0 ? rows.length : active) - 1);
+        rows[active].el.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter" && isOpen() && rows[active]) {
+        e.preventDefault();
+        choose(rows[active].task);
+      }
+    });
+  });
+  return { set: set };
+})();
+
+// The running timer: click the time it started to change it.
+(function () {
+  var button = document.getElementById("startbtn"), form = document.getElementById("startform");
+  if (!button) return;
+  var input = form.elements.start, was = input.value;
+  function show(on) {
+    form.hidden = !on;
+    button.hidden = on;
+  }
+  function cancel() {
+    ClockworkTime.set(input, was);
+    show(false);
+    button.focus();
+  }
+  button.addEventListener("click", function () {
+    show(true);
+    input.focus();
+    input.select();
+    input.click(); // opens the time picker
+  });
+  document.getElementById("startcancel").addEventListener("click", cancel);
+  form.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented) cancel(); });
 })();
 
 // Live timer and gentle auto-refresh for the Today page.
@@ -53,7 +322,7 @@ var ClockworkFold = (function () {
   var loaded = Date.now();
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible" && Date.now() - loaded > 30000 &&
-        !document.querySelector("dialog[open]") && !(document.getElementById("workq") || {}).value) {
+        !document.querySelector("dialog[open], #startform:not([hidden])") && !(document.getElementById("workq") || {}).value) {
       location.reload();
     }
   });
@@ -61,19 +330,19 @@ var ClockworkFold = (function () {
   // Stop double submits while a request is in flight.
   document.addEventListener("submit", function (e) {
     var b = e.target.querySelector("button");
-    if (b) { setTimeout(function () { b.disabled = true; b.textContent = "…"; }, 0); }
+    if (b && !b.closest(".seg")) { setTimeout(function () { b.disabled = true; b.textContent = "…"; }, 0); }
   });
 })();
 
 // Starting or stopping the timer reloads the page, so ask first if that
 // would lose edits in Review.
 (function () {
-  var forms = document.querySelectorAll("#stoptimer, #workform, #resumeform");
+  var forms = document.querySelectorAll("#stoptimer, #startform, #workform, #resumeform");
   var edits = document.getElementById("reviewform"), changed = !!document.querySelector('form[action="/review/apply"]');
   if (edits) edits.addEventListener("input", function () { changed = true; });
   forms.forEach(function (form) {
     form.addEventListener("submit", function (e) {
-      if (changed && !confirm((form.id === "stoptimer" ? "Stop" : "Start") + " the timer? Your changes on this page haven't been applied and will be lost.")) {
+      if (changed && !confirm((form.id === "stoptimer" ? "Stop" : form.id === "startform" ? "Change" : "Start") + " the timer? Your changes on this page haven't been applied and will be lost.")) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -381,7 +650,7 @@ var ClockworkFold = (function () {
 })();
 
 // Tasks page: status and roadmap filters, search, grouping by roadmap
-// column, and expand / collapse all. Choices are remembered in this browser.
+// column, and the expand / collapse icons. Choices are remembered in this browser.
 (function () {
   var bar = document.getElementById("filters");
   var box = document.getElementById("groups");
@@ -499,7 +768,43 @@ var ClockworkFold = (function () {
       col.querySelector(".rmcount").textContent = plural(eps, "EP", "EPs") + " · " + plural(tasks, "task", "tasks");
     });
     nomatch.hidden = any;
+    drawFolds();
   }
+
+  // Expand and collapse work a level at a time when there are roadmap
+  // columns: collapse folds the EPs, then the columns; expand opens the
+  // columns, then the EPs. The icons say what a click will do.
+  var collapse = document.querySelector('#folds [data-fold="collapse"]'), expand = document.querySelector('#folds [data-fold="expand"]');
+  var COLLAPSE = collapse.querySelector("path").getAttribute("d"), EXPAND = expand.querySelector("path").getAttribute("d");
+  function columns() { return Array.prototype.slice.call(box.querySelectorAll("section.rmcol")); }
+  function shown(g) { return !g.hidden; }
+  function folded(g) { return g.classList.contains("folded"); }
+  function unfolded(g) { return !folded(g); }
+  function inside(col) { return Array.prototype.slice.call(col.querySelectorAll("section.group")); }
+  function say(b, text) {
+    b.disabled = !text;
+    if (text) { b.title = text; b.setAttribute("aria-label", text); }
+  }
+  // A search shows every match, folded or not, so folding waits.
+  function drawFolds() {
+    var off = document.body.classList.contains("searching");
+    var cols = columns().filter(shown), eps = groups.filter(shown);
+    say(collapse, off ? "" : eps.some(unfolded) ? "Collapse all EPs" : cols.some(unfolded) ? "Collapse all roadmap columns" : "");
+    say(expand, off ? "" : cols.some(folded) ? "Expand all roadmap columns" : eps.some(folded) ? "Expand all EPs" : "");
+    cols.forEach(function (c) {
+      var b = c.querySelector(".epfold"), close = closing(c), name = c.querySelector("h2").textContent;
+      say(b, off ? "" : (close ? "Collapse" : "Expand") + " the EPs in " + name);
+      b.querySelector("path").setAttribute("d", close ? COLLAPSE : EXPAND);
+    });
+  }
+  function closing(col) { return !folded(col) && inside(col).filter(shown).some(unfolded); }
+  document.addEventListener("clockwork:folded", drawFolds);
+  collapse.addEventListener("click", function () {
+    ClockworkFold.setAll(groups.filter(shown).some(unfolded) ? groups : columns(), true);
+  });
+  expand.addEventListener("click", function () {
+    ClockworkFold.setAll(columns().filter(shown).some(folded) ? columns() : groups, false);
+  });
 
   // Grouping by roadmap column wraps the EP boxes in a foldable section per
   // column, in the roadmap's order. Grouping by EP puts them back.
@@ -517,13 +822,24 @@ var ClockworkFold = (function () {
         sec.className = "rmcol collapsible";
         sec.id = "rm-" + slug;
         var head = document.createElement("header");
-        var fold = document.createElement("button");
-        fold.type = "button";
-        fold.className = "fold";
-        fold.setAttribute("aria-expanded", "true");
+        // The arrow folds the column; the icon beside it folds its EPs.
+        function foldButton(cls) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = cls;
+          b.setAttribute("aria-expanded", "true");
+          return b;
+        }
+        var arrow = foldButton("fold arrow"), fold = foldButton("fold");
+        arrow.setAttribute("aria-label", "Fold " + label);
         var chev = document.createElement("span");
         chev.className = "chev";
         chev.setAttribute("aria-hidden", "true");
+        arrow.appendChild(chev);
+        var eps = document.createElement("button");
+        eps.type = "button";
+        eps.className = "iconbtn epfold";
+        eps.appendChild(document.querySelector("#folds svg").cloneNode(true));
         var h = document.createElement("h2");
         var badge = document.createElement("span");
         badge.className = "roadmap r-" + slug;
@@ -531,24 +847,13 @@ var ClockworkFold = (function () {
         h.appendChild(badge);
         var count = document.createElement("span");
         count.className = "rmcount";
-        fold.appendChild(chev);
         fold.appendChild(h);
         fold.appendChild(count);
-        var links = document.createElement("span");
-        links.className = "rmlinks";
-        [["expand", "Expand EPs"], ["collapse", "Collapse EPs"]].forEach(function (p, i) {
-          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "link";
-          b.dataset.colfold = p[0];
-          b.textContent = p[1];
-          if (i) links.appendChild(document.createTextNode(" · "));
-          links.appendChild(b);
-        });
         var body = document.createElement("div");
         body.className = "rmbody";
+        head.appendChild(arrow);
+        head.appendChild(eps);
         head.appendChild(fold);
-        head.appendChild(links);
         sec.appendChild(head);
         sec.appendChild(body);
         cols[slug] = sec;
@@ -566,8 +871,6 @@ var ClockworkFold = (function () {
       viewbar.querySelectorAll("[data-groupby]").forEach(function (b) {
         b.setAttribute("aria-pressed", b.dataset.groupby === groupBy ? "true" : "false");
       });
-      var rm = viewbar.querySelector(".rmonly");
-      if (rm) rm.hidden = groupBy !== "roadmap";
     }
     apply();
   }
@@ -599,23 +902,14 @@ var ClockworkFold = (function () {
         regroup();
       });
     });
-    viewbar.querySelectorAll("[data-fold]").forEach(function (b) {
-      b.addEventListener("click", function () {
-        var cols = Array.prototype.slice.call(box.querySelectorAll("section.rmcol"));
-        if (b.dataset.fold === "expand") { ClockworkFold.setAll(cols.concat(groups), false); }
-        else if (b.dataset.fold === "collapse") { ClockworkFold.setAll(groups, true); ClockworkFold.setAll(cols, true); }
-        else { ClockworkFold.setAll(cols, false); ClockworkFold.setAll(groups, true); }
-      });
-    });
   }
   // Expand / collapse the EPs inside one roadmap column.
   box.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-colfold]");
+    var b = e.target.closest(".epfold");
     if (!b) return;
-    var col = b.closest("section.rmcol");
-    var inner = Array.prototype.slice.call(col.querySelectorAll("section.group"));
+    var col = b.closest("section.rmcol"), close = closing(col);
     ClockworkFold.setAll([col], false);
-    ClockworkFold.setAll(inner, b.dataset.colfold === "collapse");
+    ClockworkFold.setAll(inside(col), close);
   });
 
   regroup();
@@ -705,7 +999,7 @@ var ClockworkFold = (function () {
     try { sessionStorage.setItem(SKEY, JSON.stringify({ day: cal.dataset.day, top: scroll.scrollTop })); } catch (e) {}
   }
   document.addEventListener("submit", function (e) {
-    if (/\/(calendar\/(add|edit|move)|work\/start|new|stop)$/.test(e.target.action)) keepScroll();
+    if (/\/(calendar\/(add|edit|move)|work\/start|timer\/start|new|stop)$/.test(e.target.action)) keepScroll();
   });
   // Coming back with the Back button must not show times from before a change.
   window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
@@ -755,10 +1049,7 @@ var ClockworkFold = (function () {
     if (offered) open(offered);
   });
 
-  function clock(sec) {
-    var h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60;
-    return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
-  }
+  function clock(sec) { return ClockworkTime.text(Math.floor(sec / 60)); }
 
   // Dragging: the grips change when an entry started or ended, and the
   // middle moves it. Times snap to 5 minutes, or to a neighbour's edge.
@@ -865,9 +1156,9 @@ var ClockworkFold = (function () {
   var chosen = null; // the entry in the popup
   function fill(el) {
     fields.id.value = el.dataset.id;
-    fields.task.value = el.dataset.key;
-    fields.start.value = el.dataset.start;
-    fields.end.value = el.dataset.end;
+    ClockworkPick.set(fields.task, el.dataset.key);
+    ClockworkTime.set(fields.start, el.dataset.start);
+    ClockworkTime.set(fields.end, el.dataset.end);
   }
   function edit(el, keep) {
     var running = el.classList.contains("is-running");
@@ -888,8 +1179,8 @@ var ClockworkFold = (function () {
     editor.showModal();
   }
   function showLength() {
-    function minutes(v) { var p = v.split(":"); return p.length < 2 ? NaN : p[0] * 60 + Number(p[1]); }
-    var m = fields.end.disabled ? NaN : minutes(fields.end.value) - minutes(fields.start.value);
+    var from = ClockworkTime.parse(fields.start.value), to = ClockworkTime.parse(fields.end.value);
+    var m = from === null || to === null ? 0 : to - from;
     document.getElementById("caleditlen").textContent = fields.end.disabled ? "running" : m > 0 ? lengthText(m * 60) : "";
   }
   fields.start.addEventListener("input", showLength);
@@ -1029,8 +1320,8 @@ var ClockworkFold = (function () {
 
   function open(s) {
     if (s) {
-      form.elements.add_from.value = clock(s.from);
-      form.elements.add_to.value = clock(s.to);
+      ClockworkTime.set(form.elements.add_from, clock(s.from));
+      ClockworkTime.set(form.elements.add_to, clock(s.to));
     }
     dialog.showModal();
     form.elements.add_task.focus();

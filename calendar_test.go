@@ -109,7 +109,7 @@ func TestCalendarMoveUpdatesWorklogAndCanUndo(t *testing.T) {
 		t.Errorf("worklogs = %s", s)
 	}
 	body := get(t, h, "/calendar").Body.String()
-	if !strings.Contains(body, "Changed the 9:00 am entry on ENG-319 to 09:15–10:30") || !strings.Contains(body, `name="from" value="32400"><input type="hidden" name="to" value=""><button class="link">Undo`) {
+	if !strings.Contains(body, "Changed the 09:00 entry on ENG-319 to 09:15–10:30") || !strings.Contains(body, `name="from" value="32400"><input type="hidden" name="to" value=""><button class="link">Undo`) {
 		t.Errorf("page should offer Undo:\n%s", body)
 	}
 	post(t, h, "/calendar/move", url.Values{"day": {"2026-12-21"}, "id": {id(e1)}, "from": {"32400"}, "to": {""}}, here)

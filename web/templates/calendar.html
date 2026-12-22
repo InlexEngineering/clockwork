@@ -19,7 +19,7 @@
     <div class="calscroll" id="calscroll" tabindex="0" role="region" aria-label="Timeline">
       <div class="cal{{if .HasHours}} has-hours{{end}}" id="cal" data-day="{{.DayValue}}" {{if .IsToday}}data-now="{{.NowSec}}"{{end}}>
         {{if gt .WorkTo .WorkFrom}}<div class="calwork" id="calwork" data-from="{{.WorkFrom}}" data-to="{{.WorkTo}}" aria-hidden="true"></div>{{end}}
-        {{range .Hours}}<div class="calhour" data-sec="{{.}}" aria-hidden="true"><span>{{.}}:00</span></div>
+        {{range .Hours}}<div class="calhour" data-sec="{{.}}" aria-hidden="true"><span>{{hourtext .}}</span></div>
         {{end}}
         <div class="caltrack" id="caltrack">
           {{range .Blocks}}
@@ -60,11 +60,11 @@
     <form method="post" action="/calendar/add">
       <h2 id="caldialogtitle">Add time on {{.Day.Format "Mon 2 Jan"}}</h2>
       <input type="hidden" name="day" value="{{.DayValue}}">
-      <datalist id="tasks">{{range .Tasks}}<option value="{{.Key}}">{{.Key}} · {{.Summary}} ({{.Status}})</option>{{end}}</datalist>
-      <label>Task <input name="add_task" value="{{.Add.AddKey}}" list="tasks" placeholder="Search your tasks, e.g. ENG-319" autocomplete="off" required></label>
+      <datalist id="tasks">{{range .Tasks}}<option value="{{.Key}}" data-title="{{.Summary}}" data-status="{{.Status}}">{{.Summary}} ({{.Status}})</option>{{end}}</datalist>
+      <label>Task <input name="add_task" value="{{.Add.AddKey}}" list="tasks" data-pick="full" placeholder="Search your tasks by title or key" autocomplete="off" spellcheck="false" required></label>
       <div class="calspan">
-        <label>From <input type="time" name="add_from" value="{{.Add.AddFrom}}" required></label>
-        <label>To <input type="time" name="add_to" value="{{.Add.AddTo}}" required></label>
+        <label>From <input class="timebox" name="add_from" value="{{clockvalue .Add.AddFrom}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
+        <label>To <input class="timebox" name="add_to" value="{{clockvalue .Add.AddTo}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
       </div>
       {{with .AddProblem}}<p class="bad" role="alert">{{.}}</p>{{end}}
       <div class="calbuttons">
@@ -80,10 +80,10 @@
       <p class="hint" id="caleditwhat"></p>
       <input type="hidden" name="day" value="{{.DayValue}}">
       <input type="hidden" name="id" value="{{.Edit.ID}}">
-      <label>Task <input name="task" value="{{.Edit.Key}}" list="tasks" autocomplete="off" required></label>
+      <label>Task <input name="task" value="{{.Edit.Key}}" list="tasks" data-pick="full" autocomplete="off" spellcheck="false" required></label>
       <div class="calspan three">
-        <label>From <input type="time" name="start" value="{{.Edit.Start}}" required></label>
-        <label id="caleditend">To <input type="time" name="end" value="{{.Edit.End}}" required></label>
+        <label>From <input class="timebox" name="start" value="{{clockvalue .Edit.Start}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
+        <label id="caleditend">To <input class="timebox" name="end" value="{{clockvalue .Edit.End}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
         <output id="caleditlen" aria-label="Duration"></output>
       </div>
       {{with .Edit.Problem}}<p class="bad" role="alert">{{.}}</p>{{end}}

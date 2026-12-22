@@ -6,9 +6,9 @@
     {{$j := .JiraURL}}
     {{range .Actions}}
     <li>
-      {{if eq .Kind "update"}}{{if .Moved}}Move the {{.Entry.Start.Local.Format "3:04 pm"}} entry from {{.Entry.Key}} to <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{.Summary}}{{if .End.IsZero}}, starting at <strong>{{clock .Start}}</strong>{{else}}: <strong>{{clock .Start}}–{{clock .End}}</strong> ({{dur .Duration}}){{end}}
-        {{else}}Change the {{.Entry.Start.Local.Format "3:04 pm"}} entry on <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{if .End.IsZero}}to start at <strong>{{clock .Start}}</strong>{{else}}to <strong>{{clock .Start}}–{{clock .End}}</strong> ({{dur .Duration}}){{end}}{{end}}
-      {{else if eq .Kind "delete"}}Delete the {{.Entry.Start.Local.Format "3:04 pm"}} entry on <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> ({{dur (.Entry.Duration .Entry.End)}}){{if .Entry.WorklogID}} and its Jira worklog{{end}}
+      {{if eq .Kind "update"}}{{if .Moved}}Move the {{clock .Entry.Start}} entry from {{.Entry.Key}} to <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{.Summary}}{{if .End.IsZero}}, starting at <strong>{{clock .Start}}</strong>{{else}}: <strong>{{clock .Start}}–{{clock .End}}</strong> ({{dur .Duration}}){{end}}
+        {{else}}Change the {{clock .Entry.Start}} entry on <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{if .End.IsZero}}to start at <strong>{{clock .Start}}</strong>{{else}}to <strong>{{clock .Start}}–{{clock .End}}</strong> ({{dur .Duration}}){{end}}{{end}}
+      {{else if eq .Kind "delete"}}Delete the {{clock .Entry.Start}} entry on <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> ({{dur (.Entry.Duration .Entry.End)}}){{if .Entry.WorklogID}} and its Jira worklog{{end}}
       {{else if eq .Kind "add"}}Add <strong>{{clock .Start}}–{{clock .End}}</strong> ({{dur .Duration}}) on <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{.Summary}}
       {{else if eq .Kind "transition"}}Move <a href="{{call $j .Key}}" target="_blank" rel="noopener">{{.Key}}</a> {{.Summary}} from {{if .From}}{{.From}}{{else}}To Do{{end}} to <strong>{{.Status}}</strong>
       {{end}}
