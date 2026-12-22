@@ -58,31 +58,33 @@ type app struct {
 	// trayPoke asks the tray icon to refresh after the timer changes.
 	trayPoke chan struct{}
 
-	sendMu sync.Mutex // one worklog sender at a time
-	planMu sync.Mutex // one change to the week plan at a time
-	sync   syncState  // reading the user's time back from Jira
+	sendMu     sync.Mutex // one worklog sender at a time
+	planMu     sync.Mutex // one change to the week plan at a time
+	deliveryMu sync.Mutex // one read of the EPs' progress at a time
+	sync       syncState  // reading the user's time back from Jira
 
 	clock12 atomic.Bool // show times as 3:04 pm, not 15:04
 
-	mu        sync.Mutex
-	issues    []jira.Issue
-	issuesAt  time.Time
-	teamOpen  []jira.Issue // everyone's open tasks, for the assignee filter
-	teamAt    time.Time
-	roadmap   map[int]string // EP number -> roadmap column, nil until loaded
-	roadmapAt time.Time
-	eps       []jira.Issue // the EP ideas, for the "What are you working on?" box
-	epsAt     time.Time
-	epInfo    map[int]epInfoEntry // hover cards, by EP number
-	flash     flash
-	activity  activity
-	quick     quickEntry
-	team      *teamCache             // the Team screen's last read from Jira
-	reports   map[string]*reportData // what the Reports screen last read, by period
-	worked    map[string]time.Time   // when each task last had time logged, for quiet tasks
-	workedAt  time.Time
-	me        jira.WeekPlan         // who the user is in Jira, without tasks
-	plans     map[string]plansEntry // everyone's week plans, by the week's Monday
+	mu         sync.Mutex
+	issues     []jira.Issue
+	issuesAt   time.Time
+	teamOpen   []jira.Issue // everyone's open tasks, for the assignee filter
+	teamAt     time.Time
+	roadmap    map[int]string // EP number -> roadmap column, nil until loaded
+	roadmapAt  time.Time
+	eps        []jira.Issue // the EP ideas, for the "What are you working on?" box
+	epsAt      time.Time
+	epInfo     map[int]epInfoEntry   // hover cards, by EP number
+	deliveries map[int]deliveryEntry // delivery progress, by EP number
+	flash      flash
+	activity   activity
+	quick      quickEntry
+	team       *teamCache             // the Team screen's last read from Jira
+	reports    map[string]*reportData // what the Reports screen last read, by period
+	worked     map[string]time.Time   // when each task last had time logged, for quiet tasks
+	workedAt   time.Time
+	me         jira.WeekPlan         // who the user is in Jira, without tasks
+	plans      map[string]plansEntry // everyone's week plans, by the week's Monday
 }
 
 type jiraAPI interface {
@@ -97,6 +99,7 @@ type jiraAPI interface {
 	IssuesByKey(keys []string) ([]jira.Issue, error)
 	EPRoadmap() (map[int]string, error)
 	EPInfo(ep int) (jira.EPInfo, error)
+	Deliveries(eps []int) (map[int]jira.Delivery, error)
 	EPs() ([]jira.Issue, error)
 	EpicsForEP(ep int) ([]jira.Issue, error)
 	OpenChildren(epicKeys []string) ([]jira.Issue, error)
@@ -213,6 +216,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/move", a.handleCalendarMove)
 	mux.HandleFunc("GET /tasks", a.handleTasks)
 	mux.HandleFunc("GET /tasks/people", a.handleTasksPeople)
+	mux.HandleFunc("GET /tasks/progress", a.handleTasksProgress)
 	mux.HandleFunc("GET /tasks/week", a.handleWeek)
 	mux.HandleFunc("POST /tasks/week", a.handleWeekChange)
 	mux.HandleFunc("GET /tasks/week/find", a.handleWeekFind)
@@ -382,6 +386,10 @@ func (a *app) cachedIssues(jc config.Jira, force bool) ([]jira.Issue, error) {
 	a.issues, a.issuesAt = is, a.now()
 	if force {
 		a.teamOpen = nil // something changed, or Refresh was pressed
+		for ep, e := range a.deliveries {
+			e.at = time.Time{} // still shown until it is read again
+			a.deliveries[ep] = e
+		}
 	}
 	a.mu.Unlock()
 	return is, nil

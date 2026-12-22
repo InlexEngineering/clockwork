@@ -111,6 +111,10 @@ type rawIssue struct {
 				} `json:"issuetype"`
 			} `json:"fields"`
 		} `json:"parent"`
+		IssueLinks []struct {
+			Inward  *struct{ Key string } `json:"inwardIssue"`
+			Outward *struct{ Key string } `json:"outwardIssue"`
+		} `json:"issuelinks"`
 	} `json:"fields"`
 }
 
@@ -145,13 +149,26 @@ func (r rawIssue) issue() Issue {
 
 // Search runs a JQL query and returns every matching issue (up to max).
 func (c *Client) Search(jql string, max int) ([]Issue, error) {
+	raw, err := c.search(jql, max, "summary", "status", "issuetype", "project", "parent", "updated", "created", "assignee")
+	if err != nil {
+		return nil, err
+	}
 	var out []Issue
+	for _, r := range raw {
+		out = append(out, r.issue())
+	}
+	return out, nil
+}
+
+// search reads up to max issues matching jql, with only the named fields.
+func (c *Client) search(jql string, max int, fields ...string) ([]rawIssue, error) {
+	var out []rawIssue
 	token := ""
 	for len(out) < max {
 		req := map[string]any{
 			"jql":        jql,
 			"maxResults": min(100, max-len(out)),
-			"fields":     []string{"summary", "status", "issuetype", "project", "parent", "updated", "created", "assignee"},
+			"fields":     fields,
 		}
 		if token != "" {
 			req["nextPageToken"] = token
@@ -164,9 +181,7 @@ func (c *Client) Search(jql string, max int) ([]Issue, error) {
 		if err := c.do(http.MethodPost, "/rest/api/3/search/jql", req, &resp); err != nil {
 			return nil, err
 		}
-		for _, r := range resp.Issues {
-			out = append(out, r.issue())
-		}
+		out = append(out, resp.Issues...)
 		if resp.IsLast || resp.NextPageToken == "" || len(resp.Issues) == 0 {
 			break
 		}

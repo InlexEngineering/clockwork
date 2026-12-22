@@ -257,6 +257,12 @@ h1 .help { margin-left: 8px; }
 .epbar .todo { fill: var(--line); }
 .epbar .wip { fill: var(--accent); opacity: .45; }
 .epbar .done { fill: var(--run); }
+.epslot { flex: none; width: 124px; }
+.epprog { display: flex; align-items: center; gap: 8px; }
+.epprog .epbar { flex: 1; min-width: 0; margin: 0; }
+.epprog .n { min-width: 46px; color: var(--muted); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+#groups .gtime { min-width: 54px; text-align: right; }
+@media (max-width: 640px) { .epslot { width: 48px; } .epprog .n { display: none; } }
 .epepics { list-style: none; margin: 0 0 8px; padding: 0; }
 .epepics li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 2px 0; }
 .epepics .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

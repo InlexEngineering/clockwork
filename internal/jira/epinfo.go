@@ -7,34 +7,19 @@ import (
 	"strings"
 )
 
-// EPInfo is what the Today page's hover card shows about an Engineering
-// Project: the EP idea itself and how far its delivery epics have got.
+// EPInfo is what the hover card on Tasks shows about an Engineering Project's
+// EP idea.
 type EPInfo struct {
 	Key         string // "EP-82"
 	Summary     string
 	Status      string
 	Description string // plain text, shortened
-	Epics       []DeliveryEpic
-	// Totals across all delivery epics' children.
-	Done, InProgress, ToDo int
 }
-
-// Total is the number of child issues across all delivery epics.
-func (e EPInfo) Total() int { return e.Done + e.InProgress + e.ToDo }
-
-// DeliveryEpic is one delivery epic of an EP with its children's progress.
-type DeliveryEpic struct {
-	Key, Summary, Status   string
-	Done, InProgress, ToDo int
-}
-
-// Total is the number of the epic's child issues.
-func (d DeliveryEpic) Total() int { return d.Done + d.InProgress + d.ToDo }
 
 // descriptionLimit is how much of an EP's description the card shows.
 const descriptionLimit = 600
 
-// EPInfo reads EP-n (read only) and the progress of its delivery epics.
+// EPInfo reads EP-n (read only). Its delivery progress is in Deliveries.
 func (c *Client) EPInfo(ep int) (EPInfo, error) {
 	key := fmt.Sprintf("%s-%d", ProtectedProject, ep)
 	info := EPInfo{Key: key}
@@ -53,55 +38,7 @@ func (c *Client) EPInfo(ep int) (EPInfo, error) {
 	info.Summary = raw.Fields.Summary
 	info.Status = raw.Fields.Status.Name
 	info.Description = shorten(ADFText(raw.Fields.Description), descriptionLimit)
-
-	epics, err := c.deliveryEpics(ep)
-	if err != nil {
-		return info, err
-	}
-	if len(epics) == 0 {
-		return info, nil
-	}
-	keys := make([]string, len(epics))
-	idx := map[string]int{}
-	for i, e := range epics {
-		keys[i] = e.Key
-		idx[e.Key] = i
-		info.Epics = append(info.Epics, DeliveryEpic{Key: e.Key, Summary: e.Summary, Status: e.Status})
-	}
-	children, err := c.Search("parent in ("+strings.Join(keys, ",")+")", 1000)
-	if err != nil {
-		return info, err
-	}
-	for _, ch := range children {
-		i, ok := idx[ch.ParentKey]
-		if !ok {
-			continue
-		}
-		d := &info.Epics[i]
-		switch ch.StatusCategory {
-		case "done":
-			d.Done++
-			info.Done++
-		case "indeterminate":
-			d.InProgress++
-			info.InProgress++
-		default:
-			d.ToDo++
-			info.ToDo++
-		}
-	}
 	return info, nil
-}
-
-// deliveryEpics finds every delivery epic of an EP, open or done: epics
-// outside project EP titled "EP-n…"/"EPn…" or linked to the EP-n idea.
-func (c *Client) deliveryEpics(ep int) ([]Issue, error) {
-	base := fmt.Sprintf(`project != %s AND issuetype = Epic AND (summary ~ "\"EP-%d\"" OR summary ~ "\"EP%d\""`, ProtectedProject, ep, ep)
-	is, err := c.Search(fmt.Sprintf(`%s OR issue in linkedIssues("%s-%d")) ORDER BY key`, base, ProtectedProject, ep), 50)
-	if err != nil {
-		is, err = c.Search(base+") ORDER BY key", 50)
-	}
-	return is, err
 }
 
 // ADFText turns an Atlassian Document Format value into plain text, with

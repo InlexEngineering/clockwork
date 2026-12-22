@@ -96,6 +96,7 @@ func (a *app) quietScreen(jc config.Jira, issues []jira.Issue, days int) (stale.
 // --- Tasks: the board ---------------------------------------------------------
 
 type tasksPage struct {
+	Progress  map[int]jira.Delivery // by EP number, what is known without asking Jira
 	Version   string
 	Screen    today.Screen
 	Flash     flash
@@ -152,7 +153,11 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 	page.Screen = today.Build(issues, entries, now)
 	page.Roadmaps = today.ApplyRoadmap(&page.Screen, a.cachedRoadmap(jc, false))
 	seen := map[string]bool{}
+	var eps []int
 	for _, g := range page.Screen.Groups {
+		if g.EP != 0 {
+			eps = append(eps, g.EP)
+		}
 		if len(g.Tasks) == 0 {
 			page.HasEmpty = true
 		}
@@ -167,6 +172,7 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	today.SortStatuses(page.Statuses)
+	page.Progress = a.knownDeliveries(eps)
 	if page.JiraError == "" {
 		if q, _, err := a.quietScreen(jc, mine, stale.DefaultDays); err == nil {
 			page.Quiet = len(q.Items)

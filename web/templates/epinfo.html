@@ -11,11 +11,7 @@
   <div class="epdelivery">
     <div class="eplabel">Delivery{{if .Total}}: {{.Done}} of {{.Total}} done{{if .InProgress}}, {{.InProgress}} in progress{{end}}{{end}}</div>
     {{if .Total}}
-    <svg class="epbar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{.DonePct}}% done">
-      <rect class="todo" x="0" y="0" width="100" height="6" rx="3"></rect>
-      <rect class="wip" x="0" y="0" width="{{add .DonePct .WIPPct}}" height="6" rx="3"></rect>
-      <rect class="done" x="0" y="0" width="{{.DonePct}}" height="6" rx="3"></rect>
-    </svg>
+    {{template "epbar" .Progress}}
     {{end}}
     <ul class="epepics">
       {{$url := .URL}}
@@ -28,3 +24,14 @@
   <a class="epopen" href="{{call .URL .Key}}" target="_blank" rel="noopener">Open {{.Key}} in Jira ↗</a>
 </div>
 {{end}}
+
+{{define "epbar"}}<svg class="epbar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{.DonePct}}% done">
+      <rect class="todo" x="0" y="0" width="100" height="6" rx="3"></rect>
+      <rect class="wip" x="0" y="0" width="{{.StartedPct}}" height="6" rx="3"></rect>
+      <rect class="done" x="0" y="0" width="{{.DonePct}}" height="6" rx="3"></rect>
+    </svg>{{end}}
+
+{{/* The bar on an EP's heading in Tasks, and all of them for /tasks/progress. */}}
+{{define "epheadbar"}}{{if .Total}}<span class="epprog" title="Delivery: {{.Done}} of {{.Total}} tasks done{{if .InProgress}}, {{.InProgress}} in progress{{end}}">{{template "epbar" .Progress}}<span class="n">{{.Done}}/{{.Total}}</span></span>{{end}}{{end}}
+
+{{define "epbars"}}{{range $ep, $d := .}}<span data-epbar="{{$ep}}">{{template "epheadbar" $d}}</span>{{end}}{{end}}

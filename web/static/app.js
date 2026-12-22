@@ -1577,7 +1577,26 @@ var ClockworkPick = (function () {
   });
 })();
 
-// EP hover card on Today: hovering (or focusing) an EP's "Jira" link shows
+// Tasks: the progress bars on the EP headings. The page shows the last known
+// ones; this brings them up to date from Jira without holding the page up.
+(function () {
+  var slots = document.querySelectorAll("#groups [data-epbar]");
+  if (!slots.length) return;
+  var q = new URLSearchParams();
+  slots.forEach(function (s) { q.append("ep", s.dataset.epbar); });
+  fetch("/tasks/progress?" + q, { cache: "no-store" }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  }).then(function (html) {
+    var fresh = new DOMParser().parseFromString(html, "text/html");
+    slots.forEach(function (s) {
+      var bar = fresh.querySelector('[data-epbar="' + s.dataset.epbar + '"]');
+      if (bar) s.innerHTML = bar.innerHTML;
+    });
+  }).catch(function () {}); // keep the last known bars
+})();
+
+// EP hover card on Tasks: hovering (or focusing) an EP's "Jira" link shows
 // the EP's description and its delivery epics' progress, read from Jira.
 (function () {
   var links = document.querySelectorAll("a.jlink[data-ep]");
