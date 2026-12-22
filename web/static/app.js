@@ -327,6 +327,35 @@ var ClockworkPick = (function () {
     }
   });
 
+  // Catch up when the timer changes somewhere else (the tray icon, another
+  // window), and go to Today when there is a new question about time away.
+  // Something half typed is left alone until it is finished.
+  var known = document.documentElement.dataset.timer, leaving = false, edited = false, asking = false;
+  window.addEventListener("beforeunload", function () { leaving = true; });
+  window.addEventListener("pageshow", function () { leaving = false; });
+  document.addEventListener("input", function (e) { if (e.target.form) edited = true; });
+  function busy() {
+    var at = document.activeElement;
+    return leaving || edited || (document.hasFocus() && at && at.matches("input, textarea") && at.value) ||
+      (document.getElementById("workq") || {}).value ||
+      document.querySelector('dialog[open], #startform:not([hidden]), form[action="/review/apply"]');
+  }
+  function catchUp() {
+    if (asking || busy()) return;
+    asking = true;
+    fetch("/state", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : known; }).then(function (s) {
+      asking = false;
+      if (s === known || busy()) return;
+      var away = s.split("|")[1];
+      if (away && away !== known.split("|")[1]) location.href = "/";
+      // These pages answer a form, so loading them again would send it again.
+      else if (!/^\/(review\/|update|quit|setup)/.test(location.pathname)) location.reload();
+    }).catch(function () { asking = false; }); // Clockwork isn't running
+  }
+  setInterval(catchUp, 3000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") catchUp(); });
+  window.addEventListener("focus", catchUp);
+
   // Stop double submits while a request is in flight.
   document.addEventListener("submit", function (e) {
     var b = e.target.querySelector("button");

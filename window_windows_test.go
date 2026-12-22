@@ -55,6 +55,57 @@ func TestCloseWindowsClosesOnlyClockworksBrowserWindows(t *testing.T) {
 	}
 }
 
+func TestShowWindowReusesTheOpenWindow(t *testing.T) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := browsers
+	defer func() { browsers = old }()
+	browsers = []string{strings.ToLower(filepath.Base(self))}
+
+	if showWindow() {
+		t.Fatal("found a window before there was one")
+	}
+	closed := browserWindow(t, closedTitle)
+	show(closed, swShow)
+	if showWindow() {
+		t.Error("brought up the page left by an earlier Quit")
+	}
+	pumpMessages()
+	if isWindow(closed) {
+		t.Error("the page left by an earlier Quit is still open")
+	}
+
+	page := browserWindow(t, "Calendar · Clockwork")
+	show(page, swMinimize)
+	if !showWindow() {
+		t.Fatal("didn't find the open window")
+	}
+	pumpMessages()
+	if r, _, _ := procIsIconic.Call(uintptr(page)); r != 0 {
+		t.Error("the window is still minimised")
+	}
+
+	browsers = []string{"msedge.exe"}
+	if showWindow() {
+		t.Error("brought up another app's window")
+	}
+}
+
+const (
+	swShow     = 5
+	swMinimize = 6
+)
+
+func show(h windows.HWND, how uintptr) {
+	user32.NewProc("ShowWindow").Call(uintptr(h), how)
+	pumpMessages()
+}
+
 // browserWindow makes a window with the class Edge and Chrome use.
 func browserWindow(t *testing.T, title string) windows.HWND {
 	t.Helper()
