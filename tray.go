@@ -77,6 +77,7 @@ func (a *app) trayView() trayView {
 
 // trayStop stops the running timer from the tray menu.
 func (a *app) trayStop() {
+	a.userHere()
 	stopped, err := a.store.Stop(a.now())
 	switch {
 	case err != nil:
@@ -92,6 +93,7 @@ func (a *app) trayStop() {
 // isn't (closed since, or Jira can't be reached) still gets the timer, but
 // its status is left alone.
 func (a *app) trayStart(t trayTask) {
+	a.userHere()
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
 		a.setFlash("error", "Set up Jira first.")

@@ -599,3 +599,7 @@ input.timebox { font-variant-numeric: tabular-nums; }
 .rmcol > header { gap: 4px; }
 .rmcol > header .epfold { padding: 4px; margin-right: 4px; border-color: transparent; background: none; }
 .rmcol > header .epfold:hover { border-color: var(--line); color: var(--text); }
+
+/* Offer to notice time away */
+.flash.update[hidden] { display: none; }
+.awaybuttons { white-space: nowrap; display: flex; align-items: center; gap: 10px; flex: none; }

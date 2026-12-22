@@ -168,6 +168,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /work/start", a.handleWorkStart)
 	mux.HandleFunc("POST /stop", a.handleStop)
 	mux.HandleFunc("POST /away", a.handleAway)
+	mux.HandleFunc("POST /activity", a.handleActivity)
 	mux.HandleFunc("POST /send", a.handleSend)
 	mux.HandleFunc("POST /new", a.handleNew)
 	mux.HandleFunc("POST /refresh", a.handleRefresh)
@@ -227,6 +228,9 @@ func (a *app) guard(next http.Handler) http.Handler {
 			if err != nil || !allowed[u.Host] {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
+			}
+			if r.URL.Path != "/activity" {
+				a.userHere()
 			}
 		}
 		w.Header().Set("X-Frame-Options", "DENY")

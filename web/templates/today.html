@@ -10,6 +10,10 @@
     <form method="post" action="/update" class="inline"><button class="start">Update now</button></form>
   </div>
   {{end}}
+  <div class="flash update" id="awayoffer" hidden>
+    <span>Clockwork can ask what to do with the time when you walk away with a timer running. Your browser will ask you to allow it.</span>
+    <span class="awaybuttons"><button type="button" class="start" id="awayon">Turn on</button> <button type="button" class="link" id="awaylater">No thanks</button></span>
+  </div>
   {{range .Away}}
   <section class="away" id="away-{{.ID}}" role="alert">
     <div class="what">
