@@ -1,0 +1,122 @@
+{{define "reports.html"}}{{template "head" "Reports"}}
+{{template "nav" "team"}}
+<main>
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{$p := .}}
+  <div class="rephead">
+    {{template "teamtabs" "reports"}}
+    <nav class="seg tabs2" aria-label="Report">
+      <a href="{{.Link "view" "" "person" "" "project" ""}}"{{if not .Projects}} aria-current="page"{{end}}>Departments</a>
+      <a href="{{.Link "view" "projects"}}"{{if .Projects}} aria-current="page"{{end}}>Projects</a>
+    </nav>
+  </div>
+  <div class="wkhead">
+    <a class="calnav" href="{{.Prev}}" title="Earlier" aria-label="Earlier">‹</a>
+    <h1>{{.Period.Title}}</h1>
+    {{with .Next}}<a class="calnav" href="{{.}}" title="Later" aria-label="Later">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
+    {{template "help" "Where the team's time went, from everyone's Jira worklogs and any time added from Toggl. Leave isn't shown or counted. Everyone in the team sees the same numbers. Jira is re-read every 10 minutes, or when you press Refresh."}}
+    <div class="r repright">
+      <nav class="seg tabs2" aria-label="Period">
+        {{range $n := periods}}<a href="{{$p.PeriodLink $n.ID}}"{{if eq $p.Period.Kind $n.ID}} aria-current="page"{{end}}>{{$n.Title}}</a>{{end}}
+      </nav>
+      <a class="repbtn" href="{{.CSV}}" download>Export CSV</a>
+      <a class="repbtn" href="{{.Link "fresh" "1"}}" title="Read everyone's time from Jira again">Refresh</a>
+    </div>
+  </div>
+
+  {{if or .Projects (eq .Period.Kind "custom")}}
+  <form class="repfilters" method="get" action="/team/reports" data-autosubmit>
+    <input type="hidden" name="period" value="{{.Period.Kind}}">
+    {{if .Projects}}<input type="hidden" name="view" value="projects">{{end}}
+    {{if eq .Period.Kind "custom"}}
+    <label>From <input type="month" name="from" value="{{.Period.From.Format "2006-01"}}" required></label>
+    <label>To <input type="month" name="to" value="{{.Period.Last.Format "2006-01"}}" required></label>
+    {{else}}<input type="hidden" name="at" value="{{.Period.From.Format "2006-01"}}">{{end}}
+    {{if .Projects}}{{with .Proj}}
+    <label>Person <select name="person"><option value="">Everyone</option>{{$sel := .Person}}{{range .Persons}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+    <label class="grow">Project <select name="project"><option value="">All projects</option>{{$sel := .Project}}{{range .Projects}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+    {{end}}{{if or .Proj.Person .Proj.Project}}<a href="{{.Link "person" "" "project" ""}}">Clear</a>{{end}}{{end}}
+  </form>
+  {{end}}
+
+  {{if .JiraError}}<div class="flash error">Couldn't read the team's time from Jira: {{.JiraError}}</div>
+  {{else if .Projects}}{{template "repprojects" .}}
+  {{else}}{{template "repdepts" .}}{{end}}
+
+  {{if not .JiraError}}{{template "reptoggl" .}}{{end}}
+</main>
+{{template "foot"}}{{end}}
+
+{{define "repdepts"}}{{$d := .Dept}}
+  {{if $d.Lines}}
+  <section class="card">
+    <h2>{{if $d.Top}}{{$d.Top}} got the most support{{else}}Support by department{{end}}</h2>
+    <p class="hint">{{hours $d.Total}} of support, from the "Support" tasks in General.</p>
+    <table class="reptable">
+      <thead><tr><th scope="col">Department</th><th scope="col" class="barcol"><span class="sr">Bar</span></th><th scope="col">Hours</th><th scope="col">Share</th></tr></thead>
+      <tbody>{{range $d.Lines}}<tr><th scope="row">{{.Title}}</th><td class="barcol"><svg class="rbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="k-ep" width="{{printf "%.1f" .Width}}" height="10"></rect></svg></td><td class="tot">{{hours .Total}}</td><td>{{share .Share .Total}}</td></tr>{{end}}</tbody>
+    </table>
+  </section>
+  {{if gt (len .Months) 1}}
+  <section class="card">
+    <div class="tablewrap">
+    <table class="heat">
+      <thead><tr><th scope="col">Hours by month</th>{{range .Months}}<th scope="col" title="{{.Format "January 2006"}}">{{.Format "Jan"}}</th>{{end}}</tr></thead>
+      <tbody>{{range $d.Lines}}<tr><th scope="row">{{.Title}}</th>{{range .Months}}<td class="h{{.Level}}">{{if .Total}}{{hoursnum .Total}}{{else}}–{{end}}</td>{{end}}</tr>{{end}}</tbody>
+    </table>
+    </div>
+  </section>
+  {{end}}
+  {{else}}<p class="empty">No support time in {{.Period.Title}}. It comes from the "Support" tasks in General.</p>{{end}}
+{{end}}
+
+{{define "repprojects"}}{{$r := .Proj}}{{$p := .}}
+  {{if $r.Lines}}
+  <section class="card">
+    <div class="charthead">
+      <h2>{{hours $r.Total}}{{if $r.Project}} <span class="muted">on {{$r.Title}}</span>{{end}}</h2>
+      {{if gt (len $r.Kinds) 1}}<div class="legend">{{range $r.Kinds}}<span><svg class="key-sw" viewBox="0 0 10 10" aria-hidden="true"><rect class="k-{{.}}" width="10" height="10" rx="2"></rect></svg>{{.Label}}</span>{{end}}</div>{{end}}
+    </div>
+    {{with $r.Chart}}{{if .Columns}}
+    <svg class="repchart" viewBox="0 0 726 148" role="img" aria-label="Hours for each month in {{$p.Period.Title}}">
+      {{range $i, $g := .Lines}}<line class="{{if $i}}grid{{else}}base{{end}}" x1="34" x2="714" y1="{{printf "%.1f" .Y}}" y2="{{printf "%.1f" .Y}}"></line><text class="axis" x="28" y="{{printf "%.1f" .Y}}" dy="4" text-anchor="end">{{.Label}}</text>{{end}}
+      {{range .Columns}}{{$c := .}}<g><title>{{.Month.Format "January 2006"}}: {{hours .Total}}{{range .Parts}}
+{{.Kind.Label}}: {{hours .Total}}{{end}}</title><rect class="hit" x="{{printf "%.1f" .X}}" y="8" width="{{printf "%.1f" .Width}}" height="116"></rect>{{range .Parts}}<rect class="k-{{.Kind}}" x="{{printf "%.1f" $c.X}}" y="{{printf "%.1f" .Y}}" width="{{printf "%.1f" $c.Width}}" height="{{printf "%.1f" .Height}}"></rect>{{end}}</g>
+      <text class="axis" x="{{printf "%.1f" .Mid}}" y="142" text-anchor="middle">{{.Label}}</text>{{end}}
+    </svg>
+    {{end}}{{end}}
+  </section>
+  {{if not $r.OnlyToggl}}
+  <section class="card">
+    {{if $r.Project}}<h2>What it went on</h2>{{end}}
+    {{template "replines" (replines $p $r.Lines (not $r.Project) "")}}
+  </section>
+  {{end}}
+  {{if $r.People}}
+  <section class="card">
+    <h2>Who worked on it</h2>
+    {{template "replines" (replines $p $r.People false "person")}}
+  </section>
+  {{end}}
+  {{else}}<p class="empty">No time to show for {{.Period.Title}}{{if or $r.Person $r.Project}} with these filters{{end}}.</p>{{end}}
+{{end}}
+
+{{define "replines"}}{{$l := .}}
+    <table class="reptable projects"><tbody>{{range .Page.Few .Lines}}{{template "repline" (repline $l .)}}{{end}}</tbody></table>
+    {{with .Page.More .Lines}}<details class="repmore"><summary>{{len .}} more</summary>
+    <table class="reptable projects"><tbody>{{range .}}{{template "repline" (repline $l .)}}{{end}}</tbody></table></details>{{end}}
+{{end}}
+
+{{define "repline"}}<tr><th scope="row" title="{{.Line.Title}}">{{if .Href}}<a href="{{.Href}}">{{.Line.Title}}</a>{{else}}{{if .Line.Key}}<a class="key" href="{{call .Page.JiraURL .Line.Key}}" target="_blank" rel="noopener">{{.Line.Key}}</a> {{end}}{{.Line.Title}}{{end}}</th><td class="barcol"><svg class="rbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="k-{{.Line.Kind}}" width="{{printf "%.1f" .Line.Width}}" height="10"></rect></svg></td><td class="tot">{{hours .Line.Total}}</td><td>{{share .Line.Share .Line.Total}}</td></tr>{{end}}
+
+{{define "reptoggl"}}
+  {{range .History}}<div class="hint reptoggl">{{.Year}} includes Toggl time up to {{longday .Through}}, added by {{.SavedBy}}.
+    <form method="post" action="/team/reports/toggl/remove" class="inline" data-confirm="Remove the Toggl time for {{.Year}} for everyone? You can add it again from the export."><input type="hidden" name="year" value="{{.Year}}"><button class="link">Remove</button></form></div>{{end}}
+  <details class="reptoggl">
+    <summary>Add time from Toggl</summary>
+    <form method="post" action="/team/reports/toggl" enctype="multipart/form-data">
+      <p class="hint">In Toggl, open Reports, then Detailed, pick a whole year for the whole team, and export it as CSV. Clockwork keeps the hours per person, project and month in Jira, where the whole team's Clockwork shows them. Leave, descriptions and emails aren't kept. Days a person already has time in Jira are skipped. Adding a year again replaces it.</p>
+      <input type="file" name="file" accept=".csv,text/csv" aria-label="Toggl export" required> <button class="plain">Add</button>
+    </form>
+  </details>
+{{end}}

@@ -2,6 +2,7 @@ package jira
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -60,5 +61,44 @@ func TestWeekPlans(t *testing.T) {
 	}
 	if err := c.SaveWeekPlan(week, WeekPlan{Name: "Nobody"}); err == nil {
 		t.Error("a plan without an account must not be saved")
+	}
+}
+
+func TestHistory(t *testing.T) {
+	var saved string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/api/3/issue/GEN-1/properties/clockwork.toggl.2026" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		switch {
+		case r.Method == http.MethodPut:
+			b, _ := io.ReadAll(r.Body)
+			saved = string(b)
+		case saved == "":
+			w.WriteHeader(http.StatusNotFound)
+		case r.Method == http.MethodDelete:
+			saved = ""
+		default:
+			fmt.Fprintf(w, `{"key":"x","value":%s}`, saved)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "a@b.c", "x")
+	if h, err := c.History(2026); h != nil || err != nil {
+		t.Errorf("no history yet: %v, %v", h, err)
+	}
+	if err := c.SaveHistory(History{Year: 2026, People: []string{"Sam"}, Projects: []string{"Admin"}, Rows: [][4]int{{0, 0, 3, 90}}}); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := c.History(2026); err != nil || h == nil || h.Rows[0][3] != 90 {
+		t.Errorf("history = %+v, %v", h, err)
+	}
+	if err := c.SaveHistory(History{Year: 2026, People: []string{strings.Repeat("x", maxProperty)}}); err == nil {
+		t.Error("too much for Jira should be refused")
+	}
+	for range 2 {
+		if err := c.DeleteHistory(2026); err != nil {
+			t.Error(err)
+		}
 	}
 }

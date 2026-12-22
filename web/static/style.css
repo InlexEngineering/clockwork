@@ -1,6 +1,6 @@
 :root {
   --bg: #f6f7f9; --card: #fff; --text: #1d2330; --muted: #677086; --line: #e3e6eb;
-  --series-1: #257de0; --series-2: #f47230;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-none: #8a93a6;
   --accent: #1f6feb; --accent-dark: #1858c4; --run: #14804a; --run-bg: #e8f6ee;
   --warn: #9a6700; --err: #b42318; --err-bg: #fdecea; --ok-bg: #e8f6ee;
   --badge: #eef0f3; --now-bg: #e8f6ee; --closing-bg: #fff4e0; --next-bg: #e7f0fd; --info-bg: #e7f0fd; --shadow: 0 8px 28px rgba(20,30,50,.16);
@@ -13,7 +13,7 @@
     --accent: #4c8dff; --accent-dark: #6ea2ff; --run: #3fbf7f; --run-bg: #16271f;
     --warn: #d4a72c; --err: #ff7b72; --err-bg: #2d1717; --ok-bg: #16271f;
     --badge: #262b34; --now-bg: #16271f; --closing-bg: #2e2612; --next-bg: #182437; --info-bg: #182437; --shadow: 0 8px 28px rgba(0,0,0,.5);
-    --series-1: #338ced; --series-2: #e76624;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-none: #8a93a6;
     color-scheme: dark;
   }
 }
@@ -22,7 +22,7 @@
     --accent: #4c8dff; --accent-dark: #6ea2ff; --run: #3fbf7f; --run-bg: #16271f;
     --warn: #d4a72c; --err: #ff7b72; --err-bg: #2d1717; --ok-bg: #16271f;
     --badge: #262b34; --now-bg: #16271f; --closing-bg: #2e2612; --next-bg: #182437; --info-bg: #182437; --shadow: 0 8px 28px rgba(0,0,0,.5);
-    --series-1: #338ced; --series-2: #e76624;
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-none: #8a93a6;
     color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -627,3 +627,53 @@ input.timebox { font-variant-numeric: tabular-nums; }
 /* What to do with idle time */
 .away .choices { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
 .away button.start { width: auto; }
+
+/* Team: Reports */
+.rephead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.rephead .tabs2, .repright .tabs2 { flex: none; }
+.repright { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.repright .tabs2 { margin: 0; }
+.repright .tabs2 a { padding: 4px 11px; font-size: 13px; }
+.repbtn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); text-decoration: none; white-space: nowrap; }
+.repbtn:hover { border-color: var(--accent); }
+.repfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0; color: var(--muted); font-size: 13px; }
+.repfilters label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.repfilters select, .repfilters input { font-size: 14px; padding: 4px 8px; background: var(--card); min-width: 0; }
+.k-ep { fill: var(--series-1); } .k-general { fill: var(--series-2); } .k-support { fill: var(--series-3); } .k-none { fill: var(--series-none); }
+.card > .hint:has(+ .reptable) { margin: -4px 0 8px; }
+.reptable { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.reptable th, .reptable td { padding: 5px 4px; text-align: right; color: var(--muted); font-weight: 400; width: 64px; border-top: 1px solid var(--line); }
+.reptable tr:first-child > * { border-top: 0; }
+.reptable tbody tr:first-child > * { border-top: 1px solid var(--line); }
+.reptable.projects tbody tr:first-child > * { border-top: 0; }
+.reptable thead th { font-size: 13px; }
+.reptable .tot { width: 76px; color: var(--text); font-weight: 600; }
+.reptable th:first-child { width: 120px; text-align: left; }
+.reptable tbody th { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reptable tbody th a:not(.key) { color: inherit; text-decoration: none; }
+.reptable tbody th a:not(.key):hover { text-decoration: underline; }
+.reptable.projects th:first-child { width: 42%; }
+.reptable th.barcol, .reptable td.barcol { width: auto; }
+.rbar { display: block; width: 100%; height: 14px; }
+.heat { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.heat th, .heat td { padding: 5px 6px; text-align: right; font-weight: 400; border-top: 1px solid var(--line); }
+.heat thead th { color: var(--muted); border-top: 0; }
+.heat th:first-child { text-align: left; white-space: nowrap; }
+.heat tbody th { font-weight: 500; }
+.heat .h0 { color: var(--muted); }
+.heat .h1 { background: color-mix(in srgb, var(--series-1) 12%, var(--card)); }
+.heat .h2 { background: color-mix(in srgb, var(--series-1) 28%, var(--card)); }
+.heat .h3 { background: color-mix(in srgb, var(--series-1) 46%, var(--card)); }
+.heat .h4 { background: color-mix(in srgb, var(--series-1) 64%, var(--card)); }
+.legend { flex-wrap: wrap; }
+.key-sw { width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+.repchart { display: block; width: 100%; height: auto; margin-top: 4px; }
+.repchart .grid { stroke: var(--line); }
+.repchart .base { stroke: var(--muted); opacity: .6; }
+.repchart .axis { fill: var(--muted); font-size: 11.5px; }
+.repchart .hit { fill: transparent; }
+.repchart g:hover rect:not(.hit) { opacity: .8; }
+.repmore { margin: 4px 0 0; }
+.repmore summary, details.reptoggl summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+.reptoggl { margin: 8px 2px; }
+@media (max-width: 700px) { .heat th, .heat td { padding: 5px 4px; } .heat { font-size: 12px; } }

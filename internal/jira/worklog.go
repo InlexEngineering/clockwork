@@ -167,6 +167,16 @@ type Worklog struct {
 	Duration      time.Duration
 }
 
+// Leave reports whether the time is leave, from the General space's Leave
+// task. Pages the whole team sees leave it out.
+func (w Worklog) Leave() bool {
+	if w.ProjectKey != GeneralProject && w.ParentKey != GeneralEpic {
+		return false
+	}
+	s := strings.ToLower(w.Summary)
+	return strings.Contains(s, "leave") || strings.Contains(s, "holiday")
+}
+
 type rawTeamWorklog struct {
 	Author struct {
 		DisplayName string `json:"displayName"`
@@ -181,7 +191,7 @@ func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
 	jql := fmt.Sprintf(`worklogDate >= "%s" AND worklogDate < "%s"`, from.Format("2006-01-02"), to.Format("2006-01-02"))
 	var out []Worklog
 	token := ""
-	for page := 0; page < 20; page++ {
+	for page := 0; page < 100; page++ {
 		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "summary", "project", "parent"}}
 		if token != "" {
 			req["nextPageToken"] = token

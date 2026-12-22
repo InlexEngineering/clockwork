@@ -1,6 +1,6 @@
 // Package team builds the Team screen: where the team's logged time went in
 // a week, by person, by Engineering Project (EP) and by task, from everyone's
-// Jira worklogs.
+// Jira worklogs. Leave isn't shown.
 package team
 
 import (
@@ -72,6 +72,9 @@ func Build(ws []jira.Worklog, weekStart time.Time) Report {
 	tasks := map[string]*Task{}
 	taskPeople := map[string]map[string]time.Duration{}
 	for _, w := range ws {
+		if w.Leave() {
+			continue // everyone sees this page, and leave is private
+		}
 		day := -1
 		st := w.Started.In(weekStart.Location())
 		for i, d := range r.Days {

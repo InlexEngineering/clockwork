@@ -65,3 +65,17 @@ func TestBuildSideKeepsListsShort(t *testing.T) {
 		t.Errorf("general = %v, open = %d", s.General, s.Open)
 	}
 }
+
+func TestGeneralOrder(t *testing.T) {
+	var is []jira.Issue
+	for _, s := range [][2]string{{"GEN-10", "Support: Production"}, {"GEN-5", "Support: Other"}, {"GEN-2", "Admin"}, {"GEN-13", "Support: HSEQ"}, {"GEN-9", "Training"}, {"GEN-11", "Management"}} {
+		is = append(is, jira.Issue{Key: s[0], Summary: s[1], ProjectKey: jira.GeneralProject})
+	}
+	var got string
+	for _, g := range BuildSide(is, nil, "").General {
+		got += g.Key + " "
+	}
+	if want := "GEN-2 GEN-9 GEN-11 GEN-10 GEN-13 GEN-5 "; got != want {
+		t.Errorf("order = %s, want %s", got, want)
+	}
+}
