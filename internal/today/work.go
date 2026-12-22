@@ -1,6 +1,7 @@
 package today
 
 import (
+	"slices"
 	"sort"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 // The sections of the "What are you working on?" suggestions, in order.
 const (
+	WorkPlanned    = "My week"
 	WorkRecent     = "Recent"
 	WorkInProgress = "In Progress"
 	WorkUpNext     = "Up Next"
@@ -80,6 +82,26 @@ func RankWork(issues []jira.Issue, mine map[string]bool, tracked map[string]time
 	}
 	sort.SliceStable(out, func(i, j int) bool { return less(out[i], out[j]) })
 	return out
+}
+
+// LiftPlanned puts the tasks planned for this week first, in the plan's
+// order.
+func LiftPlanned(tasks []WorkTask, planned []string) []WorkTask {
+	var first, rest []WorkTask
+	for _, k := range planned {
+		for _, t := range tasks {
+			if t.Key == k {
+				t.Section = WorkPlanned
+				first = append(first, t)
+			}
+		}
+	}
+	for _, t := range tasks {
+		if !slices.Contains(planned, t.Key) {
+			rest = append(rest, t)
+		}
+	}
+	return append(first, rest...)
 }
 
 // WorkEP is an Engineering Project to look for a task in.

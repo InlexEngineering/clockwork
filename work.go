@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -77,8 +78,25 @@ func (a *app) handleWork(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tracked := a.recentlyTracked()
+	// A planned task can be a teammate's, or one nobody has.
+	planned := a.plannedNow(jc)
+	known, err := a.issuesFor(jc, planned, issues)
+	if err != nil {
+		log.Printf("reading planned tasks: %v", err)
+	}
+	all := slices.Clone(issues)
+	for _, is := range known {
+		all = append(all, is) // RankWork drops the repeats
+	}
+	mine := keysOf(issues)
+	tasks := workTasks(today.LiftPlanned(today.RankWork(all, mine, tracked), planned))
+	for i := range tasks {
+		if t := &tasks[i]; t.Section == today.WorkPlanned && !mine[t.Key] && !t.Standing {
+			t.Who = known[t.Key].Assignee
+		}
+	}
 	writeWork(w, workReply{
-		Tasks: workTasks(today.RankWork(issues, keysOf(issues), tracked)),
+		Tasks: tasks,
 		EPs:   a.workEPs(jc, issues, tracked),
 	})
 }

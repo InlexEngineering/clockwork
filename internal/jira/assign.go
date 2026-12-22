@@ -13,16 +13,8 @@ func (c *Client) EPs() ([]Issue, error) {
 
 // myAccountID returns the current user's Jira account id.
 func (c *Client) myAccountID() (string, error) {
-	var me struct {
-		AccountID string `json:"accountId"`
-	}
-	if err := c.do(http.MethodGet, "/rest/api/3/myself", nil, &me); err != nil {
-		return "", err
-	}
-	if me.AccountID == "" {
-		return "", errors.New("Jira didn't say which account this is")
-	}
-	return me.AccountID, nil
+	id, _, err := c.Me()
+	return id, err
 }
 
 // AssignToMe makes the current user an issue's assignee.

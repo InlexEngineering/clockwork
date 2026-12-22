@@ -107,6 +107,7 @@ type tasksPage struct {
 	Quiet     int      // quiet tasks, for the banner
 	QuietDays int
 	Open      int // open tasks on the board
+	Planned   int // tasks in the user's week
 	Tab       string
 	// Who is whose tasks are listed: "" for the user's own, whoNobody,
 	// whoEveryone, or a teammate's Jira account id.
@@ -170,6 +171,7 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 		if q, _, err := a.quietScreen(jc, mine, stale.DefaultDays); err == nil {
 			page.Quiet = len(q.Items)
 		}
+		page.Planned = len(a.plannedNow(jc))
 	}
 	a.render(w, "tasks.html", page)
 }
@@ -187,6 +189,7 @@ type quietPage struct {
 	Now        time.Time
 	Open       int
 	Quiet      int
+	Planned    int
 	Tab        string
 }
 
@@ -211,11 +214,8 @@ func (a *app) handleQuiet(w http.ResponseWriter, r *http.Request) {
 		a.render(w, "stale.html", page)
 		return
 	}
-	for _, is := range issues {
-		if !is.IsEpic && !is.Standing() && is.ProjectKey != jira.ProtectedProject {
-			page.Open++
-		}
-	}
+	page.Open = openCount(issues)
+	page.Planned = len(a.plannedNow(jc))
 	page.Screen, page.Kept, err = a.quietScreen(jc, issues, days)
 	if err != nil {
 		page.JiraError = strings.ToUpper(err.Error()[:1]) + err.Error()[1:]

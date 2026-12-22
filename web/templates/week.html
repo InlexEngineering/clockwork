@@ -1,0 +1,83 @@
+{{define "week.html"}}{{template "head" "My week"}}
+{{template "nav" "tasks"}}
+<main>
+  {{template "taskstabs" .}}
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{if .JiraError}}<div class="flash error">{{.JiraError}}</div>{{end}}
+
+  {{$jira := .JiraURL}}{{$edit := .CanEdit}}{{$week := .Week.Format "2006-01-02"}}
+  <div class="wkhead">
+    <a class="calnav" href="/tasks/week?week={{.Prev}}" title="Previous week" aria-label="Previous week">‹</a>
+    <h1>Week of {{.Week.Format "2 January"}}</h1>
+    {{if .Next}}<a class="calnav" href="/tasks/week?week={{.Next}}" title="Next week" aria-label="Next week">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
+    {{if not .ThisWeek}}<a class="caltoday" href="/tasks/week">This week</a>{{end}}
+    {{template "help" "Plan what you'll work on this week, most important first. Your week is saved in Jira, so the whole team can see it under Team, Week plan. Planning a task doesn't change the task: it's still your Start that moves it to In Progress. The tasks here come first in the What are you working on? box."}}
+    {{if .Tasks}}<span class="r">{{.ToGo}} to go, {{.Done}} done</span>{{end}}
+  </div>
+
+  {{if not .JiraError}}
+  <div class="{{if $edit}}weekgrid{{end}}">
+  <section class="group weekcard">
+    <header><h2>{{if .ThisWeek}}This week{{else}}Planned{{end}}, most important first</h2></header>
+    {{if .Tasks}}
+    <p class="sr" id="griphelp">Drag to change the order, or press the up and down arrow keys.</p>
+    <ul class="weeklist" id="weeklist" data-week="{{$week}}">
+      {{range .Tasks}}
+      <li class="{{if .Done}}fin{{end}}{{if .Running}} is-running{{end}}"{{if and $edit (not .Done)}} data-key="{{.Key}}"{{end}}>
+        {{if $edit}}{{if .Done}}<span class="grip-gap" aria-hidden="true"></span>{{else}}<button type="button" class="grip" aria-label="Move {{.Key}}" aria-describedby="griphelp"></button>{{end}}{{end}}
+        <span class="num">{{if .Done}}✓{{else}}{{.N}}{{end}}</span>
+        <span class="wbody"><span class="wname">{{.Summary}}</span><span class="wsub2"><a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>{{with .Context}} · {{.}}{{end}}</span></span>
+        {{if .Standing}}<span class="status s-standing">Team</span>{{else if .Status}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
+        {{with dur .Tracked}}<span class="ttime" title="Tracked in this week">{{.}}</span>{{end}}
+        {{if .Running}}<span class="now">Running</span>{{else if not .Done}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}
+        {{if $edit}}<button class="wx" form="weekremove" name="key" value="{{.Key}}" title="Take {{.Key}} out of the week. Nothing changes in Jira." aria-label="Take {{.Key}} out of the week"><span aria-hidden="true">×</span></button>{{end}}
+      </li>
+      {{end}}
+    </ul>
+    <p class="problem" id="weekproblem" role="alert" hidden></p>
+    {{else}}
+    <p class="empty">{{if $edit}}Nothing planned yet. Add the tasks you'll work on{{if .ThisWeek}} this week{{end}}.{{else}}Nothing was planned.{{end}}</p>
+    {{end}}
+  </section>
+
+  {{if $edit}}
+  <section class="group weekcard">
+    <header><h2>Add tasks</h2></header>
+    <div class="weekadd">
+      <input type="search" id="weekq" data-week="{{$week}}" placeholder="Find a task, or type a new one" aria-label="Find a task, or type a new one" maxlength="250" autocomplete="off">
+      <div id="weekfound" aria-live="polite" hidden></div>
+      {{if .Epics}}
+      <form method="post" action="/new" class="weeknew" id="weeknew" hidden>
+        <input type="hidden" name="plan" value="{{$week}}"><input type="hidden" name="summary">
+        <label>Not there? Make it a new task under
+        <select name="epic">{{range .Epics}}<option value="{{.Key}}">{{.Summary}} ({{.ProjectKey}})</option>{{end}}</select></label>
+        <button class="add">Create and add</button>
+      </form>
+      {{end}}
+      <div id="weeksuggest">
+        {{if .Left}}
+        <h3>Not finished last week {{if gt (len .Left) 1}}<button class="link" form="weekaddall">Add all {{len .Left}}</button>{{end}}</h3>
+        {{range .Left}}{{template "weekadd" .}}{{end}}
+        {{end}}
+        {{if .InProgress}}<h3>In progress</h3>{{range .InProgress}}{{template "weekadd" .}}{{end}}{{end}}
+        {{if .UpNext}}<h3>Up next</h3>{{range .UpNext}}{{template "weekadd" .}}{{end}}{{end}}
+        {{if .MoreOpen}}<p class="fnote">{{.MoreOpen}} more In Progress or Up Next. Search to find them.</p>{{end}}
+      </div>
+    </div>
+  </section>
+  {{end}}
+  </div>
+  <form method="post" action="/work/start" id="resumeform" hidden></form>
+  <form method="post" action="/tasks/week" id="weekremove" hidden><input type="hidden" name="do" value="remove"><input type="hidden" name="week" value="{{$week}}"></form>
+  <form method="post" action="/tasks/week" id="weekaddone" hidden><input type="hidden" name="do" value="add"><input type="hidden" name="week" value="{{$week}}"></form>
+  <form method="post" action="/tasks/week" id="weekaddall" hidden><input type="hidden" name="do" value="add"><input type="hidden" name="week" value="{{$week}}">{{range .Left}}<input type="hidden" name="key" value="{{.Key}}">{{end}}</form>
+  {{end}}
+</main>
+{{template "foot"}}{{end}}
+
+{{define "weekadd"}}
+<div class="wadd">
+  <span class="wbody"><span class="wname" title="{{.Summary}}">{{.Summary}}</span><span class="wsub2">{{.Key}}{{if .Note}} · {{.Note}}{{else if .Context}} · {{.Context}}{{end}}</span></span>
+  <button class="add" form="weekaddone" name="key" value="{{.Key}}" aria-label="Add {{.Key}}">Add</button>
+</div>
+{{end}}
