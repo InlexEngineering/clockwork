@@ -103,6 +103,7 @@ func (a *app) trayLoop(served <-chan struct{}) {
 			}
 			refresh()
 		case <-quit.ClickedCh:
+			closeWindows()
 			if a.shutdown != nil {
 				go a.shutdown()
 			}
