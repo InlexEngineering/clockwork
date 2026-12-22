@@ -1697,3 +1697,79 @@ var ClockworkPick = (function () {
   input.addEventListener("input", look);
   look();
 })();
+
+// Notice when the user walks away from the PC, with the browser's Idle
+// Detection API (Edge and Chrome), and tell Clockwork. The browser only says
+// whether the PC is in use and whether the screen is locked. It asks the user
+// first, and only after a click.
+(function () {
+  var AWAY_AFTER = 10 * 60 * 1000; // matches awayAfter in activity.go
+  var KEY = "clockwork.awaycheck"; // "off" once turned off or declined
+  var $ = function (id) { return document.getElementById(id); };
+  var offer = $("awayoffer"), card = $("awaycheck"), on = $("awayon"), off = $("awayoff"), later = $("awaylater"), text = $("awaystate");
+  var supported = "IdleDetector" in window && !!navigator.permissions;
+  var watching = null, reported = "";
+
+  function isOff() { try { return localStorage.getItem(KEY) === "off"; } catch (e) { return false; } }
+  function setOff(v) { try { if (v) localStorage.setItem(KEY, "off"); else localStorage.removeItem(KEY); } catch (e) {} }
+
+  // Whether Today is in front of the user, with nothing half typed, so it
+  // can show the question itself.
+  function looking() {
+    return location.pathname === "/" && document.hasFocus() &&
+      !document.querySelector("dialog[open], #startform:not([hidden])") && !($("workq") || {}).value;
+  }
+  function report(state) {
+    if (state === reported) return;
+    reported = state;
+    fetch("/activity", { method: "POST", keepalive: true, body: new URLSearchParams({ state: state, looking: looking() ? "1" : "0" }) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) { if (t === "ask") location.reload(); })
+      .catch(function () { reported = ""; });
+  }
+  function watch() {
+    if (watching) return Promise.resolve();
+    var stop = new AbortController(), d = new IdleDetector();
+    watching = stop;
+    function tell() {
+      if (stop.signal.aborted || !d.userState) return;
+      if (d.screenState === "locked") report("locked");
+      else report(d.userState === "idle" ? "idle" : "active");
+    }
+    d.addEventListener("change", tell);
+    return d.start({ threshold: AWAY_AFTER, signal: stop.signal }).then(tell).catch(function (e) { watching = null; throw e; });
+  }
+  function show(state) {
+    if (offer) offer.hidden = state !== "prompt" || isOff();
+    if (!card) return;
+    card.hidden = false;
+    var running = state === "granted" && !isOff();
+    on.hidden = running || state === "unsupported" || state === "denied";
+    off.hidden = !running;
+    text.textContent = running ? "On." :
+      state === "unsupported" ? "This browser can't tell when you're away. Clockwork still notices the PC going to sleep." :
+      state === "denied" ? "Your browser is blocking this. To use it, allow \"Your device use\" for " + location.host + " in the browser's site permissions, then reopen Clockwork." :
+      "Off. Clockwork only notices the PC going to sleep.";
+  }
+  function refresh() {
+    if (!supported) { show("unsupported"); return; }
+    navigator.permissions.query({ name: "idle-detection" }).then(function (p) {
+      if (p.state !== "granted" || isOff()) { show(p.state); return; }
+      return watch().then(function () { show("granted"); });
+    }).catch(function () { show("unsupported"); });
+  }
+
+  if (on) on.addEventListener("click", function () {
+    IdleDetector.requestPermission().then(function (state) {
+      if (state === "granted") setOff(false);
+      refresh();
+    }, refresh);
+  });
+  if (off) off.addEventListener("click", function () {
+    setOff(true);
+    if (watching) { watching.abort(); watching = null; reported = ""; }
+    refresh();
+  });
+  if (later) later.addEventListener("click", function () { setOff(true); refresh(); });
+  refresh();
+})();

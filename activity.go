@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	// awayAfter is how long with the PC asleep, or Clockwork closed, counts
-	// as being away from the PC.
+	// awayAfter is how long without keyboard or mouse input, with the PC
+	// asleep, or with Clockwork closed counts as being away from the PC. The
+	// idle time in web/static/app.js must match it.
 	awayAfter = 10 * time.Minute
 	// activityEvery is how often Clockwork checks in.
 	activityEvery = 30 * time.Second
@@ -23,6 +24,8 @@ const (
 type activity struct {
 	lastActive time.Time
 	loaded     bool
+	idle       bool      // the Clockwork window says the user has left
+	back       time.Time // when the user last came back from being away
 }
 
 // watchActivity checks for the user being away while a timer runs, for as
@@ -34,53 +37,139 @@ func (a *app) watchActivity() {
 	}
 }
 
-// checkActivity notes that the PC is awake and Clockwork is running. When
-// it finds a gap of awayAfter or more since it last checked, with a timer
-// running, the PC was asleep or Clockwork was closed: the timer is marked as
-// having run while the user was away, and the Clockwork window is brought up
-// to ask what to do with that time.
+// checkActivity notes that the PC is awake and Clockwork is running. A gap
+// of awayAfter or more since the last check means the PC was asleep or
+// Clockwork was closed. The last check is saved, so a timer left running
+// overnight is caught the next time Clockwork runs.
 //
-// The last check is saved, so a timer left running overnight is caught the
-// next time Clockwork runs. Clockwork deliberately doesn't watch keyboard or
-// mouse input: antivirus software treats that as suspicious.
+// Someone who walks away from a PC that stays awake is noticed by the
+// Clockwork window instead (see handleActivity). The exe deliberately
+// doesn't watch keyboard or mouse input: antivirus software treats that as
+// suspicious.
 func (a *app) checkActivity(now time.Time) {
-	seen := now
-	a.mu.Lock()
-	if !a.activity.loaded {
-		a.activity.lastActive, _ = a.store.MetaTime("last_active")
-		a.activity.loaded = true
+	if a.seen(now, false) && a.openPage != nil {
+		a.openPage("/")
 	}
-	last := a.activity.lastActive
-	if !seen.After(last) {
-		a.mu.Unlock()
-		return // no input since the last check
-	}
-	a.activity.lastActive = seen
-	a.mu.Unlock()
-	a.store.SetMetaTime("last_active", seen)
+}
 
-	if last.IsZero() || seen.Sub(last) < awayAfter {
-		return
+// seen notes that the user is at the PC, as far as Clockwork can tell. After
+// awayAfter or more without them, with a timer running, the timer is marked
+// as having run while they were away, and seen returns true: it's time to ask
+// what to do with that time.
+//
+// Once the window has said the user left, only a sign of the user themselves
+// (returned) counts, not the PC being awake.
+func (a *app) seen(now time.Time, returned bool) bool {
+	a.mu.Lock()
+	if a.activity.idle && !returned {
+		a.mu.Unlock()
+		return false
+	}
+	a.activity.idle = false
+	a.loadActivity()
+	last := a.activity.lastActive
+	if !now.After(last) {
+		a.mu.Unlock()
+		return false
+	}
+	a.activity.lastActive = now
+	away := !last.IsZero() && now.Sub(last) >= awayAfter
+	if away {
+		a.activity.back = now
+	}
+	a.mu.Unlock()
+	a.store.SetMetaTime("last_active", now)
+
+	if !away {
+		return false
 	}
 	run, err := a.store.Running()
 	if err != nil || run == nil {
-		return
+		return false
 	}
 	from := last
 	if from.Before(run.Start) {
 		from = run.Start
 	}
-	if seen.Sub(from) < awayAfter {
-		return
+	if now.Sub(from) < awayAfter {
+		return false
 	}
-	if err := a.store.SetAway(run.ID, from, seen); err != nil {
+	if err := a.store.SetAway(run.ID, from, now); err != nil {
 		log.Printf("marking away time: %v", err)
+		return false
+	}
+	log.Printf("away from %s to %s with %s running", from.Format(time.Kitchen), now.Format(time.Kitchen), run.Key)
+	return true
+}
+
+// loadActivity reads the saved time the user was last active, once. a.mu
+// must be held.
+func (a *app) loadActivity() {
+	if !a.activity.loaded {
+		a.activity.lastActive, _ = a.store.MetaTime("last_active")
+		a.activity.loaded = true
+	}
+}
+
+// userLeft notes that the user has been away from the PC since from.
+func (a *app) userLeft(from time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.activity.idle {
+		return // already known, and since earlier
+	}
+	a.loadActivity()
+	a.activity.idle = true
+	if from.Before(a.activity.back) {
+		from = a.activity.back // that time has been asked about
+	}
+	if from.Sub(a.activity.lastActive) >= awayAfter {
+		return // the PC has just woken up: they left before it slept
+	}
+	a.activity.lastActive = from
+	a.store.SetMetaTime("last_active", from)
+}
+
+// userHere notes that the user has just done something in Clockwork, which
+// can come before the window reports them back.
+func (a *app) userHere() {
+	a.mu.Lock()
+	idle := a.activity.idle
+	a.mu.Unlock()
+	if idle {
+		a.seen(a.now(), true)
+	}
+}
+
+// handleActivity takes what the browser reports about the user, through its
+// Idle Detection API: "idle" after awayAfter without keyboard or mouse input
+// anywhere on the PC, "locked" when the screen locks, and "active" when they
+// are back. If there is time away to ask about, the Clockwork window is
+// brought up, or, when the user is already looking at Today, that page is
+// told to show the question.
+func (a *app) handleActivity(w http.ResponseWriter, r *http.Request) {
+	now := a.now()
+	switch r.FormValue("state") {
+	case "idle":
+		a.userLeft(now.Add(-awayAfter))
+	case "locked":
+		a.userLeft(now)
+	case "active":
+		if !a.seen(now, true) {
+			break
+		}
+		if r.FormValue("looking") == "1" {
+			fmt.Fprint(w, "ask")
+			return
+		}
+		if a.openPage != nil {
+			a.openPage("/")
+		}
+	default:
+		http.Error(w, "unknown state", http.StatusBadRequest)
 		return
 	}
-	log.Printf("away from %s to %s with %s running", from.Format(time.Kitchen), seen.Format(time.Kitchen), run.Key)
-	if a.openPage != nil {
-		a.openPage("/")
-	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // awayView is one "you were away" question on the Today page.

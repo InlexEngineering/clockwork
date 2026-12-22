@@ -66,8 +66,12 @@ unassigned.
 **Forgotten timers.** Clockwork notices when the PC was asleep or Clockwork was closed for 10
 minutes or more while a timer was running, for example a timer left on overnight. The next time it
 runs, its window comes up and asks what to do: **Stop at** the time you left, **Drop the away time,
-keep going**, or **keep it all**. Nothing is logged in Jira until you choose. (It doesn't watch the
-keyboard or mouse, or start itself at sign-in: antivirus software flags apps that do.)
+keep going**, or **keep it all**. Nothing is logged in Jira until you choose.
+
+It can also ask when you walk away from a PC that stays awake: after 10 minutes with no keyboard or
+mouse use, or with the screen locked. Press **Turn on** on Today (or in Settings) and allow it when the
+browser asks. This works while a Clockwork window is open. Clockwork is told only that you're away or
+back, not what you type or click.
 
 **Edit a day** (the **Edit** link beside a day on Today): a chart of the week's hours per day (in Jira, or not
 yet), a breakdown of the chosen day, and each task's entries. Fix a start or end time, move an entry
@@ -111,7 +115,7 @@ The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows 
 marks explain each part of a page.
 
 **Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, the time
-format (24-hour, or 12-hour with am and pm), your working hours, and the Jira connection.
+format (24-hour, or 12-hour with am and pm), the away check, your working hours, and the Jira connection.
 
 ## Install and run
 
@@ -156,7 +160,10 @@ exe without installing it.
   one per person per week. Jira doesn't show them on the issue. Saving one needs permission to edit
   issues in the `GEN` space.
 - **Away detection**: Clockwork checks in every 30 seconds and saves the time. A gap of 10 minutes
-  or more means the PC was asleep or Clockwork was closed.
+  or more means the PC was asleep or Clockwork was closed. Walking away from a PC that stays awake is
+  noticed by the page, with the browser's Idle Detection API (Edge and Chrome), which tells Clockwork
+  `idle`, `locked` or `active`. The exe itself doesn't watch the keyboard or mouse, or start itself at
+  sign-in: antivirus software can flag apps that do.
 - **Jira** is read and written with Jira Cloud REST v3, using your email and an API token. Issues
   in project `EP` (Jira Product Discovery) are never changed.
 - **Credentials** live in `%USERPROFILE%\.inlex\jira\clockwork.json` and are never sent to the

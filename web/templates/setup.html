@@ -7,6 +7,7 @@
   {{if .HasToken}}
   {{template "about" .}}
   {{template "clock" .}}
+  {{template "awaycheck" .}}
   {{template "hours" .}}
   {{template "jiraform" .}}
   {{else}}
@@ -39,6 +40,15 @@
       <button name="clock" value="24" aria-pressed="{{not clock12}}">24-hour (14:30)</button><button name="clock" value="12" aria-pressed="{{clock12}}">12-hour (2:30 pm)</button>
     </span>
   </form>
+{{end}}
+
+{{define "awaycheck"}}
+  <section class="card" id="awaycheck" hidden>
+    <h2>Away from the PC</h2>
+    <p id="awaystate" role="status"></p>
+    <div><button type="button" class="start" id="awayon" hidden>Turn on</button><button type="button" class="plain" id="awayoff" hidden>Turn off</button></div>
+    <p class="hint">After 10 minutes with no keyboard or mouse use, or with the screen locked, Clockwork asks what to do with the time when you're back. It only works while a Clockwork window is open. Clockwork is told that you're away or back, never what you type or click.</p>
+  </section>
 {{end}}
 
 {{define "hours"}}
