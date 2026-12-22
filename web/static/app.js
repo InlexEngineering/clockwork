@@ -72,18 +72,38 @@ var ClockworkFold = (function () {
   var box = document.getElementById("groups");
   if (!bar || !box) return;
   bar.hidden = false;
-  var KEY = "clockwork.hiddenStatuses", RKEY = "clockwork.hiddenRoadmaps", GKEY = "clockwork.groupBy";
-  function load(k) {
-    var h = {};
-    try { (JSON.parse(localStorage.getItem(k)) || []).forEach(function (s) { h[s] = true; }); } catch (e) {}
-    return h;
+  var GKEY = "clockwork.groupBy";
+  function slugOf(c) { return c.dataset.status || c.dataset.roadmap; }
+  // choice is which of a row of chips are showing: a list, or null for all.
+  // While a list is chosen, a column that turns up later stays hidden.
+  function choice(key, chips) {
+    var all = Array.prototype.map.call(chips, slugOf);
+    var shown = null;
+    try { shown = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+    if (!Array.isArray(shown)) shown = null;
+    function has(s) { return !shown || shown.indexOf(s) >= 0; }
+    function show(list) {
+      shown = list;
+      try { if (list) localStorage.setItem(key, JSON.stringify(list)); else localStorage.removeItem(key); } catch (e) {}
+    }
+    return {
+      has: has,
+      show: show,
+      // pick shows only s, or everything again if it was already the only
+      // one. With add, s is switched on or off and the rest stay as they are.
+      pick: function (s, add) {
+        var now = all.filter(has);
+        if (!add) return show(now.length === 1 && now[0] === s ? null : [s]);
+        now = has(s) ? now.filter(function (x) { return x !== s; }) : now.concat(s);
+        show(now.length === all.length ? null : now);
+      }
+    };
   }
-  function save(k, h) { try { localStorage.setItem(k, JSON.stringify(Object.keys(h))); } catch (e) {} }
-  var hidden = load(KEY), hiddenRoad = load(RKEY);
   var chips = bar.querySelectorAll(".chip");
   var rbar = document.getElementById("roadmapfilters");
   var rchips = rbar ? rbar.querySelectorAll(".chip") : [];
   if (rbar) rbar.hidden = false;
+  var statuses = choice("clockwork.shownStatuses", chips), roads = choice("clockwork.shownRoadmaps", rchips);
   var search = document.getElementById("search");
   var nomatch = document.getElementById("nomatch");
   var viewbar = document.getElementById("viewbar");
@@ -98,22 +118,22 @@ var ClockworkFold = (function () {
     var any = false;
     document.body.classList.toggle("searching", q !== "");
     chips.forEach(function (c) {
-      var on = !hidden[c.dataset.status];
+      var on = statuses.has(c.dataset.status);
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
     rchips.forEach(function (c) {
-      var on = !hiddenRoad[c.dataset.roadmap];
+      var on = roads.has(c.dataset.roadmap);
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
     groups.forEach(function (g) {
       var visible = 0;
-      var roadOff = rbar && hiddenRoad[g.dataset.roadmap] && !g.querySelector("li.is-running");
+      var roadOff = rbar && !roads.has(g.dataset.roadmap) && !g.querySelector("li.is-running");
       if (roadOff) { g.hidden = true; g.dataset.visible = 0; return; }
       var inTitle = q && g.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1;
       g.querySelectorAll("li[data-status]").forEach(function (li) {
-        var show = (li.classList.contains("is-running") || !hidden[li.dataset.status]) &&
+        var show = (li.classList.contains("is-running") || statuses.has(li.dataset.status)) &&
           (!q || inTitle || li.dataset.text.indexOf(q) !== -1);
         li.hidden = !show;
         if (show) visible++;
@@ -204,29 +224,20 @@ var ClockworkFold = (function () {
     apply();
   }
 
-  chips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      if (hidden[c.dataset.status]) delete hidden[c.dataset.status]; else hidden[c.dataset.status] = true;
-      save(KEY, hidden);
-      apply();
-    });
-  });
-  rchips.forEach(function (c) {
-    c.addEventListener("click", function () {
-      if (hiddenRoad[c.dataset.roadmap]) delete hiddenRoad[c.dataset.roadmap]; else hiddenRoad[c.dataset.roadmap] = true;
-      save(RKEY, hiddenRoad);
-      apply();
+  [[chips, statuses], [rchips, roads]].forEach(function (p) {
+    p[0].forEach(function (c) {
+      c.title = "Click to show only " + c.textContent + ". Ctrl+click to add or remove it.";
+      c.addEventListener("click", function (e) {
+        p[1].pick(slugOf(c), e.ctrlKey || e.metaKey || e.shiftKey);
+        apply();
+      });
     });
   });
   // All / None next to each set of chips.
   document.querySelectorAll("[data-all], [data-none]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var which = b.dataset.all || b.dataset.none, none = !!b.dataset.none;
-      var set = which === "status" ? hidden : hiddenRoad;
-      var list = which === "status" ? chips : rchips;
-      Object.keys(set).forEach(function (k) { delete set[k]; });
-      if (none) list.forEach(function (c) { set[which === "status" ? c.dataset.status : c.dataset.roadmap] = true; });
-      save(which === "status" ? KEY : RKEY, set);
+      var set = (b.dataset.all || b.dataset.none) === "status" ? statuses : roads;
+      set.show(b.dataset.none ? [] : null);
       apply();
     });
   });

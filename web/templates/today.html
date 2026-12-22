@@ -50,7 +50,7 @@
     <span class="flabel">Status:</span>
     {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
     <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span>
-    {{template "help" "Click a status to hide or show its tasks. All and None switch every status at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
+    {{template "help" "Click a status to show only its tasks, and click it again to show them all. Ctrl+click adds or removes a status, to show a few at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
     <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
   </div>
   {{if gt (len .Roadmaps) 1}}
@@ -58,7 +58,7 @@
     <span class="flabel">Roadmap:</span>
     {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}
     <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span>
-    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Hide the columns you aren't working on. Clockwork only reads the roadmap, it never changes it."}}
+    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Click a column to show only its EPs, and Ctrl+click to add or remove one. Clockwork only reads the roadmap, it never changes it."}}
   </div>
   {{end}}
   <div class="viewbar" id="viewbar" hidden>

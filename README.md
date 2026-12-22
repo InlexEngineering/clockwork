@@ -10,8 +10,9 @@ and logs the time on the task in Jira. You can also create a new task under an e
 one go.
 
 Each EP group shows its **roadmap** column from the EP project (Now, Closing, Next, Later, Done),
-and groups are ordered by it, Now first. Roadmap chips under the status filter hide or show whole
-columns; both choices are remembered in your browser. Click a group's title to fold it away
+and groups are ordered by it, Now first. Click a **status** or **roadmap** chip to show only that
+one, click it again to show everything, or Ctrl+click to show a few at once; both choices are
+remembered in your browser. Click a group's title to fold it away
 (also remembered; Stale groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
 field (read only) and refreshed with the task list. Each filter row has **All** and **None**, and
 **Group by Roadmap** puts the EPs under a foldable heading per roadmap column, with **Expand all**,
