@@ -40,6 +40,7 @@ type app struct {
 	updateErr     string
 	updateChecked time.Time
 	now           func() time.Time
+	started       time.Time // when this copy of Clockwork started
 
 	// newJira builds the Jira client; tests replace it.
 	newJira func(config.Jira) jiraAPI
@@ -114,6 +115,7 @@ func newApp(port int, storePath string) (*app, error) {
 	t, err := template.New("").Funcs(template.FuncMap{
 		"runningTimer": func() *runningView { return a.runningTimer() },
 		"jiraReady":    jiraReady,
+		"timerState":   func() string { return a.timerState() },
 		"dur":          formatDuration,
 		"lower":        strings.ToLower,
 		"slug":         func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
@@ -136,10 +138,11 @@ func newApp(port int, storePath string) (*app, error) {
 		return nil, err
 	}
 	a = &app{
-		port:  port,
-		tmpl:  t,
-		now:   time.Now,
-		store: store,
+		port:    port,
+		tmpl:    t,
+		now:     time.Now,
+		started: time.Now(),
+		store:   store,
 		newJira: func(c config.Jira) jiraAPI {
 			return jira.New(c.Site, c.Email, c.APIToken)
 		},
@@ -196,6 +199,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
+	mux.HandleFunc("GET /state", a.handleState)
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("X-Clockwork", "1")

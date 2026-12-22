@@ -33,10 +33,15 @@ var (
 	procEnumWindows              = user32.NewProc("EnumWindows")
 	procGetClassNameW            = user32.NewProc("GetClassNameW")
 	procGetWindowTextW           = user32.NewProc("GetWindowTextW")
+	procIsIconic                 = user32.NewProc("IsIconic")
 	procIsWindow                 = user32.NewProc("IsWindow")
+	procIsWindowVisible          = user32.NewProc("IsWindowVisible")
 	procLoadImageW               = user32.NewProc("LoadImageW")
 	procPostMessageW             = user32.NewProc("PostMessageW")
 	procSendMessageW             = user32.NewProc("SendMessageW")
+	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procSetWindowPos             = user32.NewProc("SetWindowPos")
+	procShowWindowAsync          = user32.NewProc("ShowWindowAsync")
 	procGetSystemMetrics         = user32.NewProc("GetSystemMetrics")
 	procSHGetPropertyStoreForWnd = shell32.NewProc("SHGetPropertyStoreForWindow")
 )
@@ -56,7 +61,16 @@ const (
 	propSetValue = 6 // IPropertyStore vtable slots
 	propCommit   = 7
 	comRelease   = 2
+
+	swRestore         = 9
+	hwndTopmost       = ^uintptr(0)                       // -1
+	hwndNoTopmost     = ^uintptr(1)                       // -2
+	raiseWithoutFocus = 0x0001 | 0x0002 | 0x0010 | 0x4000 // SWP_NOSIZE | NOMOVE | NOACTIVATE | ASYNCWINDOWPOS
 )
+
+// closedTitle is the title of the page left in the window by Quit on
+// Settings. Nothing on it works any more.
+const closedTitle = "Closed · Clockwork"
 
 // iidPropertyStore is IID_IPropertyStore.
 var iidPropertyStore = windows.GUID{Data1: 0x886d8eeb, Data2: 0x8cf2, Data3: 0x4446, Data4: [8]byte{0x8d, 0x02, 0xcd, 0xba, 0x1d, 0xbd, 0xcf, 0x99}}
@@ -147,6 +161,36 @@ func clockworkWindows() []windows.HWND {
 	return foundWindows.list
 }
 
+// showWindow brings the Clockwork window that was used last to the front, and
+// reports whether there was one. The page in it catches up by itself (see
+// timerState). Windows left behind by an earlier Quit are closed.
+func showWindow() bool {
+	for _, h := range clockworkWindows() { // front to back
+		if !slices.Contains(browsers, windowExe(h)) {
+			continue
+		}
+		if windowTitle(h) == closedTitle {
+			closeWindow(h)
+			continue
+		}
+		if r, _, _ := procIsWindowVisible.Call(uintptr(h)); r == 0 {
+			continue
+		}
+		if r, _, _ := procIsIconic.Call(uintptr(h)); r != 0 {
+			procShowWindowAsync.Call(uintptr(h), swRestore)
+		}
+		// Windows lets Clockwork give the window the keyboard after a click
+		// on the tray icon or a shortcut. Otherwise (to ask about time away)
+		// it may refuse, so put the window on top of the others without it.
+		if r, _, _ := procSetForegroundWindow.Call(uintptr(h)); r == 0 {
+			procSetWindowPos.Call(uintptr(h), hwndTopmost, 0, 0, 0, 0, raiseWithoutFocus)
+			procSetWindowPos.Call(uintptr(h), hwndNoTopmost, 0, 0, 0, 0, raiseWithoutFocus)
+		}
+		return true
+	}
+	return false
+}
+
 // closeWindows asks Clockwork's windows to close, as if their X was clicked.
 // It is for quitting from the tray only: when a newer Clockwork takes over,
 // the window stays open and moves to the new copy.
@@ -157,9 +201,13 @@ func closeWindows() {
 		if !slices.Contains(browsers, windowExe(h)) {
 			continue
 		}
-		if r, _, err := procPostMessageW.Call(uintptr(h), wmClose, 0, 0); r == 0 {
-			log.Printf("could not close Clockwork's window: %v", err)
-		}
+		closeWindow(h)
+	}
+}
+
+func closeWindow(h windows.HWND) {
+	if r, _, err := procPostMessageW.Call(uintptr(h), wmClose, 0, 0); r == 0 {
+		log.Printf("could not close Clockwork's window: %v", err)
 	}
 }
 

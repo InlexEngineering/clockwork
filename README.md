@@ -143,11 +143,11 @@ page can also be installed as an app from the browser's menu.
 
 Closing the window leaves Clockwork running, with its clock icon in the notification area next to the
 Windows clock. The icon turns blue with a green dot while a timer is running, and hovering over it shows
-the task and how long it has run. Click it to open Clockwork. Right-click it to **Stop timer**, switch
+the task and how long it has run. Click it to bring the Clockwork window up, or open it if it's closed. Right-click it to **Stop timer**, switch
 to one of your last five tasks, or **Quit Clockwork**, which closes the window too (it's also in
 **Settings**). Windows may tuck a new
 icon under the **^** arrow at first: drag it onto the taskbar to keep it in view. Opening Clockwork again
-while it's running just brings the page back up. To update, use **Update now** when Clockwork offers
+while it's running just brings the same window back up. To update, use **Update now** when Clockwork offers
 it, or download the new exe and double-click it: it closes the older copy, replaces the installed
 one, and takes over. The shortcuts are refreshed too.
 

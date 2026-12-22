@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/config"
@@ -129,7 +130,26 @@ func (o optionalWriter) Write(p []byte) (int, error) {
 // inTab opens Clockwork in a browser tab instead of its own window.
 var inTab bool
 
+// opening is when a Clockwork window was last opened. A new window takes a
+// moment to appear, and until then showWindow can't find it.
+var opening struct {
+	sync.Mutex
+	at time.Time
+}
+
+const openingTakes = 3 * time.Second
+
+// openBrowser brings the Clockwork window up, opening one at url if there
+// isn't one yet.
 func openBrowser(url string) {
+	opening.Lock()
+	defer opening.Unlock()
+	if !inTab {
+		if showWindow() || time.Since(opening.at) < openingTakes {
+			return
+		}
+		opening.at = time.Now()
+	}
 	open := openApp
 	if inTab {
 		open = openURL
