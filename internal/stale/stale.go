@@ -1,4 +1,4 @@
-// Package stale finds the user's open Jira tasks that have had no time
+// Package stale finds the user's In Progress Jira tasks that have had no time
 // tracked against them recently, from the user's Jira worklogs and
 // Clockwork's own time log.
 package stale
@@ -18,6 +18,9 @@ var DayChoices = []int{7, 14, 30}
 // DefaultDays is how long a task can go without tracked time before it
 // counts as stale.
 const DefaultDays = 14
+
+// ActiveStatus is the only status a task can go quiet in.
+const ActiveStatus = "In Progress"
 
 // HoldStatus is the status stale tasks are moved to.
 const HoldStatus = "On Hold"
@@ -42,7 +45,7 @@ type Screen struct {
 	Items       []Item
 	Groups      []Group   // Items grouped by epic, the group with the stalest task first
 	HistoryFrom time.Time // the oldest entry read; "never tracked" means not since then
-	Checked     int       // open tasks that were considered
+	Checked     int       // In Progress tasks that were considered
 }
 
 // Merge combines several "last tracked" maps, keeping the latest time for
@@ -59,9 +62,15 @@ func Merge(maps ...map[string]time.Time) map[string]time.Time {
 	return out
 }
 
-// Build lists the issues that are open, not epics, not already on hold, not
-// being tracked right now, older than the threshold (when Jira says when they
-// were created), and with no time tracked against them within it. The ones
+// Quietable reports whether a task can go quiet: only one that is meant to
+// be worked on now. To Do, Up Next and the like are waiting their turn.
+func Quietable(is jira.Issue) bool {
+	return strings.EqualFold(is.Status, ActiveStatus) && is.StatusCategory != "done" &&
+		!is.IsEpic && !is.Standing() && is.ProjectKey != jira.ProtectedProject
+}
+
+// Build lists the issues that are In Progress, not epics, not being tracked right now, older
+// than the threshold (when Jira says when they were created), and with no time tracked against them within it. The ones
 // left alone longest come first.
 //
 // last holds when each task key last had time tracked, as far back as
@@ -70,10 +79,7 @@ func Build(issues []jira.Issue, last map[string]time.Time, historyFrom time.Time
 	s := Screen{Days: days, HistoryFrom: historyFrom}
 	cutoff := now.AddDate(0, 0, -days)
 	for _, is := range issues {
-		if is.IsEpic || is.Standing() || is.StatusCategory == "done" || strings.EqualFold(is.Status, HoldStatus) {
-			continue
-		}
-		if is.ProjectKey == jira.ProtectedProject {
+		if !Quietable(is) {
 			continue
 		}
 		s.Checked++

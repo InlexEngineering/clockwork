@@ -17,25 +17,26 @@ import (
 )
 
 type fakeJira struct {
-	issues       []jira.Issue
-	transitions  []string
-	created      []string
-	epics        map[int][]jira.Issue
-	children     []jira.Issue
-	byKey        []jira.Issue
-	noTransition bool
-	roadmap      map[int]string
-	infoCalls    int
-	worklogs     []string
-	worklogErr   error
-	lastWorklogs map[string]time.Time
-	opened       int // times the Clockwork window was brought up
-	team         []jira.Worklog
-	teamCalls    int
-	eps          []jira.Issue
-	assigned     []string
-	unassigned   []string
-	assignErr    error
+	issues        []jira.Issue
+	transitions   []string
+	created       []string
+	epics         map[int][]jira.Issue
+	children      []jira.Issue
+	byKey         []jira.Issue
+	noTransition  bool
+	roadmap       map[int]string
+	infoCalls     int
+	worklogs      []string
+	worklogErr    error
+	lastWorklogs  map[string]time.Time
+	opened        int // times the Clockwork window was brought up
+	team          []jira.Worklog
+	teamCalls     int
+	teamOpenCalls int
+	eps           []jira.Issue
+	assigned      []string
+	unassigned    []string
+	assignErr     error
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -74,7 +75,11 @@ func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
 }
 func (f *fakeJira) Myself() (string, error)           { return "Test User", nil }
 func (f *fakeJira) MyOpenWork() ([]jira.Issue, error) { return f.issues, nil }
-func (f *fakeJira) URL(k string) string               { return "https://example.atlassian.net/browse/" + k }
+func (f *fakeJira) TeamOpenWork() ([]jira.Issue, error) {
+	f.teamOpenCalls++
+	return append(append([]jira.Issue{}, f.issues...), f.children...), nil
+}
+func (f *fakeJira) URL(k string) string { return "https://example.atlassian.net/browse/" + k }
 func (f *fakeJira) CreateTask(e jira.Issue, s string) (string, error) {
 	f.created = append(f.created, e.Key+":"+s)
 	return "ENG-999", nil

@@ -62,7 +62,7 @@ func (a *app) lastWorked(jc config.Jira, from time.Time, force bool) (map[string
 	return m, nil
 }
 
-// quietScreen lists the user's quiet tasks: open, older than days, and with
+// quietScreen lists the user's quiet tasks: In Progress, older than days, and with
 // no time logged in that time. Tasks the user chose to keep are left out
 // until their keep runs out.
 func (a *app) quietScreen(jc config.Jira, issues []jira.Issue, days int) (stale.Screen, int, error) {
@@ -81,6 +81,9 @@ func (a *app) quietScreen(jc config.Jira, issues []jira.Issue, days int) (stale.
 	var open []jira.Issue
 	kept := 0
 	for _, is := range issues {
+		if !stale.Quietable(is) {
+			continue
+		}
 		if until, _ := a.store.MetaTime(keepName(is.Key)); until.After(now) {
 			kept++
 			continue
@@ -105,6 +108,11 @@ type tasksPage struct {
 	QuietDays int
 	Open      int // open tasks on the board
 	Tab       string
+	// Who is whose tasks are listed: "" for the user's own, whoNobody,
+	// whoEveryone, or a teammate's Jira account id.
+	Who         string
+	WhoName     string
+	WhoIsPerson bool
 }
 
 func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
@@ -115,9 +123,19 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	now := a.now()
 	page := tasksPage{Version: version, JiraURL: a.newJira(jc).URL, QuietDays: stale.DefaultDays, Tab: "all"}
-	issues, err := a.cachedIssues(jc, false)
+	mine, err := a.cachedIssues(jc, false)
 	if err != nil {
 		page.JiraError = err.Error()
+	}
+	issues := mine
+	if who := r.URL.Query().Get("who"); who != "" && err == nil && who != myID(mine) {
+		page.Who, page.Tab = who, "team"
+		team, err := a.cachedTeamOpen(jc)
+		if err != nil {
+			page.JiraError = err.Error()
+		}
+		issues, page.WhoName = assignedTo(team, who)
+		page.WhoIsPerson = who != whoNobody && who != whoEveryone
 	}
 	entries, err := a.store.Entries(startOfDay(now), now.Add(time.Second))
 	if err != nil {
@@ -149,7 +167,7 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	today.SortStatuses(page.Statuses)
 	if page.JiraError == "" {
-		if q, _, err := a.quietScreen(jc, issues, stale.DefaultDays); err == nil {
+		if q, _, err := a.quietScreen(jc, mine, stale.DefaultDays); err == nil {
 			page.Quiet = len(q.Items)
 		}
 	}

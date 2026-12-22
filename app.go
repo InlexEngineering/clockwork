@@ -58,6 +58,8 @@ type app struct {
 	mu        sync.Mutex
 	issues    []jira.Issue
 	issuesAt  time.Time
+	teamOpen  []jira.Issue // everyone's open tasks, for the assignee filter
+	teamAt    time.Time
 	roadmap   map[int]string // EP number -> roadmap column, nil until loaded
 	roadmapAt time.Time
 	eps       []jira.Issue // the EP ideas, for the "What are you working on?" box
@@ -73,6 +75,7 @@ type app struct {
 type jiraAPI interface {
 	Myself() (string, error)
 	MyOpenWork() ([]jira.Issue, error)
+	TeamOpenWork() ([]jira.Issue, error)
 	CreateTask(epic jira.Issue, summary string) (string, error)
 	TransitionTo(key, projectKey, status string) (bool, error)
 	IssuesByKey(keys []string) ([]jira.Issue, error)
@@ -163,6 +166,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/edit", a.handleCalendarEdit)
 	mux.HandleFunc("POST /calendar/move", a.handleCalendarMove)
 	mux.HandleFunc("GET /tasks", a.handleTasks)
+	mux.HandleFunc("GET /tasks/people", a.handleTasksPeople)
 	mux.HandleFunc("GET /tasks/quiet", a.handleQuiet)
 	mux.HandleFunc("POST /tasks/quiet", a.handleQuietApply)
 	mux.HandleFunc("POST /status", a.handleStatus)
@@ -307,6 +311,9 @@ func (a *app) cachedIssues(jc config.Jira, force bool) ([]jira.Issue, error) {
 	}
 	a.mu.Lock()
 	a.issues, a.issuesAt = is, a.now()
+	if force {
+		a.teamOpen = nil // something changed, or Refresh was pressed
+	}
 	a.mu.Unlock()
 	return is, nil
 }
@@ -551,7 +558,7 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	a.epInfo = nil
 	a.eps = nil
 	a.mu.Unlock()
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, backTo(r), http.StatusSeeOther)
 }
 
 func (a *app) handleQuit(w http.ResponseWriter, r *http.Request) {
@@ -638,7 +645,7 @@ func (a *app) handleSetupSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.mu.Lock()
-	a.issues = nil
+	a.issues, a.teamOpen = nil, nil
 	a.mu.Unlock()
 	a.setFlash("ok", "Connected to Jira as "+name+".")
 	http.Redirect(w, r, "/", http.StatusSeeOther)

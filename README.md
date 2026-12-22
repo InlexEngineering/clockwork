@@ -21,15 +21,25 @@ everything else is on Tasks.
 an epic and start it in one go.
 
 Each EP group shows its **roadmap** column from the EP project (Now, Closing, Next, Later, Done),
-and groups are ordered by it, Now first. Click a **status** or **roadmap** chip to show only that
-one, click it again to show everything, or Ctrl+click to show a few at once; both choices are
-remembered in your browser. Click a group's title to fold it away
-(also remembered; Gone quiet groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
-field (read only) and refreshed with the task list. Each filter row has **All** and **None**, and
-**Group by Roadmap** puts the EPs under a foldable heading per roadmap column, with **Expand all**,
-**Collapse all** and **Collapse EPs only** (and per-column expand/collapse). Each EP has a **Jira**
-link; hovering it shows the EP's description and how far its delivery epics have got (done / in
-progress / to do, counted from their child issues), read from Jira when first needed.
+and groups are ordered by it, Now first. Click a group's title to fold it away (remembered; Gone
+quiet groups fold the same way).
+
+Search and **Filter** sit beside the tabs, so the list keeps the room even in a small window. The
+Filter menu has:
+
+- **Assignee**: your own tasks (**Me**), one teammate's, **Unassigned** ones, or **Everyone**'s.
+  Tasks always opens on your own. Starting an unassigned task assigns it to you; starting a
+  teammate's only tracks your time on it.
+- **Status** and **EP roadmap**: click one to show only that one, click it again to show everything,
+  or Ctrl+click to show a few at once. **All** and **None** set the whole row. Both choices are
+  remembered in your browser.
+- **Group by** EP or Roadmap (a foldable heading per roadmap column), with **Expand all**,
+  **Collapse all** and **Collapse EPs only** (and per-column expand/collapse).
+
+The filters in use show under the tabs; click one to clear it. **↻** re-reads Jira now. The roadmap
+comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has
+a **Jira** link; hovering it shows the EP's description and how far its delivery epics have got (done
+/ in progress / to do, counted from their child issues), read from Jira when first needed.
 
 **Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
 **Stop**.
@@ -69,13 +79,13 @@ the whole gap (between two entries, or from the last one to now), then pick the 
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
 task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
 
-**Tasks › Gone quiet**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30)
+**Tasks › Gone quiet**: grouped by epic, your In Progress tasks that are older than 14 days (or 7 or 30)
 and have had no time logged in that time, longest-neglected first. All my tasks says how many there
 are, with a **Tidy up** button. Tick tasks one by one, a whole epic, or all of them, then **Put on
 hold**, **Done**, **Not mine** (unassigns them in Jira), or **Keep for 30 days** (hides them here
 only, on this PC; nothing changes in Jira). Done and Not mine ask first. "Last tracked" comes from
 your Jira worklogs (from Clockwork or logged in Jira directly) and Clockwork's own log. Epics, EP
-issues, General tasks and tasks already On Hold are never listed. The old `/stale` address goes here.
+issues, General tasks and tasks in any other status (To Do, On Hold…) are never listed. The old `/stale` address goes here.
 
 **Team**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
 delivery epics together, otherwise the epic or Jira project), and the tasks with the most time.

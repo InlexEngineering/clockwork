@@ -309,13 +309,83 @@ var ClockworkFold = (function () {
   input.addEventListener("blur", hide);
 })();
 
-// Today page: status and roadmap filters, search, grouping by roadmap
+// Tasks: the Filter button's menu, and the assignees in it. They are read
+// the first time the menu opens, since listing everyone's tasks is slow.
+(function () {
+  var tools = document.getElementById("tools");
+  if (!tools) return;
+  tools.hidden = false;
+  var button = document.getElementById("filterbtn"), menu = document.getElementById("filtermenu");
+  var note = document.getElementById("whonote"), nobody = document.getElementById("whonone");
+  var asked = false;
+
+  function say(text) { note.textContent = text; note.hidden = !text; }
+  function chip(p) {
+    var a = menu.querySelector('[data-person="' + CSS.escape(p.id) + '"]');
+    if (!a) {
+      a = document.createElement("a");
+      a.className = "chip";
+      a.href = "/tasks?who=" + encodeURIComponent(p.id);
+      a.dataset.person = p.id;
+    }
+    a.textContent = p.name;
+    count(a, p.open);
+    nobody.parentNode.insertBefore(a, nobody);
+  }
+  function count(a, n) {
+    var c = document.createElement("span");
+    c.className = "n";
+    c.textContent = " " + n;
+    a.appendChild(c);
+  }
+  function people() {
+    if (asked) return;
+    asked = true;
+    say("Loading your teammates from Jira…");
+    fetch("/tasks/people").then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (d) {
+      if (d.error) throw new Error(d.error);
+      d.people.forEach(chip);
+      count(nobody, d.unassigned);
+      say("");
+    }).catch(function () {
+      asked = false; // opening the menu again tries again
+      say("Couldn\u2019t load your teammates from Jira.");
+    });
+  }
+  function show(on) {
+    menu.hidden = !on;
+    button.setAttribute("aria-expanded", on ? "true" : "false");
+    if (!on) return;
+    // Keep it inside a short window; it scrolls when there is more.
+    menu.style.maxHeight = Math.max(180, window.innerHeight - menu.getBoundingClientRect().top - 12) + "px";
+    people();
+  }
+  button.addEventListener("click", function () { show(menu.hidden); });
+  document.addEventListener("click", function (e) {
+    if (!menu.hidden && !menu.contains(e.target) && !button.contains(e.target)) show(false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || menu.hidden) return;
+    var inside = menu.contains(document.activeElement);
+    show(false);
+    if (inside) button.focus();
+  });
+  // Someone else's tasks take a moment the first time.
+  menu.addEventListener("click", function (e) {
+    var a = e.target.closest("a.chip");
+    if (a && !e.ctrlKey && !e.metaKey && !e.shiftKey) say("Loading…");
+  });
+})();
+
+// Tasks page: status and roadmap filters, search, grouping by roadmap
 // column, and expand / collapse all. Choices are remembered in this browser.
 (function () {
   var bar = document.getElementById("filters");
   var box = document.getElementById("groups");
   if (!bar || !box) return;
-  bar.hidden = false;
   var GKEY = "clockwork.groupBy";
   function slugOf(c) { return c.dataset.status || c.dataset.roadmap; }
   // choice is which of a row of chips are showing: a list, or null for all.
@@ -333,6 +403,14 @@ var ClockworkFold = (function () {
     return {
       has: has,
       show: show,
+      // text says what is showing, or "" for everything.
+      text: function () {
+        if (!shown || all.every(has)) return "";
+        return shown.map(function (s) {
+          var c = Array.prototype.filter.call(chips, function (c) { return slugOf(c) === s; })[0];
+          return c ? c.textContent : s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, " ");
+        }).join(", ") || "None";
+      },
       // pick shows only s, or everything again if it was already the only
       // one. With add, s is switched on or off and the rest stay as they are.
       pick: function (s, add) {
@@ -346,7 +424,6 @@ var ClockworkFold = (function () {
   var chips = bar.querySelectorAll(".chip");
   var rbar = document.getElementById("roadmapfilters");
   var rchips = rbar ? rbar.querySelectorAll(".chip") : [];
-  if (rbar) rbar.hidden = false;
   var statuses = choice("clockwork.shownStatuses", chips), roads = choice("clockwork.shownRoadmaps", rchips);
   var search = document.getElementById("search");
   var nomatch = document.getElementById("nomatch");
@@ -357,7 +434,34 @@ var ClockworkFold = (function () {
 
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
+  // The filters in use show as pills under the toolbar, so a short list is
+  // never a surprise. Clicking one clears it.
+  var pills = document.getElementById("activefilters"), badge = document.getElementById("filtercount");
+  function drawPills() {
+    pills.querySelectorAll("button.pill").forEach(function (p) { p.remove(); });
+    [["Status", statuses], ["EP roadmap", roads]].forEach(function (f) {
+      var text = f[1].text();
+      if (!text) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill";
+      b.title = "Clear this filter";
+      b.textContent = f[0] + ": " + text + " ✕";
+      b.addEventListener("click", function (e) {
+        e.stopPropagation();
+        f[1].show(null);
+        apply();
+      });
+      pills.appendChild(b);
+    });
+    var n = pills.querySelectorAll(".pill").length;
+    pills.hidden = n === 0;
+    badge.hidden = n === 0;
+    badge.textContent = n;
+  }
+
   function apply() {
+    drawPills();
     var q = search.value.trim().toLowerCase();
     var any = false;
     document.body.classList.toggle("searching", q !== "");
@@ -488,7 +592,6 @@ var ClockworkFold = (function () {
   search.addEventListener("input", apply);
 
   if (viewbar) {
-    viewbar.hidden = false;
     viewbar.querySelectorAll("[data-groupby]").forEach(function (b) {
       b.addEventListener("click", function () {
         groupBy = b.dataset.groupby;
