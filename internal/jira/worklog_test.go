@@ -90,8 +90,8 @@ func TestUpdateAndDeleteWorklog(t *testing.T) {
 	if err := c.DeleteWorklog("ENG-1", "5"); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.DeleteWorklog("ENG-1", "gone"); err != nil {
-		t.Fatalf("a missing worklog should count as deleted: %v", err)
+	if err := c.DeleteWorklog("ENG-1", "gone"); err != ErrWorklogGone {
+		t.Fatalf("deleting a missing worklog: %v, want ErrWorklogGone", err)
 	}
 	want := "PUT /rest/api/3/issue/ENG-1/worklog/5,DELETE /rest/api/3/issue/ENG-1/worklog/5,DELETE /rest/api/3/issue/ENG-1/worklog/gone"
 	if strings.Join(calls, ",") != want {
@@ -173,5 +173,48 @@ func TestMyOpenWorkIncludesStandingTasks(t *testing.T) {
 		if got := tc.is.Standing(); got != tc.want {
 			t.Errorf("Standing(%+v) = %v", tc.is, got)
 		}
+	}
+}
+
+func TestMyWorklogs(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/rest/api/3/myself":
+			w.Write([]byte(`{"accountId":"me"}`))
+		case "/rest/api/3/search/jql":
+			var req map[string]any
+			json.NewDecoder(r.Body).Decode(&req)
+			if req["jql"] != `worklogAuthor = currentUser() AND worklogDate >= "2026-12-21" AND worklogDate <= "2026-12-24"` {
+				t.Errorf("jql = %v", req["jql"])
+			}
+			w.Write([]byte(`{"isLast":true,"issues":[
+				{"key":"ENG-1","fields":{"summary":"Docs","worklog":{"total":3,"worklogs":[
+					{"id":"1","author":{"accountId":"me"},"started":"2026-12-22T09:00:00.000+0800","timeSpentSeconds":3600},
+					{"id":"2","author":{"accountId":"me"},"started":"2026-12-21T23:00:00.000+0800","timeSpentSeconds":3600},
+					{"id":"3","author":{"accountId":"someone"},"started":"2026-12-22T09:00:00.000+0800","timeSpentSeconds":3600}]}}},
+				{"key":"ENG-2","fields":{"summary":"Other","worklog":{"total":30,"worklogs":[]}}}]}`))
+		case "/rest/api/3/issue/ENG-2/worklog":
+			w.Write([]byte(`{"total":1,"worklogs":[{"id":"4","author":{"accountId":"me"},"started":"2026-12-22T13:00:00.000+0800","timeSpentSeconds":1800}]}`))
+		case "/rest/api/3/issue/ENG-3/worklog":
+			w.Write([]byte(`{"total":2,"worklogs":[{"id":"5"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "a@b.c", "t")
+	from := time.Date(2026, 12, 22, 0, 0, 0, 0, time.FixedZone("AWST", 8*3600))
+	ws, err := c.MyWorklogs(from, from.AddDate(0, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ws) != 2 || ws[0].ID != "1" || ws[0].Summary != "Docs" || ws[0].Duration != time.Hour || ws[1].ID != "4" || ws[1].Key != "ENG-2" {
+		t.Errorf("worklogs = %+v", ws)
+	}
+	if on, err := c.WorklogsOn("ENG-2"); err != nil || len(on) != 1 {
+		t.Errorf("worklogs on ENG-2 = %+v, %v", on, err)
+	}
+	if _, err := c.WorklogsOn("ENG-3"); err == nil {
+		t.Error("an incomplete list should be an error")
 	}
 }

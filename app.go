@@ -60,6 +60,7 @@ type app struct {
 
 	sendMu sync.Mutex // one worklog sender at a time
 	planMu sync.Mutex // one change to the week plan at a time
+	sync   syncState  // reading the user's time back from Jira
 
 	clock12 atomic.Bool // show times as 3:04 pm, not 15:04
 
@@ -104,6 +105,8 @@ type jiraAPI interface {
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
+	MyWorklogs(from, to time.Time) ([]jira.MyWorklog, error)
+	WorklogsOn(key string) ([]jira.MyWorklog, error)
 	MyLastWorklogs(since time.Time) (map[string]time.Time, error)
 	TeamWorklogs(from, to time.Time) ([]jira.Worklog, error)
 	History(year int) (*jira.History, error)
@@ -320,7 +323,6 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/setup", http.StatusSeeOther)
 		return
 	}
-	go a.sendWorklogs(jc) // retry anything that couldn't be sent earlier
 	now := a.now()
 	page := todayPage{Version: version, JiraURL: a.newJira(jc).URL, Now: now}
 
@@ -329,6 +331,8 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 		page.JiraError = err.Error()
 	}
 	from := startOfDay(now).AddDate(0, 0, 1-today.ListDays)
+	a.syncEntries(jc, from, startOfDay(now).AddDate(0, 0, 1))
+	go a.sendWorklogs(jc) // retry anything that couldn't be sent earlier
 	entries, err := a.store.Entries(from, now.Add(time.Second))
 	if err != nil {
 		page.Flash = flash{Kind: "error", Text: "Couldn't read Clockwork's time log: " + err.Error()}
@@ -628,6 +632,7 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		}
 		a.cachedRoadmap(jc, true)
 	}
+	a.forgetSync()
 	a.mu.Lock()
 	a.epInfo = nil
 	a.eps = nil

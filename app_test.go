@@ -28,7 +28,12 @@ type fakeJira struct {
 	infoCalls     int
 	worklogs      []string
 	worklogErr    error
+	worklogGone   bool // the worklog being changed isn't in Jira any more
 	lastWorklogs  map[string]time.Time
+	mine          []jira.MyWorklog // the user's worklogs in Jira
+	mineErr       error            // set unless a test is about reading them back
+	unsearched    []jira.MyWorklog // in Jira, but the search hasn't caught up
+	mineCalls     int
 	opened        int // times the Clockwork window was brought up
 	quick         int // times quick entry was opened
 	team          []jira.Worklog
@@ -121,11 +126,33 @@ func (f *fakeJira) AddWorklog(key string, start time.Time, d time.Duration) (str
 	f.worklogs = append(f.worklogs, fmt.Sprintf("%s %s %s", key, start.Format("15:04"), formatDuration(d)))
 	return fmt.Sprintf("w%d", len(f.worklogs)), nil
 }
+func (f *fakeJira) MyWorklogs(from, to time.Time) ([]jira.MyWorklog, error) {
+	f.mineCalls++
+	var out []jira.MyWorklog
+	for _, w := range f.mine {
+		if !w.Started.Before(from) && w.Started.Before(to) {
+			out = append(out, w)
+		}
+	}
+	return out, f.mineErr
+}
+func (f *fakeJira) WorklogsOn(key string) ([]jira.MyWorklog, error) {
+	var out []jira.MyWorklog
+	for _, w := range append(append([]jira.MyWorklog{}, f.mine...), f.unsearched...) {
+		if w.Key == key {
+			out = append(out, w)
+		}
+	}
+	return out, f.mineErr
+}
 func (f *fakeJira) UpdateWorklog(key, id string, start time.Time, d time.Duration) error {
 	f.worklogs = append(f.worklogs, fmt.Sprintf("update %s %s %s %s", key, id, start.Format("15:04"), formatDuration(d)))
 	return nil
 }
 func (f *fakeJira) DeleteWorklog(key, id string) error {
+	if f.worklogGone {
+		return jira.ErrWorklogGone
+	}
 	f.worklogs = append(f.worklogs, fmt.Sprintf("delete %s %s", key, id))
 	return nil
 }
@@ -172,7 +199,7 @@ func testApp(t *testing.T) (*app, *fakeJira, *clock) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { a.store.Close() })
-	fj := &fakeJira{issues: []jira.Issue{
+	fj := &fakeJira{mineErr: errors.New("not set up in this test"), issues: []jira.Issue{
 		{Key: "ENG-319", Summary: "Document it", Status: "Inbox", ProjectKey: "ENG", ParentKey: "ENG-308", ParentSummary: "EP-103 Widget redesign", ParentIsEpic: true},
 		{Key: "PMP-2", Summary: "Import models", Status: "In Progress", ProjectKey: "PMP", ParentKey: "PMP-1", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true},
 	}}

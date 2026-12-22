@@ -178,6 +178,11 @@ exe without installing it.
 
 - **Time** is kept in a small SQLite database, `%USERPROFILE%\.inlex\clockwork\clockwork.db`: the
   running timer and every entry, and which ones are in Jira. It holds your own time only.
+- **More than one computer**: opening Today, Calendar, a day's Edit page or My week reads your worklogs
+  back from Jira for the days shown, at most once a minute (**↻** on Tasks reads them again sooner), so
+  time logged from another computer, or in Jira itself, shows on all of them. Changes and deletions made
+  elsewhere come across too. Entries read from Jira are never logged again. A running timer isn't in Jira
+  until it stops, so other computers don't show it: stop it before you switch.
 - **Jira worklogs are the shared record.** A stopped entry is logged on its task as you, with the
   task's remaining estimate left alone and no notifications. Entries under a minute are dropped. If
   Jira can't be reached, the entry waits and is sent again every 5 minutes, or with **Send now** in

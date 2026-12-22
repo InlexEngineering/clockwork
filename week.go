@@ -291,6 +291,7 @@ func (a *app) fillWeek(jc config.Jira, page *weekPage) error {
 	if err != nil {
 		return err
 	}
+	a.syncEntries(jc, page.Week.AddDate(0, 0, -7), page.Week.AddDate(0, 0, 7))
 	tracked, err := a.trackedIn(page.Week)
 	if err != nil {
 		return err

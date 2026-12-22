@@ -28,6 +28,8 @@ func (a *app) sendWorklogs(jc config.Jira) (sent, failed int) {
 	if len(un) == 0 {
 		return 0, 0
 	}
+	a.jiraTimeChanged()
+	defer a.jiraTimeChanged()
 	jcl := a.newJira(jc)
 	for _, e := range un {
 		id, err := jcl.AddWorklog(e.Key, e.Start, e.Duration(e.End))
