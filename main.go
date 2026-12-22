@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/config"
@@ -89,10 +90,13 @@ func main() {
 	// The tray icon stays until the server stops: Quit in the tray menu or on
 	// Settings, or a newer Clockwork taking over.
 	runTray(app, served)
+	// Without this line, a log that just ends means Clockwork was killed.
+	log.Printf("Clockwork %s stopped", version)
 }
 
 // setupLog writes the log to ~/.inlex/clockwork/clockwork.log as well as
-// stderr, since the Windows build has no console window.
+// stderr, since the Windows build has no console window. If Clockwork
+// crashes, Go's report of why goes there too.
 func setupLog() {
 	dir, err := config.Dir()
 	if err != nil {
@@ -106,7 +110,20 @@ func setupLog() {
 	if err != nil {
 		return
 	}
-	log.SetOutput(io.MultiWriter(os.Stderr, f))
+	log.SetOutput(io.MultiWriter(f, optionalWriter{os.Stderr}))
+	if err := debug.SetCrashOutput(f, debug.CrashOptions{}); err != nil {
+		log.Printf("crashes won't be logged: %v", err)
+	}
+}
+
+// optionalWriter ignores errors from w. Started from a shortcut, the Windows
+// build has no stderr to write to, and io.MultiWriter gives up at the first
+// writer that fails.
+type optionalWriter struct{ w io.Writer }
+
+func (o optionalWriter) Write(p []byte) (int, error) {
+	_, _ = o.w.Write(p)
+	return len(p), nil
 }
 
 // inTab opens Clockwork in a browser tab instead of its own window.

@@ -169,7 +169,8 @@ exe without installing it.
 - **Credentials** live in `%USERPROFILE%\.inlex\jira\clockwork.json` and are never sent to the
   browser.
 - The server listens on `127.0.0.1:7420` only, and refuses requests from other websites.
-- Log file: `%USERPROFILE%\.inlex\clockwork\clockwork.log`.
+- Log file: `%USERPROFILE%\.inlex\clockwork\clockwork.log`. If Clockwork crashes, the reason is at the end
+  of it, starting with `panic:` or `fatal error:`. A normal exit ends with `stopped`.
 
 ### Grouping
 

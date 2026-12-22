@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -113,18 +114,32 @@ func watchWindows() {
 	}
 }
 
-// clockworkWindows lists the browser windows showing a Clockwork page. Every
-// page's title ends in "· Clockwork".
-func clockworkWindows() []windows.HWND {
-	var found []windows.HWND
-	cb := windows.NewCallback(func(h windows.HWND, _ uintptr) uintptr {
+// foundWindows collects the windows for clockworkWindows, under its lock.
+var foundWindows struct {
+	sync.Mutex
+	list []windows.HWND
+}
+
+// enumWindowsProc is the one callback given to EnumWindows. Go never frees a
+// Windows callback, and crashes the process when it makes more than 2000 of
+// them, so it must not be made again for each search.
+var enumWindowsProc = sync.OnceValue(func() uintptr {
+	return windows.NewCallback(func(h windows.HWND, _ uintptr) uintptr {
 		if windowClass(h) == "Chrome_WidgetWin_1" && strings.HasSuffix(windowTitle(h), "· Clockwork") {
-			found = append(found, h)
+			foundWindows.list = append(foundWindows.list, h)
 		}
 		return 1
 	})
-	procEnumWindows.Call(cb, 0)
-	return found
+})
+
+// clockworkWindows lists the browser windows showing a Clockwork page. Every
+// page's title ends in "· Clockwork".
+func clockworkWindows() []windows.HWND {
+	foundWindows.Lock()
+	defer foundWindows.Unlock()
+	foundWindows.list = nil
+	procEnumWindows.Call(enumWindowsProc(), 0)
+	return foundWindows.list
 }
 
 func windowClass(h windows.HWND) string {
