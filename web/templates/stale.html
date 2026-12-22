@@ -7,14 +7,14 @@
 
   {{$now := .Now}}{{$days := .Screen.Days}}{{$jira := .JiraURL}}
   <div class="summary left">
-    <span>Your open tasks with no time logged in the last</span>
+    <span>Your In Progress tasks with no time logged in the last</span>
     <form method="get" action="/tasks/quiet" class="inline">
       <select name="days" class="autosubmit" aria-label="Days">
         {{range .DayChoices}}<option value="{{.}}"{{if eq . $days}} selected{{end}}>{{.}} days</option>{{end}}
       </select>
       <noscript><button>Show</button></noscript>
     </form>
-    {{template "help" "Quiet tasks are open tasks assigned to you that you haven't logged time on for this many days, in Clockwork or in Jira. Tick the ones to tidy up, then put them on hold, mark them done, unassign the ones that aren't yours to do, or keep them off this list for 30 days."}}
+    {{template "help" "Quiet tasks are In Progress tasks assigned to you that you haven't logged time on for this many days, in Clockwork or in Jira. Tick the ones to tidy up, then put them on hold, mark them done, unassign the ones that aren't yours to do, or keep them off this list for 30 days."}}
   </div>
 
   {{if not .JiraError}}
@@ -52,10 +52,10 @@
     {{end}}
   </form>
   {{else}}
-  <p class="empty">Nothing has gone quiet. All {{.Screen.Checked}} of your open tasks have had time logged in the last {{$days}} days, or are newer than that.</p>
+  <p class="empty">Nothing has gone quiet. {{if .Screen.Checked}}All {{.Screen.Checked}} of your In Progress tasks have had time logged in the last {{$days}} days, or are newer than that.{{else}}You have no tasks In Progress.{{end}}</p>
   {{end}}
-  <p class="hint">A task has gone quiet when it's older than {{$days}} days and you haven't logged time on it in that time.
-  Tasks already On Hold, the General tasks and epics aren't listed. "Not tracked" means none of your worklogs on it since {{.Screen.HistoryFrom.Local.Format "2 Jan"}}.
+  <p class="hint">An In Progress task has gone quiet when it's older than {{$days}} days and you haven't logged time on it in that time.
+  Tasks in any other status (To Do, Up Next, On Hold and so on), the General tasks and epics aren't listed. "Not tracked" means none of your worklogs on it since {{.Screen.HistoryFrom.Local.Format "2 Jan"}}.
   {{if .Kept}}{{.Kept}} {{if eq .Kept 1}}task you chose to keep is{{else}}tasks you chose to keep are{{end}} hidden for now.{{end}}</p>
   {{end}}
 </main>

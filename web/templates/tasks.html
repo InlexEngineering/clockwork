@@ -4,54 +4,67 @@
   {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
   {{if .JiraError}}<div class="flash error">Couldn't load your Jira tasks: {{.JiraError}}</div>{{end}}
 
-  {{template "taskstabs" .}}
-  {{if .Quiet}}
+  <div class="toolbar">
+    {{template "taskstabs" .}}
+    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP): yours, unless you pick someone else under Filter. Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
+    <div class="tools" id="tools" hidden>
+      <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
+      <button type="button" class="filterbtn" id="filterbtn" aria-expanded="false" aria-controls="filtermenu"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M4.5 8h7M7 12h2"></path></svg>Filter<span class="n" id="filtercount" hidden></span></button>
+      <form method="post" action="/refresh"><button class="iconbtn" title="Refresh from Jira. It's re-read every 30 seconds anyway; this forces it now." aria-label="Refresh from Jira"><span aria-hidden="true">↻</span></button></form>
+      <div class="filtermenu" id="filtermenu" role="group" aria-label="Filters" hidden>
+        <div class="fsec" id="whofilter">
+          <h3>Assignee</h3>
+          <div class="chips" id="whochips">
+            <a class="chip{{if not .Who}} on{{end}}" href="/tasks"{{if not .Who}} aria-current="true"{{end}}>Me</a>
+            {{if .WhoIsPerson}}<a class="chip on" href="/tasks?who={{.Who}}" data-person="{{.Who}}" aria-current="true">{{.WhoName}}</a>{{end}}
+            <a class="chip{{if eq .Who "none"}} on{{end}}" id="whonone" href="/tasks?who=none"{{if eq .Who "none"}} aria-current="true"{{end}}>Unassigned</a>
+            <a class="chip{{if eq .Who "all"}} on{{end}}" href="/tasks?who=all"{{if eq .Who "all"}} aria-current="true"{{end}}>Everyone</a>
+          </div>
+          <p class="fnote" id="whonote" role="status" hidden></p>
+        </div>
+        {{if .Statuses}}
+        <div class="fsec" id="filters">
+          <h3>Status <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span></h3>
+          <div class="chips">{{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}</div>
+        </div>
+        {{end}}
+        {{if gt (len .Roadmaps) 1}}
+        <div class="fsec" id="roadmapfilters">
+          <h3>EP roadmap <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span></h3>
+          <div class="chips">{{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}</div>
+        </div>
+        {{end}}
+        {{if .Statuses}}
+        <p class="fnote">Click a status or roadmap column to show only that one. Ctrl+click to show a few.</p>
+        <div class="fsec fview" id="viewbar">
+          {{if gt (len .Roadmaps) 1}}
+          <span class="flabel">Group by</span>
+          <span class="seg" role="group" aria-label="Group by">
+            <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>
+          </span>
+          {{end}}
+          <span class="folds">
+            <button type="button" class="link" data-fold="expand">Expand all</button> ·
+            <button type="button" class="link" data-fold="collapse">Collapse all</button>
+            <span class="rmonly" hidden>· <button type="button" class="link" data-fold="eps">Collapse EPs only</button></span>
+          </span>
+        </div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+  <div class="activefilters" id="activefilters" aria-label="Filters in use"{{if not .Who}} hidden{{end}}>
+    {{if .Who}}<a class="pill" href="/tasks" title="Back to your own tasks">Assignee: {{.WhoName}}<span aria-hidden="true"> ✕</span></a>{{end}}
+  </div>
+  {{if and .Quiet (not .Who)}}
   <div class="flash info quietnote">
-    <span><strong>{{.Quiet}} of your tasks {{if eq .Quiet 1}}has{{else}}have{{end}} gone quiet</strong>: no time logged on {{if eq .Quiet 1}}it{{else}}them{{end}} in {{.QuietDays}} days.</span>
+    <span><strong>{{.Quiet}} of your In Progress tasks {{if eq .Quiet 1}}has{{else}}have{{end}} gone quiet</strong>: no time logged on {{if eq .Quiet 1}}it{{else}}them{{end}} in {{.QuietDays}} days.</span>
     <a class="button" href="/tasks/quiet">Tidy up {{.Quiet}}</a>
   </div>
   {{end}}
+  {{if .Statuses}}<p class="empty" id="nomatch" hidden>No tasks match these filters.</p>{{end}}
 
-  <div class="summary">
-    <span>All your open Jira tasks, by Engineering Project
-      {{template "help" "Tasks lists your open Jira tasks, grouped by Engineering Project (EP). Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}</span>
-    <form method="post" action="/refresh" class="inline"><button class="link" title="Jira is re-read every 30 seconds anyway. This forces it now.">Refresh from Jira</button></form>
-  </div>
-
-  {{if .Statuses}}
-  <div class="filters" id="filters" hidden>
-    <span class="flabel">Status:</span>
-    {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
-    <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span>
-    {{template "help" "Click a status to show only its tasks, and click it again to show them all. Ctrl+click adds or removes a status, to show a few at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
-    <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
-  </div>
-  {{if gt (len .Roadmaps) 1}}
-  <div class="filters" id="roadmapfilters" hidden>
-    <span class="flabel">Roadmap:</span>
-    {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}
-    <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span>
-    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Click a column to show only its EPs, and Ctrl+click to add or remove one. Clockwork only reads the roadmap, it never changes it."}}
-  </div>
-  {{end}}
-  <div class="viewbar" id="viewbar" hidden>
-    {{if gt (len .Roadmaps) 1}}
-    <span class="flabel">Group by:</span>
-    <span class="seg" role="group" aria-label="Group by">
-      <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>
-    </span>
-    {{template "help" "EP shows one box per Engineering Project, ordered by roadmap column. Roadmap puts the EPs under a heading for each roadmap column, and each heading folds away too."}}
-    {{end}}
-    <span class="folds">
-      <button type="button" class="link" data-fold="expand">Expand all</button> ·
-      <button type="button" class="link" data-fold="collapse">Collapse all</button>
-      <span class="rmonly" hidden>· <button type="button" class="link" data-fold="eps">Collapse EPs only</button></span>
-    </span>
-  </div>
-  <p class="empty" id="nomatch" hidden>No tasks match these filters.</p>
-  {{end}}
-
-  {{$jira := .JiraURL}}{{$runningKey := .Screen.RunningKey}}
+  {{$jira := .JiraURL}}{{$who := .Who}}
   <div id="groups">
   {{range .Screen.Groups}}{{if .Tasks}}
   <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
@@ -62,20 +75,22 @@
       {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
       <span class="gtime">{{dur .Today}}</span>
     </header>
-    <ul class="tasks" id="{{.ID}}-list">
+    <ul class="tasks{{if eq $who "all"}} with-who{{end}}" id="{{.ID}}-list">
       {{range .Tasks}}
       <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
         <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
-        <span class="title">{{.Summary}}</span>
+        <span class="title" title="{{.Summary}}">{{.Summary}}</span>
+        {{if eq $who "all"}}<span class="who" title="{{.Assignee}}">{{if .Assignee}}{{.Assignee}}{{else if not .Standing}}Unassigned{{end}}</span>{{end}}
         {{if .Standing}}<span class="status s-standing" title="A standing task the whole team logs time on">Team</span>{{else}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
         <span class="ttime">{{dur .Today}}</span>
         {{if .Running}}<span class="now">Running</span>{{else}}
-        <form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}">Start</button></form>
+        {{if $who}}<form method="post" action="/work/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="{{if .Standing}}Start a timer{{else if .Assignee}}Start a timer. If it's a teammate's task, nothing else about it changes{{else}}Start a timer, assign it to you and move it to In Progress{{end}}">Start</button></form>
+        {{else}}<form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}">Start</button></form>{{end}}
         {{end}}
       </li>
       {{end}}
     </ul>
-    {{if .Epics}}{{template "newtask" .}}{{end}}
+    {{if and .Epics (not $who)}}{{template "newtask" .}}{{end}}
   </section>
   {{end}}{{end}}
   </div>
@@ -92,13 +107,13 @@
   </details>
   {{end}}
 
-  {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">You have no open Jira tasks. Nice.</p>{{end}}
+  {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">{{if .Who}}No open Jira tasks here.{{else}}You have no open Jira tasks. Nice.{{end}}</p>{{end}}
 </main>
 {{template "foot"}}{{end}}
 
 {{define "taskstabs"}}
 <nav class="seg tabs2" aria-label="Tasks view">
-  <a href="/tasks"{{if eq .Tab "all"}} aria-current="page"{{end}}>All my tasks <span class="n">{{.Open}}</span></a>
+  <a href="/tasks"{{if ne .Tab "quiet"}} aria-current="page"{{end}}>{{if eq .Tab "team"}}Open tasks{{else}}All my tasks{{end}} <span class="n">{{.Open}}</span></a>
   <a href="/tasks/quiet"{{if eq .Tab "quiet"}} aria-current="page"{{end}}>Gone quiet{{if .Quiet}} <span class="n">{{.Quiet}}</span>{{end}}</a>
 </nav>
 {{end}}

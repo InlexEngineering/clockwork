@@ -43,6 +43,7 @@ type Issue struct {
 	ParentSummary  string
 	ParentIsEpic   bool
 	Assignee       string // display name, "" if unassigned
+	AssigneeID     string // account id, "" if unassigned
 	Updated        time.Time
 	Created        time.Time
 }
@@ -98,6 +99,7 @@ type rawIssue struct {
 			Key string `json:"key"`
 		} `json:"project"`
 		Assignee *struct {
+			AccountID   string `json:"accountId"`
 			DisplayName string `json:"displayName"`
 		} `json:"assignee"`
 		Parent *struct {
@@ -125,6 +127,7 @@ func (r rawIssue) issue() Issue {
 	}
 	if f.Assignee != nil {
 		is.Assignee = f.Assignee.DisplayName
+		is.AssigneeID = f.Assignee.AccountID
 	}
 	if t, err := time.Parse("2006-01-02T15:04:05.000-0700", f.Updated); err == nil {
 		is.Updated = t
@@ -205,6 +208,15 @@ func (c *Client) MyOpenWork() ([]Issue, error) {
 		}
 	}
 	return nil, err
+}
+
+// teamOpenMax caps how many of the team's open tasks are read.
+const teamOpenMax = 2000
+
+// TeamOpenWork returns everyone's open tasks outside project EP, and those
+// nobody has. Epics are left out.
+func (c *Client) TeamOpenWork() ([]Issue, error) {
+	return c.Search(fmt.Sprintf(`project != %s AND issuetype != Epic AND statusCategory != Done ORDER BY updated DESC`, ProtectedProject), teamOpenMax)
 }
 
 // IssuesByKey returns the named issues (any assignee, any status).

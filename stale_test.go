@@ -18,7 +18,9 @@ func staleApp(t *testing.T) (*app, *fakeJira) {
 	old := now.AddDate(0, -3, 0)
 	for i := range fj.issues {
 		fj.issues[i].Created = old
+		fj.issues[i].Status = "In Progress"
 	}
+	fj.issues = append(fj.issues, jira.Issue{Key: "ENG-400", Summary: "Not started", Status: "To Do", ProjectKey: "ENG", Created: old})
 	fj.issues = append(fj.issues, jira.Issue{Key: "EP-5", Summary: "Protected", Status: "In Progress", ProjectKey: "EP", Created: old})
 	return a, fj
 }
@@ -38,6 +40,9 @@ func TestQuietPageListsUntrackedTasks(t *testing.T) {
 	}
 	if !strings.Contains(body, `name="key" value="ENG-319"`) || !strings.Contains(body, `value="hold"`) {
 		t.Error("quiet tasks should have tick boxes and the bulk buttons")
+	}
+	if strings.Contains(body, "ENG-400") {
+		t.Error("a To Do task hasn't been started, so it can't go quiet")
 	}
 	if strings.Contains(body, "EP-5") {
 		t.Error("EP issues must never be listed")
