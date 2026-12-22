@@ -25,7 +25,7 @@
     <a href="/team/plan" class="{{if eq . "team"}}active{{end}}">Team</a>
   </nav>
   <button type="button" class="theme" id="theme" title="Theme: follows Windows" aria-label="Theme" hidden><span class="ticon" aria-hidden="true"></span><span class="tname">Auto</span></button>
-  <a class="settings{{if eq . "setup"}} active{{end}}" href="/setup"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path><circle cx="12" cy="12" r="7"></circle></svg>Settings</a>
+  <a class="settings{{if eq . "setup"}} active{{end}}" href="/setup" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path><circle cx="12" cy="12" r="7"></circle></svg><span class="word">Settings</span></a>
 </header>
 {{with runningTimer}}
 <section class="timerbar" aria-label="Running timer">

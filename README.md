@@ -144,6 +144,9 @@ browser tab, so it gets its own taskbar button with Clockwork's clock on it (Clo
 window its own taskbar identity, so it isn't grouped with the browser). Run `clockwork.exe -tab` to use a normal tab instead. The
 page can also be installed as an app from the browser's menu.
 
+The window can be made as small as 600 x 480. Drag it any smaller and it goes back to that size when you
+stop dragging.
+
 Closing the window leaves Clockwork running, with its clock icon in the notification area next to the
 Windows clock. The icon has a green dot while a timer is running and a red **!** while none is, and hovering over it shows
 the task and how long it has run. Click it for **quick entry**, or, while a timer is running, to bring the Clockwork window up (or open it
