@@ -151,9 +151,14 @@ var enumWindowsProc = sync.OnceValue(func() uintptr {
 	})
 })
 
-// clockworkWindows lists the browser windows showing a Clockwork page. Every
-// page's title ends in "· Clockwork".
+// clockworkWindows lists Clockwork's windows, without quick entry's.
 func clockworkWindows() []windows.HWND {
+	return slices.DeleteFunc(allClockworkWindows(), func(h windows.HWND) bool { return windowTitle(h) == quickTitle })
+}
+
+// allClockworkWindows lists the browser windows showing a Clockwork page.
+// Every page's title ends in "· Clockwork".
+func allClockworkWindows() []windows.HWND {
 	foundWindows.Lock()
 	defer foundWindows.Unlock()
 	foundWindows.list = nil
@@ -195,7 +200,7 @@ func showWindow() bool {
 // It is for quitting from the tray only: when a newer Clockwork takes over,
 // the window stays open and moves to the new copy.
 func closeWindows() {
-	for _, h := range clockworkWindows() {
+	for _, h := range allClockworkWindows() {
 		// Other apps are built on Chromium too, and could have a window whose
 		// title ends the same way. Never close one of those.
 		if !slices.Contains(browsers, windowExe(h)) {

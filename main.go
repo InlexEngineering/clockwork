@@ -59,6 +59,7 @@ func main() {
 	if kind, text := installMessage(selfInstall()); text != "" {
 		app.setFlash(kind, text)
 	}
+	closeQuickWindow()
 	go watchWindows()
 	go app.watchForUpdates()
 	go app.watchActivity()
@@ -91,6 +92,7 @@ func main() {
 	// The tray icon stays until the server stops: Quit in the tray menu or on
 	// Settings, or a newer Clockwork taking over.
 	runTray(app, served)
+	closeQuickWindow()
 	// Without this line, a log that just ends means Clockwork was killed.
 	log.Printf("Clockwork %s stopped", version)
 }

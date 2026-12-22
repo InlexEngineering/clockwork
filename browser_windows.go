@@ -23,14 +23,24 @@ func openURL(url string) error {
 // using Microsoft Edge's app mode (or Chrome's, if Edge isn't found). It
 // falls back to a normal browser tab.
 func openApp(url string) error {
+	if openAppWindow(url) {
+		return nil
+	}
+	return openURL(url)
+}
+
+// openAppWindow opens url in its own window, and reports false if there is no
+// browser that can. Always ask for the same size: Edge goes on using the one
+// it was first started with.
+func openAppWindow(url string) bool {
 	for _, exe := range browsers {
 		if p := findBrowser(exe); p != "" {
 			if err := shellExecute(p, `--app="`+url+`" --window-size=1120,860`); err == nil {
-				return nil
+				return true
 			}
 		}
 	}
-	return openURL(url)
+	return false
 }
 
 // findBrowser looks a browser up in Windows' App Paths registry, then in

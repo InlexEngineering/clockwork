@@ -30,6 +30,7 @@ type fakeJira struct {
 	worklogErr    error
 	lastWorklogs  map[string]time.Time
 	opened        int // times the Clockwork window was brought up
+	quick         int // times quick entry was opened
 	team          []jira.Worklog
 	teamCalls     int
 	teamOpenCalls int
@@ -161,6 +162,8 @@ func testApp(t *testing.T) (*app, *fakeJira, *clock) {
 	a.newJira = func(config.Jira) jiraAPI { return fj }
 	a.now = c.now
 	a.openPage = func(string) { fj.opened++ }
+	a.showQuick = func() { fj.quick++ }
+	a.hideQuick = func(bool) bool { return true }
 	a.updates = nil
 	return a, fj, c
 }

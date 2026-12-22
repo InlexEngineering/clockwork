@@ -97,8 +97,7 @@ func TestShowWindowReusesTheOpenWindow(t *testing.T) {
 }
 
 const (
-	swShow     = 5
-	swMinimize = 6
+	swShow = 5
 )
 
 func show(h windows.HWND, how uintptr) {

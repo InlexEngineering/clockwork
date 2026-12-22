@@ -46,7 +46,12 @@
   </div>
 </section>
 {{else}}{{if jiraReady}}
-<section class="workbar" id="work" aria-label="Start a timer" hidden>
+{{template "workbox"}}
+{{end}}{{end}}
+</div>
+{{end}}
+
+{{define "workbox"}}<section class="workbar" id="work" aria-label="Start a timer" hidden>
   <div class="workin">
     <button type="button" class="workep" id="workep" title="Search everything again" hidden></button>
     <button type="button" class="workep" id="workfrom" title="Start now instead" hidden></button>
@@ -54,10 +59,7 @@
     <div class="worklist" id="worklist" role="listbox" aria-label="Suggestions" hidden></div>
   </div>
   <form method="post" id="workform" hidden><input type="hidden" name="key"><input type="hidden" name="ep"><input type="hidden" name="epic"><input type="hidden" name="summary"><input type="hidden" name="after"></form>
-</section>
-{{end}}{{end}}
-</div>
-{{end}}
+</section>{{end}}
 
 {{define "help"}}<span class="help" tabindex="0" role="button" aria-label="Help"><span class="q" aria-hidden="true">?</span><span class="tip" role="tooltip">{{.}}</span></span>{{end}}
 
