@@ -34,11 +34,12 @@ nav { display: flex; gap: 4px; flex: 1; }
 nav a, nav .soon { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--muted); }
 nav a.active { background: var(--bg); color: var(--text); font-weight: 600; }
 nav .soon { opacity: .5; cursor: default; }
-.settings { color: var(--muted); text-decoration: none; }
+.settings { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+.settings:hover { color: var(--text); }
+.settings.active { background: var(--bg); color: var(--text); font-weight: 600; }
 main { max-width: 980px; margin: 0 auto; padding: 20px 24px 40px; }
 main.narrow { max-width: 620px; }
 footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--muted); font-size: 13px; }
-footer .ver { margin-left: 8px; }
 .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
 .flash.ok { background: var(--ok-bg); }
 .flash.error { background: var(--err-bg); color: var(--err); }
@@ -366,3 +367,10 @@ button.caladd:hover { border-color: var(--accent); }
 .caldialog .hint { margin: -6px 0 12px; }
 .calbuttons a { font-size: 14px; }
 button.caldelete { margin-left: auto; color: var(--err); }
+
+/* Settings: version, updates and Quit */
+.aboutbuttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.card .aboutbuttons button.start { margin-top: 0; }
+button.plain { background: var(--card); border-color: var(--line); color: var(--text); }
+button.plain:hover { border-color: var(--accent); }
+.about .hint { margin-bottom: 0; }

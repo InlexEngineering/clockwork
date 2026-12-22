@@ -41,7 +41,7 @@ time, coloured by epic. Use the arrows, **Today** or the date box to change day,
 to zoom. To add time you didn't track, drag across an empty space or point at it and click the **+**,
 then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
-task or times, or delete it, in a small popup. Set your **working hours** in Setup to have them stand out on the timeline.
+task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
 
 **Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no
 time logged in that time, longest-neglected first, each with an **On Hold** button. "Last tracked"
@@ -54,6 +54,9 @@ Everyone sees the same report.
 
 The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
 marks explain each part of a page.
+
+**Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, your working
+hours, and the Jira connection.
 
 ## Install and run
 
@@ -71,7 +74,7 @@ Clockwork opens in its own window (Microsoft Edge's app mode, or Chrome's if Edg
 browser tab, so it gets its own taskbar button. Run `clockwork.exe -tab` to use a normal tab instead. The
 page can also be installed as an app from the browser's menu.
 
-Closing the window leaves Clockwork running. **Quit Clockwork** at the bottom of the page stops it. Opening it again
+Closing the window leaves Clockwork running. **Quit Clockwork** in **Settings** stops it. Opening it again
 while it's running just brings the page back up. To update, use **Update now** when Clockwork offers
 it, or download the new exe and double-click it: it closes the older copy, replaces the installed
 one, and takes over. The shortcuts are refreshed too.

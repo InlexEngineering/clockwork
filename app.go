@@ -516,7 +516,9 @@ type setupPage struct {
 	Error    string
 	TokenURL string
 	Hours    calendar.Hours
-	Notice   flash // shown but kept, so Today shows it again after setup
+	Notice   flash // until Jira is connected it is kept, so Today shows it too
+	Unsent   int   // stopped entries not yet in Jira
+	Update   *update.Release
 }
 
 func (a *app) setupPage() setupPage {
@@ -533,7 +535,14 @@ func (a *app) setupPage() setupPage {
 	}
 	a.mu.Lock()
 	p.Notice = a.flash
+	if p.HasToken {
+		a.flash = flash{}
+	}
+	p.Update = a.available
 	a.mu.Unlock()
+	if un, err := a.store.Unsent(); err == nil {
+		p.Unsent = len(un)
+	}
 	return p
 }
 

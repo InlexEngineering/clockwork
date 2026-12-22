@@ -59,7 +59,7 @@ type Error struct {
 func (e *Error) Error() string {
 	switch e.Status {
 	case http.StatusUnauthorized:
-		return "Jira rejected the email or API token. Check them on the setup page."
+		return "Jira rejected the email or API token. Check them in Settings."
 	case http.StatusForbidden:
 		return "Jira says you don't have permission to do that."
 	}

@@ -10,7 +10,7 @@
     <h1>{{.Day.Format "Mon 2 Jan"}}</h1>
     <a class="caltoday" href="/calendar" {{if .IsToday}}aria-current="date"{{end}}>Today</a>
     <form method="get" action="/calendar"><input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit"></form>
-    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or point at it and click the +, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Working hours are set in Setup. Overlapping entries sit side by side. The + and − in the corner zoom."}}
+    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or point at it and click the +, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Working hours are set in Settings. Overlapping entries sit side by side. The + and − in the corner zoom."}}
     <span class="caltotal" title="Tracked this day">{{with dur .Total}}{{.}}{{else}}0m{{end}}</span>
     <button type="button" class="caladd" id="caladd">Add time</button>
   </div>

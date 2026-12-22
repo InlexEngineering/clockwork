@@ -1,26 +1,37 @@
-{{define "setup.html"}}{{template "head" "Setup"}}
+{{define "setup.html"}}{{template "head" "Settings"}}
 {{template "nav" "setup"}}
 <main class="narrow">
-  <h1>Set up Clockwork</h1>
+  <h1>{{if .HasToken}}Settings{{else}}Set up Clockwork{{end}}</h1>
   {{if .Error}}<div class="flash error">{{.Error}}</div>{{else}}{{with .Notice}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}{{end}}
 
-  <form method="post" action="/setup" class="card">
-    <h2>Connect to Jira</h2>
-    <ol class="steps">
-      <li>Open <a href="{{.TokenURL}}" target="_blank" rel="noopener">your Atlassian API tokens</a> and click <b>Create API token</b>. Call it "Clockwork".</li>
-      <li>Copy the token and paste it below with the email you use for Jira.</li>
-    </ol>
-    <label>Jira email <input type="email" name="email" value="{{.Jira.Email}}" required autocomplete="username"></label>
-    <label>API token <input type="password" name="api_token" {{if not .HasToken}}required{{end}} placeholder="{{if .HasToken}}Saved. Leave blank to keep it{{end}}" autocomplete="off"></label>
-    <details>
-      <summary>Advanced</summary>
-      <label>Jira site <input type="url" name="site" value="{{.Jira.Site}}" required></label>
-    </details>
-    <p class="hint">Saved on this PC only, in your user folder under <code>.inlex</code>. It is never shown in the page or sent anywhere except Jira.</p>
-    <button class="start">Save and continue</button>
-  </form>
-
   {{if .HasToken}}
+  {{template "about" .}}
+  {{template "hours" .}}
+  {{template "jiraform" .}}
+  {{else}}
+  {{template "jiraform" .}}
+  {{template "about" .}}
+  {{end}}
+</main>
+{{template "foot"}}{{end}}
+
+{{define "about"}}
+  <section class="card about" id="about">
+    <h2>Clockwork {{.Version}}</h2>
+    {{if .HasToken}}
+    <div>{{if .Unsent}}<span class="unsent">{{.Unsent}} {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet.</span>
+      <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>{{else}}All tracked time is in Jira.{{end}}</div>
+    {{end}}
+    <div class="aboutbuttons">
+      {{if .Update}}<form method="post" action="/update"><button class="start">Update to {{.Update.Tag}}</button></form>
+      {{else}}<form method="post" action="/update/check"><button class="plain">Check for updates</button></form>{{end}}
+      <form method="post" action="/quit"><button class="plain">Quit Clockwork</button></form>
+    </div>
+    <p class="hint">Closing the window leaves Clockwork running. Quit stops it until you open it again.</p>
+  </section>
+{{end}}
+
+{{define "hours"}}
   <form method="post" action="/setup/hours" class="card" id="hours">
     <h2>Working hours</h2>
     <p class="hint">The calendar shows these hours in a lighter shade. Leave both times blank to turn this off.</p>
@@ -33,6 +44,22 @@
     </div>
     <button class="start">Save working hours</button>
   </form>
-  {{end}}
-</main>
-{{template "foot"}}{{end}}
+{{end}}
+
+{{define "jiraform"}}
+  <form method="post" action="/setup" class="card">
+    <h2>{{if .HasToken}}Jira connection{{else}}Connect to Jira{{end}}</h2>
+    <ol class="steps">
+      <li>Open <a href="{{.TokenURL}}" target="_blank" rel="noopener">your Atlassian API tokens</a> and click <b>Create API token</b>. Call it "Clockwork".</li>
+      <li>Copy the token and paste it below with the email you use for Jira.</li>
+    </ol>
+    <label>Jira email <input type="email" name="email" value="{{.Jira.Email}}" required autocomplete="username"></label>
+    <label>API token <input type="password" name="api_token" {{if not .HasToken}}required{{end}} placeholder="{{if .HasToken}}Saved. Leave blank to keep it{{end}}" autocomplete="off"></label>
+    <details>
+      <summary>Advanced</summary>
+      <label>Jira site <input type="url" name="site" value="{{.Jira.Site}}" required></label>
+    </details>
+    <p class="hint">Saved on this PC only, in your user folder under <code>.inlex</code>. It is never shown in the page or sent anywhere except Jira.</p>
+    <button class="start">{{if .HasToken}}Save{{else}}Save and continue{{end}}</button>
+  </form>
+{{end}}

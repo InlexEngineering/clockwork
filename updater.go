@@ -109,7 +109,7 @@ func (a *app) handleUpdate(w http.ResponseWriter, r *http.Request) {
 	a.render(w, "updating.html", updatingPage{Version: version, Tag: rel.Tag})
 }
 
-// handleCheckUpdate checks now, from the Setup page.
+// handleCheckUpdate checks now, from the Settings page.
 func (a *app) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 	a.checkForUpdate()
 	a.mu.Lock()
@@ -124,5 +124,5 @@ func (a *app) handleCheckUpdate(w http.ResponseWriter, r *http.Request) {
 		a.flash = flash{Kind: "ok", Text: "Clockwork " + version + " is the latest version."}
 	}
 	a.mu.Unlock()
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/setup", http.StatusSeeOther)
 }

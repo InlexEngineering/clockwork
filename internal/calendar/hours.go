@@ -19,7 +19,7 @@ type Hours struct {
 // Set reports whether there are working hours at all.
 func (h Hours) Set() bool { return h.From != "" && h.To != "" }
 
-// ParseHours checks what was typed in Setup. Both times blank turns working
+// ParseHours checks what was typed in Settings. Both times blank turns working
 // hours off.
 func ParseHours(from, to string, days map[int]bool) (Hours, error) {
 	from, to = strings.TrimSpace(from), strings.TrimSpace(to)

@@ -121,13 +121,12 @@
 
   {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">You have no open Jira tasks. Nice.</p>{{end}}
 </main>
+{{if .Unsent}}
 <footer>
-  {{if .Unsent}}<span class="unsent" title="{{.SendError}}">{{.Unsent}} {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet.</span>
-  <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>{{else}}All tracked time is in Jira.{{end}}
-  <span class="ver">Clockwork {{.Version}}</span>
-  <form method="post" action="/update/check" class="inline"><button class="link">Check for updates</button></form>
-  <form method="post" action="/quit" class="inline"><button class="link">Quit Clockwork</button></form>
+  <span class="unsent" title="{{.SendError}}">{{.Unsent}} {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet.</span>
+  <form method="post" action="/send" class="inline"><button class="link">Send now</button></form>
 </footer>
+{{end}}
 {{template "foot"}}{{end}}
 
 {{define "newtask"}}
