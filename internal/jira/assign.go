@@ -39,3 +39,15 @@ func (c *Client) AssignToMe(key string) error {
 	}
 	return c.do(http.MethodPut, "/rest/api/3/issue/"+key+"/assignee", map[string]string{"accountId": id}, nil)
 }
+
+// Unassign leaves an issue with nobody assigned, for a task that isn't
+// the user's to do.
+func (c *Client) Unassign(key string) error {
+	if !keyRe.MatchString(key) {
+		return errors.New("that isn't a Jira task")
+	}
+	if strings.HasPrefix(key, ProtectedProject+"-") {
+		return errors.New("issues in project EP are never changed")
+	}
+	return c.do(http.MethodPut, "/rest/api/3/issue/"+key+"/assignee", map[string]any{"accountId": nil}, nil)
+}

@@ -1,6 +1,6 @@
 {{define "today.html"}}{{template "head" "Today"}}
 {{template "nav" "today"}}
-<main>
+<main class="wide">
   {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
   {{if .JiraError}}<div class="flash error">Couldn't load your Jira tasks: {{.JiraError}}</div>{{end}}
 
@@ -24,87 +24,88 @@
   </section>
   {{end}}
 
-  <div class="summary">
-    <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
-      {{template "help" "Today lists your open Jira tasks, grouped by Engineering Project (EP). Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}</span>
-    <form method="post" action="/refresh" class="inline"><button class="link" title="Jira is re-read every 30 seconds anyway. This forces it now.">Refresh from Jira</button></form>
-  </div>
+  {{$p := .}}{{$jira := .JiraURL}}{{$run := .List.RunningKey}}
+  <div class="todaygrid">
+  <div class="daylist">
+    <div class="summary">
+      <span>Tracked today: <strong>{{with dur .List.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
+        {{template "help" "Today lists the time you've tracked, newest first, with the last week below. Press ▶ on an entry to carry on with that task. Edit opens a day to fix start and end times, move time to another task, delete an entry or add time you forgot. Each entry is logged on its task in Jira when it stops."}}</span>
+    </div>
 
-  {{if .Statuses}}
-  <div class="filters" id="filters" hidden>
-    <span class="flabel">Status:</span>
-    {{range .Statuses}}<button type="button" class="chip on" data-status="{{slug .}}" aria-pressed="true">{{.}}</button>{{end}}
-    <span class="allnone"><button type="button" class="link" data-all="status">All</button> · <button type="button" class="link" data-none="status">None</button></span>
-    {{template "help" "Click a status to show only its tasks, and click it again to show them all. Ctrl+click adds or removes a status, to show a few at once. The task with the running timer is always shown. Your choice is remembered on this PC."}}
-    <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
-  </div>
-  {{if gt (len .Roadmaps) 1}}
-  <div class="filters" id="roadmapfilters" hidden>
-    <span class="flabel">Roadmap:</span>
-    {{range .Roadmaps}}<button type="button" class="chip on" data-roadmap="{{slug .}}" data-label="{{.}}" aria-pressed="true">{{.}}</button>{{end}}
-    <span class="allnone"><button type="button" class="link" data-all="roadmap">All</button> · <button type="button" class="link" data-none="roadmap">None</button></span>
-    {{template "help" "Each EP's column on the EP roadmap in Jira Product Discovery: Now, Closing, Next, Later or Done. Click a column to show only its EPs, and Ctrl+click to add or remove one. Clockwork only reads the roadmap, it never changes it."}}
-  </div>
-  {{end}}
-  <div class="viewbar" id="viewbar" hidden>
-    {{if gt (len .Roadmaps) 1}}
-    <span class="flabel">Group by:</span>
-    <span class="seg" role="group" aria-label="Group by">
-      <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>
-    </span>
-    {{template "help" "EP shows one box per Engineering Project, ordered by roadmap column. Roadmap puts the EPs under a heading for each roadmap column, and each heading folds away too."}}
-    {{end}}
-    <span class="folds">
-      <button type="button" class="link" data-fold="expand">Expand all</button> ·
-      <button type="button" class="link" data-fold="collapse">Collapse all</button>
-      <span class="rmonly" hidden>· <button type="button" class="link" data-fold="eps">Collapse EPs only</button></span>
-    </span>
-  </div>
-  <p class="empty" id="nomatch" hidden>No tasks match these filters.</p>
-  {{end}}
-
-  {{$jira := .JiraURL}}{{$runningKey := .Screen.RunningKey}}
-  <div id="groups">
-  {{range .Screen.Groups}}{{if .Tasks}}
-  <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
-    <header>
-      <button type="button" class="fold" aria-expanded="true" aria-controls="{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
-      {{if ne .EP 0}}<a class="jlink" href="{{call $jira (printf "EP-%d" .EP)}}" target="_blank" rel="noopener" data-ep="{{.EP}}" aria-label="Open EP-{{.EP}} in Jira">Jira<span aria-hidden="true"> ↗</span></a>
-      {{else}}{{range .Epics}}<a class="jlink" href="{{call $jira .Key}}" target="_blank" rel="noopener" title="Open epic {{.Key}} in Jira">{{.Key}}<span aria-hidden="true"> ↗</span></a>{{end}}{{end}}
-      {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
-      <span class="gtime">{{dur .Today}}</span>
-    </header>
-    <ul class="tasks" id="{{.ID}}-list">
-      {{range .Tasks}}
-      <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
-        <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
-        <span class="title">{{.Summary}}</span>
-        {{if .Standing}}<span class="status s-standing" title="A standing task the whole team logs time on">Team</span>{{else}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
-        <span class="ttime">{{dur .Today}}</span>
-        {{if .Running}}<span class="now">Running</span>{{else}}
-        <form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}">Start</button></form>
+    {{range .List.Days}}
+    <section class="group dayblock" id="day-{{.Date.Format "2006-01-02"}}">
+      <header>
+        <h2>{{daylabel .Date $p.Now}}</h2>
+        <span class="muted">{{len .Entries}} {{if eq (len .Entries) 1}}entry{{else}}entries{{end}}</span>
+        {{if .Unsent}}<span class="pending">{{.Unsent}} not in Jira yet</span>{{else if not .IsToday}}<span class="inj">All in Jira</span>{{end}}
+        <a class="edit" href="/review?day={{.Date.Format "2006-01-02"}}" title="Fix times, move or delete entries, or add time you didn't track on this day">Edit</a>
+        <span class="gtime">{{dur .Total}}</span>
+      </header>
+      <ul class="entries timeline">
+        {{range .Entries}}
+        <li class="{{if .Running}}is-running{{end}}">
+          <span class="when">{{.Start.Local.Format "3:04 pm"}} – {{if .Running}}now{{else}}{{.End.Local.Format "3:04 pm"}}{{end}}</span>
+          <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+          <span class="title" title="{{.Summary}}">{{.Summary}}</span>
+          {{if .Context}}<span class="ctx" title="{{.Context}}">{{.Context}}</span>{{end}}
+          {{if .Away}}<span class="pending" title="Answer &quot;you were away&quot; above first">Away</span>{{else if .SendError}}<span class="bad" title="{{.SendError}}">Not sent</span>{{end}}
+          <span class="edur">{{if .Running}}{{dur (.Duration $p.Now)}}{{else}}{{dur (.Duration .End)}}{{end}}</span>
+          {{if .Running}}<span class="now">Running</span>
+          {{else if eq .Key $run}}<span class="resume-gap" aria-hidden="true"></span>
+          {{else}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}} now" aria-label="Resume {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}
+        </li>
         {{end}}
-      </li>
+      </ul>
+      {{if and .IsToday $p.List.Wrap}}
+      <div class="wrap" id="wrap">
+        <h3>Wrap up: tasks you worked on today{{template "help" "Move a task on in Jira with one click: Done when it's finished, On Hold when it's waiting on something, In Progress when you'll carry on tomorrow."}}</h3>
+        <ul>
+          {{range $p.List.Wrap}}
+          <li>
+            <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+            <span class="title">{{.Summary}}</span>
+            <span class="status s-{{slug .Status}}">{{.Status}}</span>
+            {{$k := .Key}}{{range .Moves}}<form method="post" action="/status"><input type="hidden" name="key" value="{{$k}}"><input type="hidden" name="status" value="{{.}}"><button class="small" title="Move {{$k}} to {{.}} in Jira">{{.}}</button></form>{{end}}
+          </li>
+          {{end}}
+        </ul>
+      </div>
       {{end}}
-    </ul>
-    {{if .Epics}}{{template "newtask" .}}{{end}}
-  </section>
-  {{end}}{{end}}
+    </section>
+    {{else}}
+    <p class="empty">Nothing tracked in the last week. Type what you're working on in the box at the top to start a timer, or pick a task on the right.</p>
+    {{end}}
   </div>
 
-  {{if .HasEmpty}}
-  <details class="empty-groups">
-    <summary>Epics with no tasks assigned to you</summary>
-    {{range .Screen.Groups}}{{if not .Tasks}}
-    <section class="group compact">
-      <header><h2>{{.Title}}</h2></header>
-      {{template "newtask" .}}
+  <aside class="side" aria-label="Tasks to start">
+    {{if .Side.PickUp}}
+    <section class="card sidecard">
+      <h2>Pick up where you left off</h2>
+      <ul>{{range .Side.PickUp}}<li>{{template "sidetask" .}}</li>{{end}}</ul>
     </section>
-    {{end}}{{end}}
-  </details>
-  {{end}}
-
-  {{if and (not .Screen.Groups) (not .JiraError)}}<p class="empty">You have no open Jira tasks. Nice.</p>{{end}}
+    {{end}}
+    {{if .Side.InProgress}}
+    <section class="card sidecard">
+      <h2>Your tasks in progress</h2>
+      <ul>{{range .Side.InProgress}}<li>{{template "sidetask" .}}</li>{{end}}</ul>
+    </section>
+    {{end}}
+    {{if not (or .Side.PickUp .Side.InProgress)}}
+    <section class="card sidecard">
+      <h2>No tasks on the go</h2>
+      <p class="muted">Type what you're working on in the box at the top. Pick an EP, then <strong>+ New task</strong> makes the task in Jira and starts the timer.</p>
+    </section>
+    {{end}}
+    {{if .Side.Open}}<p class="alltasks"><a href="/tasks">All {{.Side.Open}} of your tasks</a></p>{{end}}
+    {{if .Side.General}}
+    <section class="card sidecard">
+      <h2>General{{template "help" "Standing tasks the whole team logs time on. Starting one never changes its status."}}</h2>
+      <div class="chips">{{range .Side.General}}<button class="chipbtn" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}} {{.Summary}}">{{.Summary}}</button>{{end}}</div>
+    </section>
+    {{end}}
+  </aside>
+  </div>
+  <form method="post" action="/work/start" id="resumeform" hidden></form>
 </main>
 {{if .Unsent}}
 <footer>
@@ -114,16 +115,7 @@
 {{end}}
 {{template "foot"}}{{end}}
 
-{{define "newtask"}}
-<details class="new">
-  <summary>+ New task</summary>
-  <form method="post" action="/new">
-    {{if gt (len .Epics) 1}}
-      <span class="under">under</span>
-      <select name="epic" aria-label="Epic">{{range .Epics}}<option value="{{.Key}}">{{.Summary}} ({{.ProjectKey}})</option>{{end}}</select>
-    {{else}}{{$ep := .EP}}{{range .Epics}}<input type="hidden" name="epic" value="{{.Key}}"><span class="under" title="Created under epic {{.Key}}">under {{if ne $ep 0}}EP-{{$ep}}{{else}}{{.Summary}}{{end}}</span>{{end}}{{end}}
-    <input name="summary" placeholder="Task title" required maxlength="250">
-    <button class="start">Create and start</button>
-  </form>
-</details>
+{{define "sidetask"}}
+<span class="sk"><span class="key">{{.Key}}</span> <span class="title" title="{{.Summary}}">{{.Summary}}</span></span>
+<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>
 {{end}}

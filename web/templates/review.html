@@ -2,7 +2,7 @@
 {{template "nav" "review"}}
 <main>
   <div class="dayhead">
-    <h1>Review {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}{{template "help" "Review is for the end of the day (or any earlier day). Each task shows the time you tracked on it. Fix a start or end time, move an entry to the right task, delete one, or add time you forgot to track, and update the task's status. Preview shows every change first; nothing happens until you press Apply, and Jira's worklogs are kept in step. Use the arrows or the date box to review another day."}}</h1>
+    <h1>Edit {{if .IsToday}}today{{else}}{{.Data.Day.Format "Monday 2 January"}}{{end}}{{template "help" "Each task shows the time you tracked on it this day. Fix a start or end time, move an entry to the right task, delete one, or add time you forgot to track, and update the task's status. Preview shows every change first; nothing happens until you press Apply, and Jira's worklogs are kept in step. Use the arrows or the date box to edit another day."}}</h1>
     <form method="get" action="/review" class="daynav">
       {{if .Prev}}<a href="/review?day={{.Prev}}" title="Previous day">‹</a>{{end}}
       <input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit">

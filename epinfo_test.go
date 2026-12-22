@@ -6,10 +6,10 @@ import (
 	"testing"
 )
 
-func TestTodayLinksEPsToJiraAndOffersGrouping(t *testing.T) {
+func TestTasksLinksEPsToJiraAndOffersGrouping(t *testing.T) {
 	a, fj, _ := testApp(t)
 	fj.roadmap = map[int]string{103: "Later", 82: "Now"}
-	body := get(t, a.routes(), "/").Body.String()
+	body := get(t, a.routes(), "/tasks").Body.String()
 	for _, want := range []string{
 		`href="https://example.atlassian.net/browse/EP-82"`,
 		`data-ep="82"`,

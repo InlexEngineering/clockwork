@@ -23,9 +23,9 @@ func staleApp(t *testing.T) (*app, *fakeJira) {
 	return a, fj
 }
 
-func TestStalePageListsUntrackedTasks(t *testing.T) {
+func TestQuietPageListsUntrackedTasks(t *testing.T) {
 	a, _ := staleApp(t)
-	rec := get(t, a.routes(), "/stale")
+	rec := get(t, a.routes(), "/tasks/quiet")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
@@ -36,34 +36,69 @@ func TestStalePageListsUntrackedTasks(t *testing.T) {
 	if strings.Contains(body, ">PMP-2<") {
 		t.Error("PMP-2 was tracked 2 days ago and shouldn't be listed")
 	}
-	if !strings.Contains(body, `class="group has-tasks collapsible"`) {
-		t.Error("stale tasks should be grouped")
+	if !strings.Contains(body, `name="key" value="ENG-319"`) || !strings.Contains(body, `value="hold"`) {
+		t.Error("quiet tasks should have tick boxes and the bulk buttons")
 	}
 	if strings.Contains(body, "EP-5") {
 		t.Error("EP issues must never be listed")
 	}
 }
 
-func TestHoldMovesTaskToOnHold(t *testing.T) {
-	a, fj := staleApp(t)
-	h := a.routes()
-	rec := post(t, h, "/stale/hold", url.Values{"key": {"ENG-319"}, "days": {"30"}}, here)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/stale?days=30" {
+func TestOldStaleAddressGoesToQuiet(t *testing.T) {
+	a, _ := staleApp(t)
+	rec := get(t, a.routes(), "/stale?days=30")
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/tasks/quiet?days=30" {
 		t.Fatalf("got %d %q", rec.Code, rec.Header().Get("Location"))
-	}
-	if len(fj.transitions) != 1 || fj.transitions[0] != "ENG-319->On Hold" {
-		t.Fatalf("transitions = %v", fj.transitions)
-	}
-	if body := get(t, h, "/stale?days=30").Body.String(); !strings.Contains(body, "Put ENG-319 on hold.") {
-		t.Error("expected a confirmation")
 	}
 }
 
-func TestHoldRefusesOtherIssues(t *testing.T) {
-	a, fj := staleApp(t)
-	for _, key := range []string{"EP-5", "XYZ-1"} {
-		post(t, a.routes(), "/stale/hold", url.Values{"key": {key}}, here)
+func TestTasksShowsQuietCount(t *testing.T) {
+	a, _ := staleApp(t)
+	body := get(t, a.routes(), "/tasks").Body.String()
+	if !strings.Contains(body, "Tidy up 1") {
+		t.Errorf("the board should offer to tidy up ENG-319:\n%s", body)
 	}
+}
+
+func TestQuietBulkActions(t *testing.T) {
+	for do, want := range map[string]string{"hold": "ENG-319->On Hold", "done": "ENG-319->Done"} {
+		a, fj := staleApp(t)
+		h := a.routes()
+		rec := post(t, h, "/tasks/quiet", url.Values{"key": {"ENG-319"}, "days": {"30"}, "do": {do}}, here)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tasks/quiet?days=30" {
+			t.Fatalf("%s: got %d %q", do, rec.Code, rec.Header().Get("Location"))
+		}
+		if len(fj.transitions) != 1 || fj.transitions[0] != want {
+			t.Fatalf("%s: transitions = %v", do, fj.transitions)
+		}
+	}
+	a, fj := staleApp(t)
+	h := a.routes()
+	post(t, h, "/tasks/quiet", url.Values{"key": {"ENG-319"}, "do": {"unassign"}}, here)
+	if len(fj.unassigned) != 1 || fj.unassigned[0] != "ENG-319" {
+		t.Fatalf("unassigned = %v", fj.unassigned)
+	}
+}
+
+func TestQuietKeepHidesTaskWithoutTouchingJira(t *testing.T) {
+	a, fj := staleApp(t)
+	h := a.routes()
+	post(t, h, "/tasks/quiet", url.Values{"key": {"ENG-319"}, "do": {"keep"}}, here)
+	if len(fj.transitions)+len(fj.unassigned) != 0 {
+		t.Fatalf("Keep must not change Jira: %v %v", fj.transitions, fj.unassigned)
+	}
+	body := get(t, h, "/tasks/quiet").Body.String()
+	if !strings.Contains(body, "Kept ENG-319 off this list for 30 days.") {
+		t.Error("expected a confirmation")
+	}
+	if strings.Contains(body, `value="ENG-319"`) || !strings.Contains(body, "1 task you chose to keep is hidden") {
+		t.Errorf("ENG-319 should be hidden:\n%s", body)
+	}
+}
+
+func TestQuietRefusesOtherIssues(t *testing.T) {
+	a, fj := staleApp(t)
+	post(t, a.routes(), "/tasks/quiet", url.Values{"key": {"EP-5", "XYZ-1"}, "do": {"done"}}, here)
 	if len(fj.transitions) != 0 {
 		t.Fatalf("transitions = %v", fj.transitions)
 	}

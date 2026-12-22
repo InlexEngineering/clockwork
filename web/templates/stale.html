@@ -1,47 +1,62 @@
-{{define "stale.html"}}{{template "head" "Stale"}}
-{{template "nav" "stale"}}
+{{define "stale.html"}}{{template "head" "Gone quiet"}}
+{{template "nav" "tasks"}}
 <main>
+  {{template "taskstabs" .}}
   {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
   {{if .JiraError}}<div class="flash error">{{.JiraError}}</div>{{end}}
 
   {{$now := .Now}}{{$days := .Screen.Days}}{{$jira := .JiraURL}}
-  <div class="summary">
+  <div class="summary left">
     <span>Your open tasks with no time logged in the last</span>
-    <form method="get" action="/stale" class="inline">
+    <form method="get" action="/tasks/quiet" class="inline">
       <select name="days" class="autosubmit" aria-label="Days">
         {{range .DayChoices}}<option value="{{.}}"{{if eq . $days}} selected{{end}}>{{.}} days</option>{{end}}
       </select>
       <noscript><button>Show</button></noscript>
     </form>
-    {{template "help" "Stale tasks are open tasks assigned to you that you haven't logged time on for this many days, in Clockwork or in Jira. On Hold moves one to On Hold in Jira so it drops off your Today list."}}
+    {{template "help" "Quiet tasks are open tasks assigned to you that you haven't logged time on for this many days, in Clockwork or in Jira. Tick the ones to tidy up, then put them on hold, mark them done, unassign the ones that aren't yours to do, or keep them off this list for 30 days."}}
   </div>
 
   {{if not .JiraError}}
   {{if .Screen.Items}}
-  {{range .Screen.Groups}}
-  <section class="group has-tasks collapsible" id="stale-{{.ID}}">
-    <header>
-      <button type="button" class="fold" aria-expanded="true" aria-controls="stale-{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
-      <span class="gtime">{{len .Items}} stale</span>
-    </header>
-    <ul class="tasks stale" id="stale-{{.ID}}-list">
-      {{range .Items}}
-      <li>
-        <a class="key" href="{{call $jira .Issue.Key}}" target="_blank" rel="noopener">{{.Issue.Key}}</a>
-        <span class="title">{{.Issue.Summary}}</span>
-        <span class="status s-{{slug .Issue.Status}}">{{.Issue.Status}}</span>
-        <span class="last">{{if .LastTracked.IsZero}}Not tracked{{else}}Tracked {{daysago .LastTracked $now}}{{end}}</span>
-        <form method="post" action="/stale/hold"><input type="hidden" name="key" value="{{.Issue.Key}}"><input type="hidden" name="days" value="{{$days}}"><button class="hold" title="Move {{.Issue.Key}} to On Hold in Jira">On Hold</button></form>
-      </li>
-      {{end}}
-    </ul>
-  </section>
-  {{end}}
+  <form method="post" action="/tasks/quiet" id="quietform">
+    <input type="hidden" name="days" value="{{$days}}">
+    <div class="bulkbar" id="bulkbar">
+      <span class="count" id="bulkcount" aria-live="polite">Tick the tasks to tidy up</span>
+      <label class="allq"><input type="checkbox" id="tickall"> All {{len .Screen.Items}}</label>
+      <span class="grow"></span>
+      <button name="do" value="hold" title="Move the ticked tasks to On Hold in Jira">Put on hold</button>
+      <button name="do" value="done" data-confirm="Mark {n} in Jira as Done?" title="Move the ticked tasks to Done in Jira">Done</button>
+      <button name="do" value="unassign" data-confirm="Unassign {n} in Jira? They'll go back to having nobody on them." title="Take yourself off the ticked tasks in Jira">Not mine</button>
+      <button name="do" value="keep" class="quiet" title="Hide the ticked tasks here for 30 days. Nothing changes in Jira.">Keep for 30 days</button>
+    </div>
+    {{range .Screen.Groups}}
+    <section class="group has-tasks collapsible" id="stale-{{.ID}}">
+      <header>
+        <input type="checkbox" class="tickgroup" aria-label="Tick every task in {{.Title}}" data-group="stale-{{.ID}}-list">
+        <button type="button" class="fold" aria-expanded="true" aria-controls="stale-{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
+        <span class="gtime">{{len .Items}} quiet</span>
+      </header>
+      <ul class="tasks stale" id="stale-{{.ID}}-list">
+        {{range .Items}}
+        <li>
+          <input type="checkbox" name="key" value="{{.Issue.Key}}" class="tick" aria-label="Tick {{.Issue.Key}}">
+          <a class="key" href="{{call $jira .Issue.Key}}" target="_blank" rel="noopener">{{.Issue.Key}}</a>
+          <span class="title">{{.Issue.Summary}}</span>
+          <span class="status s-{{slug .Issue.Status}}">{{.Issue.Status}}</span>
+          <span class="last">{{if .LastTracked.IsZero}}Not tracked{{else}}Tracked {{daysago .LastTracked $now}}{{end}}</span>
+        </li>
+        {{end}}
+      </ul>
+    </section>
+    {{end}}
+  </form>
   {{else}}
-  <p class="empty">Nothing is stale. All {{.Screen.Checked}} of your open tasks have had time tracked in the last {{$days}} days, or are newer than that.</p>
+  <p class="empty">Nothing has gone quiet. All {{.Screen.Checked}} of your open tasks have had time logged in the last {{$days}} days, or are newer than that.</p>
   {{end}}
-  <p class="hint">A task is stale when it's older than {{$days}} days and you haven't logged time on it in that time.
-  Tasks already On Hold, and epics, aren't listed. "Not tracked" means none of your worklogs on it since {{.Screen.HistoryFrom.Local.Format "2 Jan"}}.</p>
+  <p class="hint">A task has gone quiet when it's older than {{$days}} days and you haven't logged time on it in that time.
+  Tasks already On Hold, the General tasks and epics aren't listed. "Not tracked" means none of your worklogs on it since {{.Screen.HistoryFrom.Local.Format "2 Jan"}}.
+  {{if .Kept}}{{.Kept}} {{if eq .Kept 1}}task you chose to keep is{{else}}tasks you chose to keep are{{end}} hidden for now.{{end}}</p>
   {{end}}
 </main>
 {{template "foot"}}{{end}}

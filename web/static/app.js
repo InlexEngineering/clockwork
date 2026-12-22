@@ -1046,3 +1046,46 @@ var ClockworkFold = (function () {
   card.addEventListener("mouseleave", function () { hideT = later(close, 250); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
 })();
+
+// Tasks › Gone quiet: tick tasks (one by one, a whole epic, or all), see how
+// many are ticked, and confirm the bulk changes that are hard to undo.
+(function () {
+  var form = document.getElementById("quietform");
+  if (!form) return;
+  var ticks = Array.prototype.slice.call(form.querySelectorAll("input.tick"));
+  var all = document.getElementById("tickall");
+  var count = document.getElementById("bulkcount");
+  var buttons = form.querySelectorAll(".bulkbar button");
+  function n() { return ticks.filter(function (t) { return t.checked; }).length; }
+  function tasks(k) { return k + (k === 1 ? " task" : " tasks"); }
+  function sync() {
+    var k = n();
+    count.textContent = k ? tasks(k) + " ticked" : "Tick the tasks to tidy up";
+    buttons.forEach(function (b) { b.disabled = k === 0; });
+    all.checked = k === ticks.length;
+    all.indeterminate = k > 0 && k < ticks.length;
+    form.querySelectorAll("input.tickgroup").forEach(function (g) {
+      var mine = ticks.filter(function (t) { return t.closest("ul").id === g.getAttribute("data-group"); });
+      var on = mine.filter(function (t) { return t.checked; }).length;
+      g.checked = on === mine.length;
+      g.indeterminate = on > 0 && on < mine.length;
+    });
+  }
+  ticks.forEach(function (t) { t.addEventListener("change", sync); });
+  all.addEventListener("change", function () {
+    ticks.forEach(function (t) { t.checked = all.checked; });
+    sync();
+  });
+  form.querySelectorAll("input.tickgroup").forEach(function (g) {
+    g.addEventListener("change", function () {
+      ticks.forEach(function (t) { if (t.closest("ul").id === g.getAttribute("data-group")) t.checked = g.checked; });
+      sync();
+    });
+  });
+  form.addEventListener("submit", function (e) {
+    var b = e.submitter;
+    var ask = b && b.getAttribute("data-confirm");
+    if (ask && !confirm(ask.replace("{n}", tasks(n())))) e.preventDefault();
+  });
+  sync();
+})();
