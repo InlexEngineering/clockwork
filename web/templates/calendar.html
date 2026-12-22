@@ -10,7 +10,7 @@
     <h1>{{.Day.Format "Mon 2 Jan"}}</h1>
     <a class="caltoday" href="/calendar" {{if .IsToday}}aria-current="date"{{end}}>Today</a>
     <form method="get" action="/calendar"><input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit"></form>
-    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or click the + to fill the whole gap between two entries or up to now, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Right-click one to continue it, or to start a timer from where it ended. Working hours are set in Settings. Overlapping entries sit side by side. The + and − in the corner zoom."}}
+    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or click the + to fill the whole gap between two entries or up to now, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Right-click one to continue it, or to start a timer from where it ended. Working hours are set in Settings. Overlapping entries sit side by side. The + and − in the corner zoom, and the button under them fits just your working hours to the window."}}
     <span class="caltotal" title="Tracked this day">{{with dur .Total}}{{.}}{{else}}0m{{end}}</span>
     <button type="button" class="caladd" id="caladd">Add time</button>
   </div>
@@ -41,7 +41,11 @@
     <div class="calzoom">
       <button type="button" data-zoom="1" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" data-zoom="-1" title="Zoom out" aria-label="Zoom out">−</button>
+      {{if .HasHours}}<button type="button" class="calfit" id="calfit" data-from="{{.FitFrom}}" data-to="{{.FitTo}}" aria-pressed="false" title="Fit working hours to the window" aria-label="Fit working hours to the window"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16M4 21h16M12 7v10M9 9.5 12 7l3 2.5M9 14.5l3 2.5 3-2.5"></path></svg></button>
+      {{else}}<a class="calfit" href="/setup#hours" title="Set your working hours in Settings to fit them to the window" aria-label="Set your working hours in Settings to fit them to the window"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h16M4 21h16M12 7v10M9 9.5 12 7l3 2.5M9 14.5l3 2.5 3-2.5"></path></svg></a>{{end}}
     </div>
+    <button type="button" class="calmore top" id="calearlier" hidden></button>
+    <button type="button" class="calmore bottom" id="callater" hidden></button>
   </div>
 
   <form method="post" action="/calendar/move" id="calmove" hidden>

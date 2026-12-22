@@ -953,6 +953,12 @@ var ClockworkPick = (function () {
   var zoom = 120;
   try { zoom = Number(localStorage.getItem(KEY)) || zoom; } catch (e) {}
   if (ZOOMS.indexOf(zoom) < 0) zoom = 120;
+  // Or it is whatever fits the working hours in the window, also remembered.
+  var FITKEY = "clockwork.calendarFit", EDGE = 10; // EDGE leaves room for the first and last hour's label
+  var wrap = scroll.parentNode, fitButton = document.getElementById("calfit"), fit = null;
+  var earlier = document.getElementById("calearlier"), later = document.getElementById("callater");
+  var hours = fitButton && { from: Number(fitButton.dataset.from), to: Number(fitButton.dataset.to) };
+  try { if (localStorage.getItem(FITKEY)) fit = hours; } catch (e) {}
   function px(sec) { return sec * zoom / 3600; }
 
   // now is seconds since midnight, or null when another day is shown.
@@ -962,19 +968,39 @@ var ClockworkPick = (function () {
   function layout() {
     cal.style.height = px(DAY) + "px";
     cal.classList.toggle("halves", zoom >= 80);
+    cal.classList.toggle("tight", zoom < 20);
     cal.style.setProperty("--hour", zoom + "px");
     cal.querySelectorAll(".calhour").forEach(function (h) { h.style.top = px(Number(h.dataset.sec) * 3600) + "px"; });
-    var n = now();
+    var n = now(), before = 0, after = 0;
     blocks.forEach(function (b) {
       if (n !== null && b.el.classList.contains("is-running")) b.to = Math.max(b.from, n);
-      var h = Math.max(px(b.to - b.from) - 2, 8);
+      var h = Math.max(px(b.to - b.from) - 2, 8), seen = h;
+      b.el.style.paddingTop = b.el.style.paddingBottom = "";
+      if (fit) {
+        var early = b.to <= fit.from, late = b.from >= fit.to;
+        if (early) before++;
+        if (late) after++;
+        b.el.classList.toggle("outside", early || late);
+        // Keep the text of an entry that runs over the edge in view.
+        var over = Math.max(0, px(fit.from - b.from)), under = Math.max(0, px(b.to - fit.to));
+        if (!early && !late) {
+          seen = h - over - under;
+          var pad = seen < 46 ? 0 : 4;
+          if (over) b.el.style.paddingTop = over + pad + "px";
+          if (under) b.el.style.paddingBottom = under + pad + "px";
+        }
+      }
       b.el.style.top = px(b.from) + 1 + "px";
       b.el.style.height = h + "px";
       b.el.style.left = 100 * b.lane / b.lanes + "%";
       b.el.style.width = "calc(" + 100 / b.lanes + "% - 2px)";
-      b.el.classList.toggle("short", h < 46);
-      b.el.classList.toggle("tiny", h < 18);
+      b.el.classList.toggle("short", seen < 46);
+      b.el.classList.toggle("tiny", seen < 18);
     });
+    earlier.hidden = !before;
+    later.hidden = !after;
+    earlier.textContent = "↑ " + before + " earlier";
+    later.textContent = "↓ " + after + " later";
     if (nowLine) nowLine.style.top = px(n) + "px";
     if (work) {
       work.style.top = px(Number(work.dataset.from)) + "px";
@@ -982,6 +1008,39 @@ var ClockworkPick = (function () {
     }
   }
   var drag = null; // the entry being dragged
+  // refit makes the timeline fill the window below the heading, and the
+  // working hours fill the timeline.
+  function refit() {
+    if (!fit) return;
+    var top = wrap.getBoundingClientRect().top + window.scrollY;
+    var below = parseFloat(getComputedStyle(wrap.parentNode).paddingBottom) + wrap.offsetHeight - scroll.offsetHeight;
+    var height = Math.max(110, Math.floor(document.documentElement.clientHeight - top - below));
+    scroll.style.height = height + "px";
+    zoom = (height - 2 * EDGE) * 3600 / (fit.to - fit.from);
+    layout();
+    holdFit();
+  }
+  function holdFit() {
+    var at = Math.max(0, px(fit.from) - EDGE);
+    if (Math.abs(scroll.scrollTop - at) > 1) scroll.scrollTop = at;
+  }
+  // setZoom leaves the fitted view, if it is on, and keeps the middle in place.
+  function setZoom(z) {
+    var middle = (scroll.scrollTop + scroll.clientHeight / 2) / zoom;
+    fit = null;
+    zoom = z;
+    try { localStorage.setItem(KEY, zoom); localStorage.removeItem(FITKEY); } catch (e) {}
+    scroll.style.height = "";
+    blocks.forEach(function (b) { b.el.classList.remove("outside"); });
+    showFit();
+    slot.hidden = true;
+    layout();
+    scroll.scrollTop = middle * zoom - scroll.clientHeight / 2;
+  }
+  function showFit() {
+    wrap.classList.toggle("fit", !!fit);
+    if (fitButton) fitButton.setAttribute("aria-pressed", String(!!fit));
+  }
   layout();
   if (nowLine) setInterval(function () { if (!drag) layout(); }, 30000);
 
@@ -995,6 +1054,9 @@ var ClockworkPick = (function () {
     sessionStorage.removeItem(SKEY);
     if (kept && kept.day === cal.dataset.day) scroll.scrollTop = kept.top;
   } catch (e) {}
+  var unfitted = zoom; // what to go back to
+  showFit();
+  refit();
   function keepScroll() {
     try { sessionStorage.setItem(SKEY, JSON.stringify({ day: cal.dataset.day, top: scroll.scrollTop })); } catch (e) {}
   }
@@ -1006,16 +1068,39 @@ var ClockworkPick = (function () {
 
   document.querySelectorAll("[data-zoom]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var i = ZOOMS.indexOf(zoom) + Number(b.dataset.zoom);
-      if (i < 0 || i >= ZOOMS.length) return;
-      var middle = (scroll.scrollTop + scroll.clientHeight / 2) / zoom;
-      zoom = ZOOMS[i];
-      try { localStorage.setItem(KEY, zoom); } catch (e) {}
-      slot.hidden = true;
-      layout();
-      scroll.scrollTop = middle * zoom - scroll.clientHeight / 2;
+      // From the fitted view this is the next step up or down from its size.
+      var next = b.dataset.zoom === "1" ? ZOOMS.filter(function (z) { return z > zoom; })[0]
+        : ZOOMS.filter(function (z) { return z < zoom; }).pop();
+      if (next) setZoom(next);
     });
   });
+  if (fitButton) fitButton.addEventListener("click", function () {
+    if (fit) { setZoom(unfitted); return; }
+    unfitted = zoom;
+    fit = hours;
+    try { localStorage.setItem(FITKEY, "1"); } catch (e) {}
+    slot.hidden = true;
+    showFit();
+    refit();
+  });
+  // The counts of entries outside the working hours lead to the nearest one.
+  earlier.addEventListener("click", function () {
+    var to = Math.max.apply(null, blocks.map(function (b) { return b.to <= fit.from ? b.to : 0; }));
+    setZoom(unfitted);
+    scroll.scrollTop = px(to + 1800) - scroll.clientHeight;
+  });
+  later.addEventListener("click", function () {
+    var from = Math.min.apply(null, blocks.map(function (b) { return b.from >= fit.to ? b.from : DAY; }));
+    setZoom(unfitted);
+    scroll.scrollTop = px(from - 1800);
+  });
+  function resized() { if (fit && !drag && !making) { slot.hidden = true; refit(); } }
+  window.addEventListener("resize", resized);
+  // The timer bar and the heading change height by themselves.
+  var heights = new ResizeObserver(resized);
+  document.querySelectorAll(".topbar, .calhead").forEach(function (el) { heights.observe(el); });
+  // Focusing an entry that runs over the edge scrolls it even without bars.
+  scroll.addEventListener("scroll", function () { if (fit) holdFit(); });
 
   // free is what the "+" offers at sec: the whole gap between two entries, or
   // from the last entry to now. Where there is no entry on one side to fill
@@ -1066,6 +1151,7 @@ var ClockworkPick = (function () {
   }
   function secAt(e) { return (e.clientY - track.getBoundingClientRect().top) * 3600 / zoom; }
   function scrollNear(e) { // dragging near the top or bottom scrolls
+    if (fit) return;
     var box = scroll.getBoundingClientRect();
     if (e.clientY < box.top + 24) scroll.scrollTop -= 12;
     else if (e.clientY > box.bottom - 24) scroll.scrollTop += 12;
@@ -1075,6 +1161,7 @@ var ClockworkPick = (function () {
     return (h ? h + "h " : "") + (m % 60 || !h ? m % 60 + "m" : "");
   }
   function show(b, from, to) {
+    b.el.style.paddingTop = b.el.style.paddingBottom = "";
     b.el.style.top = px(from) + 1 + "px";
     b.el.style.height = Math.max(px(to - from) - 2, 8) + "px";
     b.el.querySelector(".caldur").textContent = clock(from) + "–" + (b.el.classList.contains("is-running") ? "now" : clock(to)) + " · " + lengthText(to - from);
@@ -1299,8 +1386,8 @@ var ClockworkPick = (function () {
       ghost.hidden = false;
     }
     scrollNear(e);
-    function fit(sec) { return Math.max(making.room.from, Math.min(making.room.to, snap(sec, null))); }
-    var a = fit(making.at), b = fit(secAt(e));
+    function within(sec) { return Math.max(making.room.from, Math.min(making.room.to, snap(sec, null))); }
+    var a = within(making.at), b = within(secAt(e));
     making.from = Math.ceil(Math.min(a, b) / 60) * 60;
     making.to = Math.floor(Math.max(a, b) / 60) * 60;
     ghost.style.top = px(making.from) + 1 + "px";
