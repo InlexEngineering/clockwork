@@ -37,6 +37,8 @@ type fakeJira struct {
 	assigned      []string
 	unassigned    []string
 	assignErr     error
+	plans         map[string][]jira.WeekPlan // by the week's Monday
+	plansErr      error
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }
@@ -73,7 +75,25 @@ func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
 		Epics:       []jira.DeliveryEpic{{Key: "ENG-1", Summary: "EP-82 Widget", Status: "In Progress", Done: 2, InProgress: 1, ToDo: 1}},
 		Done:        2, InProgress: 1, ToDo: 1}, nil
 }
-func (f *fakeJira) Myself() (string, error)           { return "Test User", nil }
+func (f *fakeJira) Myself() (string, error)     { return "Test User", nil }
+func (f *fakeJira) Me() (string, string, error) { return "id-me", "Test User", nil }
+func (f *fakeJira) WeekPlans(week time.Time) ([]jira.WeekPlan, error) {
+	return f.plans[week.Format("2006-01-02")], f.plansErr
+}
+func (f *fakeJira) SaveWeekPlan(week time.Time, p jira.WeekPlan) error {
+	id := week.Format("2006-01-02")
+	if f.plans == nil {
+		f.plans = map[string][]jira.WeekPlan{}
+	}
+	kept := []jira.WeekPlan{p}
+	for _, o := range f.plans[id] {
+		if o.AccountID != p.AccountID {
+			kept = append(kept, o)
+		}
+	}
+	f.plans[id] = kept
+	return nil
+}
 func (f *fakeJira) MyOpenWork() ([]jira.Issue, error) { return f.issues, nil }
 func (f *fakeJira) TeamOpenWork() ([]jira.Issue, error) {
 	f.teamOpenCalls++

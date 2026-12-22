@@ -1,0 +1,44 @@
+{{define "teamplan.html"}}{{template "head" "Week plan"}}
+{{template "nav" "team"}}
+<main>
+  {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
+  {{template "teamtabs" "plan"}}
+  {{if .JiraError}}<div class="flash error">{{.JiraError}}</div>{{end}}
+  {{$jira := .JiraURL}}
+  <div class="wkhead">
+    <a class="calnav" href="/team/plan?week={{.Prev}}" title="Previous week" aria-label="Previous week">‹</a>
+    <h1>Week of {{.Week.Format "2 January"}}</h1>
+    {{if .Next}}<a class="calnav" href="/team/plan?week={{.Next}}" title="Next week" aria-label="Next week">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
+    {{if not .ThisWeek}}<a class="caltoday" href="/team/plan">This week</a>{{end}}
+    {{template "help" "What everyone plans to work on this week, most important first. Each person plans their own under Tasks, My week. Statuses are the tasks' statuses in Jira now."}}
+    <span class="r">{{if .People}}{{.Planned}} of {{len .People}} {{if eq (len .People) 1}}person has{{else}}people have{{end}} a plan · {{end}}<a href="/team/plan?week={{.Week.Format "2006-01-02"}}&amp;fresh=1" title="Read everyone's plans from Jira again">Refresh</a></span>
+  </div>
+  <div class="plans">
+    {{$week := .Week.Format "2006-01-02"}}
+    {{range .People}}
+    <section class="group weekcard">
+      <header><h2>{{.Name}}{{if .Me}} (you){{end}}</h2>{{if .Tasks}}<span class="muted">{{.Done}} of {{len .Tasks}} done</span>{{end}}{{if .Me}}<a class="edit" href="/tasks/week?week={{$week}}">Edit</a>{{end}}</header>
+      {{if .Tasks}}
+      <ul class="weeklist small">
+        {{range .Tasks}}
+        <li class="{{if .Done}}fin{{end}}">
+          <span class="num">{{if .Done}}✓{{else}}{{.N}}{{end}}</span>
+          <a class="wname" href="{{call $jira .Key}}" target="_blank" rel="noopener" title="{{.Key}} {{.Summary}}{{with .Context}} ({{.}}){{end}}">{{.Summary}}</a>
+          {{if .Standing}}<span class="status s-standing">Team</span>{{else if and .Status (not .Done)}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}<p class="empty">No plan for this week yet.</p>{{end}}
+      {{if .LastAll}}<p class="lastwk">Week before: {{.LastDone}} of {{.LastAll}} done</p>{{end}}
+    </section>
+    {{end}}
+  </div>
+</main>
+{{template "foot"}}{{end}}
+
+{{define "teamtabs"}}
+<nav class="seg tabs2" aria-label="Team view">
+  <a href="/team/plan"{{if eq . "plan"}} aria-current="page"{{end}}>Week plan</a>
+  <a href="/team"{{if eq . "time"}} aria-current="page"{{end}}>Time logged</a>
+</nav>
+{{end}}

@@ -54,6 +54,7 @@ type app struct {
 	trayPoke chan struct{}
 
 	sendMu sync.Mutex // one worklog sender at a time
+	planMu sync.Mutex // one change to the week plan at a time
 
 	mu        sync.Mutex
 	issues    []jira.Issue
@@ -70,10 +71,15 @@ type app struct {
 	team      *teamCache           // the Team screen's last read from Jira
 	worked    map[string]time.Time // when each task last had time logged, for quiet tasks
 	workedAt  time.Time
+	me        jira.WeekPlan         // who the user is in Jira, without tasks
+	plans     map[string]plansEntry // everyone's week plans, by the week's Monday
 }
 
 type jiraAPI interface {
 	Myself() (string, error)
+	Me() (id, name string, err error)
+	WeekPlans(week time.Time) ([]jira.WeekPlan, error)
+	SaveWeekPlan(week time.Time, p jira.WeekPlan) error
 	MyOpenWork() ([]jira.Issue, error)
 	TeamOpenWork() ([]jira.Issue, error)
 	CreateTask(epic jira.Issue, summary string) (string, error)
@@ -167,6 +173,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /calendar/move", a.handleCalendarMove)
 	mux.HandleFunc("GET /tasks", a.handleTasks)
 	mux.HandleFunc("GET /tasks/people", a.handleTasksPeople)
+	mux.HandleFunc("GET /tasks/week", a.handleWeek)
+	mux.HandleFunc("POST /tasks/week", a.handleWeekChange)
+	mux.HandleFunc("GET /tasks/week/find", a.handleWeekFind)
 	mux.HandleFunc("GET /tasks/quiet", a.handleQuiet)
 	mux.HandleFunc("POST /tasks/quiet", a.handleQuietApply)
 	mux.HandleFunc("POST /status", a.handleStatus)
@@ -174,6 +183,7 @@ func (a *app) routes() http.Handler {
 		http.Redirect(w, r, "/tasks/quiet?"+r.URL.RawQuery, http.StatusMovedPermanently)
 	})
 	mux.HandleFunc("GET /team", a.handleTeam)
+	mux.HandleFunc("GET /team/plan", a.handleTeamPlan)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
@@ -427,7 +437,7 @@ func (a *app) stoppedText(jc config.Jira, e *timelog.Entry) string {
 }
 
 // timerPages are the pages Stop can go back to.
-var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/team": true, "/setup": true}
+var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/tasks/week": true, "/team": true, "/team/plan": true, "/setup": true}
 
 // backTo is the page a form was sent from, or Today if that can't be shown
 // again (a preview, for example).
@@ -533,6 +543,15 @@ func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
 		ParentKey: epic.Key, ParentSummary: epic.Summary, ParentIsEpic: true,
 	}
 	a.cachedIssues(jc, true)
+	if day := r.FormValue("plan"); day != "" {
+		week := parseWeek(day, a.now())
+		if err := a.changePlan(jc, week, func(keys []string) []string { return append(keys, key) }); err != nil {
+			a.setFlash("error", "Created "+key+", but couldn't add it to your week: "+err.Error())
+			return
+		}
+		a.setFlash("ok", "Created "+key+" and added it to your week.")
+		return
+	}
 	if r.FormValue("start") == "0" {
 		a.setFlash("ok", "Created "+key+".")
 		return
@@ -646,6 +665,7 @@ func (a *app) handleSetupSave(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	a.issues, a.teamOpen = nil, nil
+	a.me, a.plans = jira.WeekPlan{}, nil
 	a.mu.Unlock()
 	a.setFlash("ok", "Connected to Jira as "+name+".")
 	http.Redirect(w, r, "/", http.StatusSeeOther)

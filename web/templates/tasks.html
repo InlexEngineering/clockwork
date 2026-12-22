@@ -113,7 +113,8 @@
 
 {{define "taskstabs"}}
 <nav class="seg tabs2" aria-label="Tasks view">
-  <a href="/tasks"{{if ne .Tab "quiet"}} aria-current="page"{{end}}>{{if eq .Tab "team"}}Open tasks{{else}}All my tasks{{end}} <span class="n">{{.Open}}</span></a>
+  <a href="/tasks"{{if or (eq .Tab "all") (eq .Tab "team")}} aria-current="page"{{end}}>{{if eq .Tab "team"}}Open tasks{{else}}All my tasks{{end}} <span class="n">{{.Open}}</span></a>
+  <a href="/tasks/week"{{if eq .Tab "week"}} aria-current="page"{{end}}>My week{{if .Planned}} <span class="n">{{.Planned}}</span>{{end}}</a>
   <a href="/tasks/quiet"{{if eq .Tab "quiet"}} aria-current="page"{{end}}>Gone quiet{{if .Quiet}} <span class="n">{{.Quiet}}</span>{{end}}</a>
 </nav>
 {{end}}

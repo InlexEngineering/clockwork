@@ -3,6 +3,7 @@
 <main>
   {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
   {{$r := .Report}}{{$j := .JiraURL}}
+  {{template "teamtabs" "time"}}
   <div class="dayhead">
     <h1>Team, week of {{$r.WeekStart.Format "2 January"}}{{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project."}}</h1>
     <div class="daynav">

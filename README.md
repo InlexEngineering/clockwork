@@ -87,7 +87,16 @@ only, on this PC; nothing changes in Jira). Done and Not mine ask first. "Last t
 your Jira worklogs (from Clockwork or logged in Jira directly) and Clockwork's own log. Epics, EP
 issues, General tasks and tasks in any other status (To Do, On Hold…) are never listed. The old `/stale` address goes here.
 
-**Team**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
+**Tasks › My week**: plan the week's tasks, most important first. Add them from what wasn't finished
+last week, from your In Progress and Up Next tasks, or by searching everyone's open tasks (or typing a
+new one). Drag a task by its grip, or use the arrow keys on it, to change the order. The arrows beside
+the date go back to past weeks and on to next week. Planning changes nothing about a task in Jira, and
+the week's tasks come first in **What are you working on?**
+
+**Team › Week plan**: everyone's week side by side, with each task's status, for the Monday meeting.
+It lists you and whoever has a plan for this week or the one before. Everyone changes only their own.
+
+**Team › Time logged**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
 delivery epics together, otherwise the epic or Jira project), and the tasks with the most time.
 Everyone sees the same report.
 
@@ -135,6 +144,9 @@ exe without installing it.
   task's remaining estimate left alone and no notifications. Entries under a minute are dropped. If
   Jira can't be reached, the entry waits and is sent again every 5 minutes, or with **Send now** in
   the footer. Time is never logged on EP ideas.
+- **Week plans** are kept in Jira too, as issue properties on `GEN-1` (`clockwork.week.<Monday>.<account>`),
+  one per person per week. Jira doesn't show them on the issue. Saving one needs permission to edit
+  issues in the `GEN` space.
 - **Away detection**: Clockwork checks in every 30 seconds and saves the time. A gap of 10 minutes
   or more means the PC was asleep or Clockwork was closed.
 - **Jira** is read and written with Jira Cloud REST v3, using your email and an API token. Issues

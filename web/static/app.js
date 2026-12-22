@@ -227,10 +227,10 @@ var ClockworkFold = (function () {
   }
   function drawAll(d, ws) {
     if (!ws.length) {
-      var recent = d.tasks.filter(function (t) { return t.section === "Recent"; });
-      taskRows(recent);
+      var likely = function (t) { return t.section === "My week" || t.section === "Recent"; };
+      taskRows(d.tasks.filter(likely));
       if (d.eps.length) { head("Pick an EP"); epRows(d.eps.slice(0, 6), ""); }
-      taskRows(d.tasks.filter(function (t) { return t.section !== "Recent"; }));
+      taskRows(d.tasks.filter(function (t) { return !likely(t); }));
       return 0;
     }
     var tasks = exactFirst(d.tasks.filter(function (t) { return matches(t.key + " " + t.summary + " " + t.epic, ws); }));
@@ -1191,4 +1191,131 @@ var ClockworkFold = (function () {
     if (ask && !confirm(ask.replace("{n}", tasks(n())))) e.preventDefault();
   });
   sync();
+})();
+
+// My week: drag a task by its grip, or use the arrow keys on it, to change
+// the order. The new order is saved in the background.
+(function () {
+  var list = document.getElementById("weeklist");
+  if (!list) return;
+  var problem = document.getElementById("weekproblem");
+  var dragged = null, before = "", saving = Promise.resolve();
+
+  function rows() { return Array.prototype.slice.call(list.querySelectorAll("li[data-key]")); }
+  function order() { return rows().map(function (li) { return li.getAttribute("data-key"); }).join(" "); }
+  function number() { rows().forEach(function (li, i) { li.querySelector(".num").textContent = i + 1; }); }
+  function save() {
+    number();
+    var body = new URLSearchParams({ do: "order", week: list.getAttribute("data-week") });
+    rows().forEach(function (li) { body.append("key", li.getAttribute("data-key")); });
+    // One at a time, so the last order is the one that stays.
+    saving = saving.then(function () { return fetch("/tasks/week", { method: "POST", body: body }); }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      problem.hidden = true;
+    }).catch(function () {
+      problem.textContent = "The new order couldn't be saved in Jira. Move a task again to retry.";
+      problem.hidden = false;
+    });
+  }
+
+  // Only the grip starts a drag, so text in a row can still be selected.
+  list.addEventListener("mousedown", function (e) {
+    var grip = e.target.closest(".grip");
+    if (grip) grip.closest("li").draggable = true;
+  });
+  document.addEventListener("mouseup", function () { rows().forEach(function (li) { li.draggable = false; }); });
+  list.addEventListener("dragstart", function (e) {
+    dragged = e.target.closest("li[data-key]");
+    if (!dragged) return;
+    before = order();
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", dragged.getAttribute("data-key"));
+    dragged.classList.add("dragging");
+  });
+  list.addEventListener("dragover", function (e) {
+    if (!dragged) return;
+    e.preventDefault();
+    var over = e.target.closest("li[data-key]");
+    if (!over || over === dragged) return;
+    var box = over.getBoundingClientRect();
+    list.insertBefore(dragged, e.clientY < box.top + box.height / 2 ? over : over.nextSibling);
+  });
+  list.addEventListener("drop", function (e) { if (dragged) e.preventDefault(); });
+  list.addEventListener("dragend", function () {
+    if (!dragged) return;
+    dragged.classList.remove("dragging");
+    dragged.draggable = false;
+    dragged = null;
+    if (order() !== before) save(); else number();
+  });
+  list.addEventListener("keydown", function (e) {
+    var grip = e.target.closest(".grip");
+    if (!grip || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    var all = rows(), li = grip.closest("li"), i = all.indexOf(li);
+    var other = all[e.key === "ArrowUp" ? i - 1 : i + 1];
+    if (!other) return;
+    list.insertBefore(li, e.key === "ArrowUp" ? other : other.nextSibling);
+    grip.focus();
+    save();
+  });
+})();
+
+// My week: search everyone's open tasks for one to add, or make a new one.
+(function () {
+  var input = document.getElementById("weekq");
+  if (!input) return;
+  var found = document.getElementById("weekfound"), suggest = document.getElementById("weeksuggest");
+  var fresh = document.getElementById("weeknew"), timer = 0, asked = 0;
+
+  function text(tag, cls, s) {
+    var n = document.createElement(tag);
+    n.className = cls;
+    n.textContent = s;
+    return n;
+  }
+  function row(t) {
+    var r = text("div", "wadd", ""), body = text("span", "wbody", ""), b = text("button", "add", "Add");
+    var name = text("span", "wname", t.summary);
+    name.title = t.summary;
+    body.appendChild(name);
+    body.appendChild(text("span", "wsub2", [t.key, t.who, t.standing ? "Team" : t.status].filter(Boolean).join(" · ")));
+    b.setAttribute("form", "weekaddone");
+    b.name = "key";
+    b.value = t.key;
+    b.setAttribute("aria-label", "Add " + t.key);
+    r.appendChild(body);
+    r.appendChild(b);
+    return r;
+  }
+  function say(s) { found.textContent = ""; found.appendChild(text("p", "fnote", s)); }
+
+  function look() {
+    var q = input.value.trim(), mine = ++asked;
+    clearTimeout(timer);
+    found.hidden = !q;
+    suggest.hidden = !!q;
+    if (fresh) {
+      fresh.hidden = !q;
+      fresh.elements.summary.value = q;
+    }
+    if (!q) return;
+    say("Searching…");
+    timer = setTimeout(function () {
+      fetch("/tasks/week/find?" + new URLSearchParams({ q: q, week: input.getAttribute("data-week") })).then(function (r) {
+        if (!r.ok) throw new Error("status " + r.status);
+        return r.json();
+      }).catch(function () {
+        return { error: "Couldn't search. Is Clockwork still running?" };
+      }).then(function (d) {
+        if (mine !== asked) return; // more was typed since
+        if (d.error) return say(d.error);
+        if (!d.tasks || !d.tasks.length) return say("No open tasks match.");
+        found.textContent = "";
+        d.tasks.forEach(function (t) { found.appendChild(row(t)); });
+      });
+    }, 200);
+  }
+  input.addEventListener("input", look);
+  look();
 })();
