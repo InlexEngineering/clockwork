@@ -32,7 +32,7 @@
   <div class="timerin">
     <span class="dot" aria-hidden="true"></span>
     <span class="desc" title="{{.Description}}">{{.Description}}</span>
-    {{if .Away}}<a href="/">You were away</a>
+    {{if .Away}}<a href="/">You were idle</a>
     <span class="meta"><span class="word">started </span>{{clock .Start}}</span>
     {{else}}<button type="button" class="meta" id="startbtn" title="Change when this timer started"><span class="word">started </span><span class="at">{{clock .Start}}</span></button>
     <form method="post" action="/timer/start" id="startform" hidden>

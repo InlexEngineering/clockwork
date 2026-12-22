@@ -65,8 +65,15 @@ unassigned.
 
 **Forgotten timers.** Clockwork notices when the PC was asleep or Clockwork was closed for 10
 minutes or more while a timer was running, for example a timer left on overnight. The next time it
-runs, its window comes up and asks what to do: **Stop at** the time you left, **Drop the away time,
-keep going**, or **keep it all**. Nothing is logged in Jira until you choose.
+runs, its window comes up on Today and asks what to do:
+
+- **Discard idle time** stops the timer at the time you left.
+- **Discard idle time and continue** does the same, and carries on with the task from when you came back.
+- **Start a new entry for idle time** stops the timer at the time you left, then asks for the task
+  you've been on since. A timer starts on it from that time.
+- **Keep idle time** leaves it all on the task.
+
+Nothing is logged in Jira until you choose.
 
 It can also ask when you walk away from a PC that stays awake: after 10 minutes with no keyboard or
 mouse use, or with the screen locked. Press **Turn on** on Today (or in Settings) and allow it when the

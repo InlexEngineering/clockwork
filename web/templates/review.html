@@ -36,7 +36,7 @@
         <li class="{{if $r.Delete}}deleting{{end}}">
           {{if .Away}}
           <span class="when">{{clock .Start}}–{{if .Running}}now{{else}}{{clock .End}}{{end}}</span>
-          <span class="estate away-note">Answer "you were away" on <a href="/">Today</a> first</span>
+          <span class="estate away-note">Choose what to do with the idle time on <a href="/">Today</a> first</span>
           {{else}}
           <span class="when">
             <input class="timebox" name="start:{{.ID}}" value="{{clockvalue $r.Start}}" maxlength="8" autocomplete="off" spellcheck="false" aria-label="Start" required>

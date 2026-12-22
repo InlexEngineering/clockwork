@@ -242,18 +242,21 @@ func (a *app) guard(next http.Handler) http.Handler {
 // --- Today -----------------------------------------------------------------
 
 type todayPage struct {
-	Version   string
-	List      today.List
-	Side      today.Side
-	Running   *runningView
-	Away      []awayView
-	Unsent    int    // stopped entries not yet in Jira
-	SendError string // why the last one failed, if it did
-	Flash     flash
-	JiraURL   func(string) string
-	JiraError string
-	Update    *update.Release
-	Now       time.Time
+	Version string
+	List    today.List
+	Side    today.Side
+	Running *runningView
+	Away    []awayView
+	// StartAfter is the entry that the next timer should carry on from,
+	// after "Start a new entry for idle time".
+	StartAfter *timelog.Entry
+	Unsent     int    // stopped entries not yet in Jira
+	SendError  string // why the last one failed, if it did
+	Flash      flash
+	JiraURL    func(string) string
+	JiraError  string
+	Update     *update.Release
+	Now        time.Time
 }
 
 type runningView struct {
@@ -297,6 +300,11 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	}
 	page.Running = a.runningTimer()
 	page.Away = a.awayViews()
+	if id, _ := strconv.ParseInt(r.FormValue("after"), 10, 64); id > 0 && page.Running == nil {
+		if e, err := a.store.Get(id); err == nil && !e.Running() {
+			page.StartAfter = &e
+		}
+	}
 	if un, err := a.store.Unsent(); err == nil {
 		page.Unsent = len(un)
 		for _, e := range un {
