@@ -53,6 +53,7 @@ type Record struct {
 	Part    string // the task, department or Toggl project within it
 	Key     string // the Jira task, empty for time from Toggl
 	Month   time.Time
+	Day     time.Time // zero for time from Toggl, which is only kept by month
 	Time    time.Duration
 }
 
@@ -67,6 +68,10 @@ func monthOf(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location())
 }
 
+func dayOf(t time.Time) time.Time {
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+}
+
 func fixed(k Kind) (id, title string) { return string(k), k.Label() }
 
 // FromWorklogs reads records from Jira worklogs, without leave.
@@ -76,7 +81,8 @@ func FromWorklogs(ws []jira.Worklog, loc *time.Location) []Record {
 		if w.Leave() {
 			continue
 		}
-		r := Record{Person: strings.TrimSpace(w.Author), Key: w.Key, Part: w.Summary, Month: monthOf(w.Started.In(loc)), Time: w.Duration}
+		at := w.Started.In(loc)
+		r := Record{Person: strings.TrimSpace(w.Author), Key: w.Key, Part: w.Summary, Month: monthOf(at), Day: dayOf(at), Time: w.Duration}
 		if r.Person == "" {
 			r.Person = "Someone"
 		}

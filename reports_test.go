@@ -53,11 +53,16 @@ func TestReportsPage(t *testing.T) {
 		}
 		return body
 	}
-	contains("/team/reports", "Production got the most support", "2 h", "<h1>2026</h1>")
-	contains("/team/reports?view=projects", "EP-82 Pump upgrade", "Sam Example", ">5 h", "project=ep-82")
+	contains("/team/reports?view=departments", "Production got the most support", "2 h", "<h1>2026</h1>")
+	contains("/team/reports", "EP-82 Pump upgrade", "Sam Example", ">5 h", "project=ep-82")
 	contains("/team/reports?view=projects&project=ep-82", "PMP-2", "Who worked on it")
 	if fj.teamCalls != 1 {
 		t.Errorf("the filters should reuse what was read, read Jira %d times", fj.teamCalls)
+	}
+
+	contains("/team/reports?period=week", "21 to 27 Dec 2026", "Mon 21", ">5 h", "at=2026-12-14", "weeks show Jira time only")
+	if csv := get(t, h, "/team/reports.csv?period=week").Body.String(); !strings.Contains(csv, "Day,Person") || !strings.Contains(csv, "2026-12-21,Sam Example") {
+		t.Errorf("week csv = %q", csv)
 	}
 
 	upload(t, h, "Member,Project,Start date,Duration,Email\nSam Example,EP-82-Pumps,2026-03-02,4:00:00,sam@example.com\nSam Example,Sick Leave,2026-03-03,8:00:00,sam@example.com\nSam Example,Admin,2026-12-21,1:00:00,sam@example.com\n")
@@ -85,7 +90,7 @@ func TestTeamPageLeavesOutLeave(t *testing.T) {
 }
 
 func TestHours(t *testing.T) {
-	for d, want := range map[time.Duration]string{0: "0 h", 20 * time.Minute: "<1 h", 90 * time.Minute: "2 h", 1433 * time.Hour: "1,433 h", 1234567 * time.Hour: "1,234,567 h"} {
+	for d, want := range map[time.Duration]string{0: "0 h", time.Minute: "<0.1 h", 20 * time.Minute: "0.3 h", 90 * time.Minute: "1.5 h", 597 * time.Minute: "10 h", 9 * time.Hour: "9 h", 1433 * time.Hour: "1,433 h", 1234567 * time.Hour: "1,234,567 h"} {
 		if got := hours(d); got != want {
 			t.Errorf("hours(%v) = %q, want %q", d, got, want)
 		}

@@ -4,13 +4,12 @@
   {{with .Flash}}{{if .Text}}<div class="flash {{.Kind}}" role="status">{{.Text}}</div>{{end}}{{end}}
   {{$r := .Report}}{{$j := .JiraURL}}
   {{template "teamtabs" "time"}}
-  <div class="dayhead">
-    <h1>Team, week of {{$r.WeekStart.Format "2 January"}}{{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project. Leave isn't shown or counted."}}</h1>
-    <div class="daynav">
-      <a href="/team?week={{.Prev}}" title="Previous week">‹</a>
-      {{if .Next}}<a href="/team?week={{.Next}}" title="Next week">›</a>{{end}}
-      <a href="/team?{{if not .ThisWeek}}week={{$r.WeekStart.Format "2006-01-02"}}&amp;{{end}}fresh=1" class="refresh" title="Jira is re-read every 2 minutes anyway. This forces it now.">Refresh</a>
-    </div>
+  <div class="wkhead">
+    <a class="calnav" href="/team?week={{.Prev}}" title="Previous week" aria-label="Previous week">‹</a>
+    <h1>Team, week of {{$r.WeekStart.Format "2 January"}}</h1>
+    {{if .Next}}<a class="calnav" href="/team?week={{.Next}}" title="Next week" aria-label="Next week">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
+    {{template "help" "Where the team's time went this week, from everyone's Jira worklogs: time logged with Clockwork, and time logged in Jira directly. Everyone in the team sees the same numbers. Time goes under the EP its task's epic belongs to; tasks outside an EP epic are listed by their epic or Jira project. Leave isn't shown or counted."}}
+    <span class="r"><a href="/team?{{if not .ThisWeek}}week={{$r.WeekStart.Format "2006-01-02"}}&amp;{{end}}fresh=1" title="Jira is re-read every 2 minutes anyway. This forces it now.">Refresh</a></span>
   </div>
   {{if .JiraError}}<div class="flash error">Couldn't read the team's worklogs from Jira: {{.JiraError}}</div>{{end}}
   {{if .Unsent}}<div class="flash">{{.Unsent}} of your {{if eq .Unsent 1}}entry isn't{{else}}entries aren't{{end}} in Jira yet, so {{if eq .Unsent 1}}it isn't{{else}}they aren't{{end}} counted here. <a href="/">Send them from Today</a>.</div>{{end}}

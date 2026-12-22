@@ -283,7 +283,6 @@ ul.shares.team .who { grid-column: 1 / -1; color: var(--muted); font-size: 12px;
 .teamtasks .who { color: var(--muted); font-size: 13px; }
 .entries.edit .away-note { grid-column: 2 / -1; }
 .teamtable thead th:first-child { text-align: left; }
-.daynav a.refresh { font-size: 14px; margin-left: 8px; }
 
 /* Calendar: a day's entries on a timeline. app.js sets the positions. */
 .calmain { padding-bottom: 16px; }
@@ -633,7 +632,7 @@ input.timebox { font-variant-numeric: tabular-nums; }
 .rephead .tabs2, .repright .tabs2 { flex: none; }
 .repright { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .repright .tabs2 { margin: 0; }
-.repright .tabs2 a { padding: 4px 11px; font-size: 13px; }
+.repright .tabs2 a { padding: 4px 9px; font-size: 13px; }
 .repbtn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); text-decoration: none; white-space: nowrap; }
 .repbtn:hover { border-color: var(--accent); }
 .repfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0; color: var(--muted); font-size: 13px; }

@@ -11,33 +11,40 @@ import (
 // MaxMonths is the longest period a report covers.
 const MaxMonths = 24
 
-// Period is the months a report covers: From up to, not including, To.
+// Period is the time a report covers: From up to, not including, To. It is
+// whole months, or one week from Monday to Sunday.
 type Period struct {
-	Kind     string // "month", "quarter", "year" or "custom"
+	Kind     string // "week", "month", "quarter", "year" or "custom"
 	From, To time.Time
 }
 
-// ParsePeriod reads a period from the page's address. at is any month in it
-// ("2026-12"); from and to are a custom period's first and last month.
+// ParsePeriod reads a period from the page's address. at is any month or day
+// in it ("2026-12" or "2026-12-22"); from and to are a custom period's first
+// and last month.
 func ParsePeriod(kind, at, from, to string, now time.Time) Period {
-	month := func(s string, or time.Time) time.Time {
-		t, err := time.ParseInLocation("2006-01", s, now.Location())
-		if err != nil || t.Year() < 2000 || t.Year() > now.Year()+1 {
-			return or
+	parse := func(s string, or time.Time) time.Time {
+		for _, layout := range []string{"2006-01-02", "2006-01"} {
+			t, err := time.ParseInLocation(layout, s, now.Location())
+			if err == nil && t.Year() >= 2000 && t.Year() <= now.Year()+1 {
+				return t
+			}
 		}
-		return t
+		return or
 	}
-	this := monthOf(now)
-	m := month(at, this)
+	day := parse(at, dayOf(now))
+	m := monthOf(day)
 	switch kind {
+	case "week":
+		f := day.AddDate(0, 0, -(int(day.Weekday())+6)%7)
+		return Period{kind, f, f.AddDate(0, 0, 7)}
 	case "month":
 		return Period{kind, m, m.AddDate(0, 1, 0)}
 	case "quarter":
 		m = m.AddDate(0, -(int(m.Month())-1)%3, 0)
 		return Period{kind, m, m.AddDate(0, 3, 0)}
 	case "custom":
-		t := month(to, this)
-		f := month(from, t.AddDate(0, -11, 0))
+		t := monthOf(parse(to, now))
+		f := monthOf(parse(from, t.AddDate(0, -11, 0)))
 		if f.After(t) {
 			f, t = t, f
 		}
@@ -50,21 +57,57 @@ func ParsePeriod(kind, at, from, to string, now time.Time) Period {
 	return Period{"year", y, y.AddDate(1, 0, 0)}
 }
 
-// Months lists the period's months.
-func (p Period) Months() []time.Time {
+// Week reports whether the period is a week, which is split into days.
+// Other periods are split into months.
+func (p Period) Week() bool { return p.Kind == "week" }
+
+// Steps lists the period's days or months.
+func (p Period) Steps() []time.Time {
 	var out []time.Time
-	for m := p.From; m.Before(p.To); m = m.AddDate(0, 1, 0) {
-		out = append(out, m)
+	for t := p.From; t.Before(p.To); {
+		out = append(out, t)
+		if p.Week() {
+			t = t.AddDate(0, 0, 1)
+		} else {
+			t = t.AddDate(0, 1, 0)
+		}
 	}
 	return out
 }
 
-// Last is the period's last month.
-func (p Period) Last() time.Time { return p.To.AddDate(0, -1, 0) }
+// step is the day or month that a record counts under.
+func (p Period) step(r Record) time.Time {
+	if p.Week() {
+		return r.Day
+	}
+	return r.Month
+}
+
+// StepLabel and StepTitle name one of the steps, briefly and in full.
+func (p Period) StepLabel(t time.Time) string {
+	if p.Week() {
+		return t.Format("Mon 2")
+	}
+	return t.Format("Jan")
+}
+func (p Period) StepTitle(t time.Time) string {
+	if p.Week() {
+		return t.Format("Monday 2 January")
+	}
+	return t.Format("January 2006")
+}
+
+// LastDay and Last are the period's last day and last month.
+func (p Period) LastDay() time.Time { return p.To.AddDate(0, 0, -1) }
+func (p Period) Last() time.Time    { return monthOf(p.LastDay()) }
 
 // Title names the period, as in "2026" or "October to December 2026".
 func (p Period) Title() string {
 	switch {
+	case p.Week() && p.From.Month() == p.Last().Month():
+		return p.From.Format("2") + " to " + p.LastDay().Format("2 Jan 2006")
+	case p.Week():
+		return p.From.Format("2 Jan") + " to " + p.LastDay().Format("2 Jan 2006")
 	case p.Kind == "year":
 		return p.From.Format("2006")
 	case p.From.Equal(p.Last()):
@@ -77,23 +120,26 @@ func (p Period) Title() string {
 
 // Move is the period of the same length just before (-1) or after (1).
 func (p Period) Move(by int) Period {
-	n := len(p.Months()) * by
+	n := len(p.Steps()) * by
+	if p.Week() {
+		return Period{p.Kind, p.From.AddDate(0, 0, n), p.To.AddDate(0, 0, n)}
+	}
 	return Period{p.Kind, p.From.AddDate(0, n, 0), p.To.AddDate(0, n, 0)}
 }
 
 // Line is one bar in a list.
 type Line struct {
-	ID     string // a project's id, for the filter
-	Kind   Kind
-	Title  string
-	Key    string // a Jira task's key
-	Total  time.Duration
-	Width  float64 // percent of the longest bar
-	Share  int     // percent of the total
-	Months []Cell  // departments only
+	ID    string // a project's id, for the filter
+	Kind  Kind
+	Title string
+	Key   string // a Jira task's key
+	Total time.Duration
+	Width float64 // percent of the longest bar
+	Share int     // percent of the total
+	Steps []Cell  // departments only: each day or month
 }
 
-// Cell is a department's time in one month.
+// Cell is a department's time in one day or month.
 type Cell struct {
 	Total time.Duration
 	Level int // 0 (none) to 4 (most), for the shading
@@ -141,7 +187,7 @@ func lines(rs []Record, key func(Record) Line) []Line {
 func within(rs []Record, p Period) []Record {
 	var out []Record
 	for _, r := range rs {
-		if !r.Month.Before(p.From) && r.Month.Before(p.To) {
+		if t := p.step(r); !t.Before(p.From) && t.Before(p.To) {
 			out = append(out, r)
 		}
 	}
@@ -165,31 +211,31 @@ func BuildDepartments(rs []Record, p Period) Departments {
 	}
 	var d Departments
 	d.Lines = lines(sup, func(r Record) Line { return Line{ID: strings.ToLower(r.Part), Title: r.Part, Kind: Support} })
-	months := p.Months()
+	steps := p.Steps()
 	var max time.Duration
 	for i := range d.Lines {
 		l := &d.Lines[i]
 		d.Total += l.Total
-		l.Months = make([]Cell, len(months))
+		l.Steps = make([]Cell, len(steps))
 		for _, r := range sup {
 			if strings.ToLower(r.Part) != l.ID {
 				continue
 			}
-			for j, m := range months {
-				if r.Month.Equal(m) {
-					l.Months[j].Total += r.Time
+			for j, t := range steps {
+				if p.step(r).Equal(t) {
+					l.Steps[j].Total += r.Time
 				}
 			}
 		}
-		for _, c := range l.Months {
+		for _, c := range l.Steps {
 			if c.Total > max {
 				max = c.Total
 			}
 		}
 	}
 	for i := range d.Lines {
-		for j := range d.Lines[i].Months {
-			c := &d.Lines[i].Months[j]
+		for j := range d.Lines[i].Steps {
+			c := &d.Lines[i].Steps[j]
 			if c.Total > 0 {
 				c.Level = 1 + int(3.999*float64(c.Total)/float64(max))
 				if c.Level > 4 {
@@ -328,7 +374,7 @@ const (
 	chartPlot   = 116
 )
 
-// Chart is a stacked column of hours for each month.
+// Chart is a stacked column of hours for each day or month.
 type Chart struct {
 	Lines   []GridLine
 	Columns []Column
@@ -340,12 +386,12 @@ type GridLine struct {
 	Label string
 }
 
-// Column is one month.
+// Column is one day or month.
 type Column struct {
 	X, Mid float64 // the bar's left edge, and its middle
 	Width  float64
 	Label  string
-	Month  time.Time
+	Title  string
 	Total  time.Duration
 	Parts  []ChartPart
 }
@@ -359,17 +405,17 @@ type ChartPart struct {
 
 func buildChart(rs []Record, p Period) Chart {
 	var c Chart
-	months := p.Months()
-	if len(months) < 2 {
+	steps := p.Steps()
+	if len(steps) < 2 {
 		return c
 	}
-	sums := make([]map[Kind]time.Duration, len(months))
+	sums := make([]map[Kind]time.Duration, len(steps))
 	var max time.Duration
-	for i, m := range months {
+	for i, at := range steps {
 		sums[i] = map[Kind]time.Duration{}
 		var t time.Duration
 		for _, r := range rs {
-			if r.Month.Equal(m) {
+			if p.step(r).Equal(at) {
 				sums[i][r.Kind] += r.Time
 				t += r.Time
 			}
@@ -384,11 +430,11 @@ func buildChart(rs []Record, p Period) Chart {
 	for i := 0.0; i <= n; i++ {
 		c.Lines = append(c.Lines, GridLine{Y: chartTop + chartPlot*(1-i/n), Label: strconv.FormatFloat(i*step, 'f', -1, 64)})
 	}
-	band := float64(ChartWidth-chartLeft-12) / float64(len(months))
+	band := float64(ChartWidth-chartLeft-12) / float64(len(steps))
 	width := math.Min(24, band*0.6)
-	for i, m := range months {
+	for i, at := range steps {
 		mid := chartLeft + band*(float64(i)+0.5)
-		col := Column{X: mid - width/2, Mid: mid, Width: width, Label: m.Format("Jan"), Month: m}
+		col := Column{X: mid - width/2, Mid: mid, Width: width, Label: p.StepLabel(at), Title: p.StepTitle(at)}
 		y := float64(chartTop + chartPlot)
 		for _, k := range Kinds {
 			d := sums[i][k]
