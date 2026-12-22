@@ -1,7 +1,10 @@
 package main
 
 import (
+	"log"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -32,12 +35,14 @@ var (
 	procGetWindowTextW           = user32.NewProc("GetWindowTextW")
 	procIsWindow                 = user32.NewProc("IsWindow")
 	procLoadImageW               = user32.NewProc("LoadImageW")
+	procPostMessageW             = user32.NewProc("PostMessageW")
 	procSendMessageW             = user32.NewProc("SendMessageW")
 	procGetSystemMetrics         = user32.NewProc("GetSystemMetrics")
 	procSHGetPropertyStoreForWnd = shell32.NewProc("SHGetPropertyStoreForWindow")
 )
 
 const (
+	wmClose      = 0x0010
 	wmSetIcon    = 0x0080
 	iconSmall    = 0
 	iconBig      = 1
@@ -140,6 +145,42 @@ func clockworkWindows() []windows.HWND {
 	foundWindows.list = nil
 	procEnumWindows.Call(enumWindowsProc(), 0)
 	return foundWindows.list
+}
+
+// closeWindows asks Clockwork's windows to close, as if their X was clicked.
+// It is for quitting from the tray only: when a newer Clockwork takes over,
+// the window stays open and moves to the new copy.
+func closeWindows() {
+	for _, h := range clockworkWindows() {
+		// Other apps are built on Chromium too, and could have a window whose
+		// title ends the same way. Never close one of those.
+		if !slices.Contains(browsers, windowExe(h)) {
+			continue
+		}
+		if r, _, err := procPostMessageW.Call(uintptr(h), wmClose, 0, 0); r == 0 {
+			log.Printf("could not close Clockwork's window: %v", err)
+		}
+	}
+}
+
+// windowExe is the lower case file name of the program a window belongs to,
+// or "" if Windows won't say.
+func windowExe(h windows.HWND) string {
+	var pid uint32
+	if _, err := windows.GetWindowThreadProcessId(h, &pid); err != nil {
+		return ""
+	}
+	p, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return ""
+	}
+	defer windows.CloseHandle(p)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	n := uint32(len(buf))
+	if err := windows.QueryFullProcessImageName(p, 0, &buf[0], &n); err != nil {
+		return ""
+	}
+	return strings.ToLower(filepath.Base(windows.UTF16ToString(buf[:n])))
 }
 
 func windowClass(h windows.HWND) string {

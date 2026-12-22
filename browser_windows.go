@@ -8,6 +8,10 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
+// browsers are the browsers that can show Clockwork in its own window, best
+// first.
+var browsers = []string{"msedge.exe", "chrome.exe"}
+
 // openURL opens url in the default browser with ShellExecute, the normal
 // Windows way to open a link. (Launching rundll32 for this is a pattern
 // antivirus tools treat as suspicious.)
@@ -19,7 +23,7 @@ func openURL(url string) error {
 // using Microsoft Edge's app mode (or Chrome's, if Edge isn't found). It
 // falls back to a normal browser tab.
 func openApp(url string) error {
-	for _, exe := range []string{"msedge.exe", "chrome.exe"} {
+	for _, exe := range browsers {
 		if p := findBrowser(exe); p != "" {
 			if err := shellExecute(p, `--app="`+url+`" --window-size=1120,860`); err == nil {
 				return nil
