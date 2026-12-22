@@ -26,6 +26,8 @@ type fakeJira struct {
 	noTransition  bool
 	roadmap       map[int]string
 	infoCalls     int
+	deliveryCalls [][]int // the EPs each read asked for
+	deliveryErr   error
 	worklogs      []string
 	worklogErr    error
 	worklogGone   bool // the worklog being changed isn't in Jira any more
@@ -78,9 +80,19 @@ func (f *fakeJira) EPRoadmap() (map[int]string, error) { return f.roadmap, nil }
 func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
 	f.infoCalls++
 	return jira.EPInfo{Key: fmt.Sprintf("EP-%d", ep), Summary: "Made-up project", Status: "Inbox",
-		Description: "First line\nSecond <line>",
-		Epics:       []jira.DeliveryEpic{{Key: "ENG-1", Summary: "EP-82 Widget", Status: "In Progress", Done: 2, InProgress: 1, ToDo: 1}},
-		Done:        2, InProgress: 1, ToDo: 1}, nil
+		Description: "First line\nSecond <line>"}, nil
+}
+func (f *fakeJira) Deliveries(eps []int) (map[int]jira.Delivery, error) {
+	f.deliveryCalls = append(f.deliveryCalls, eps)
+	if f.deliveryErr != nil {
+		return nil, f.deliveryErr
+	}
+	p := jira.Progress{Done: 2, InProgress: 1, ToDo: 1}
+	out := map[int]jira.Delivery{}
+	for _, ep := range eps {
+		out[ep] = jira.Delivery{Progress: p, Epics: []jira.DeliveryEpic{{Key: "ENG-1", Summary: "EP-82 Widget", Status: "In Progress", Progress: p}}}
+	}
+	return out, nil
 }
 func (f *fakeJira) Myself() (string, error)     { return "Test User", nil }
 func (f *fakeJira) Me() (string, string, error) { return "id-me", "Test User", nil }

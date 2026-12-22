@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -54,5 +55,41 @@ func TestEPInfoCardIsEscapedAndCached(t *testing.T) {
 	}
 	if get(t, h, "/ep/abc").Code != http.StatusNotFound {
 		t.Error("a bad EP number should be 404")
+	}
+}
+
+func TestTasksHeadingsShowDeliveryProgress(t *testing.T) {
+	a, fj, clk := testApp(t)
+	h := a.routes()
+	const bar = `title="Delivery: 2 of 4 tasks done, 1 in progress"`
+
+	page := get(t, h, "/tasks").Body.String()
+	if !strings.Contains(page, `data-epbar="82"`) || strings.Contains(page, bar) {
+		t.Error("the first page should have a place for the bar, and no bar yet")
+	}
+	if len(fj.deliveryCalls) != 0 {
+		t.Error("the page itself shouldn't wait for Jira to count tasks")
+	}
+
+	bars := get(t, h, "/tasks/progress?ep=82&ep=103&ep=x").Body.String()
+	if strings.Count(bars, bar) != 2 || !strings.Contains(bars, `data-epbar="103"`) || !strings.Contains(bars, "2/4") {
+		t.Errorf("bars = %s", bars)
+	}
+	get(t, h, "/tasks/progress?ep=82&ep=103")
+	get(t, h, "/ep/82")
+	if len(fj.deliveryCalls) != 1 || len(fj.deliveryCalls[0]) != 2 {
+		t.Errorf("both EPs should be read once, together, got %v", fj.deliveryCalls)
+	}
+	if !strings.Contains(get(t, h, "/tasks").Body.String(), bar) {
+		t.Error("the next page should show the known bar straight away")
+	}
+
+	clk.add(deliveryCacheFor)
+	fj.deliveryErr = errors.New("no network")
+	if !strings.Contains(get(t, h, "/tasks/progress?ep=82").Body.String(), bar) {
+		t.Error("the last known bar should stay when Jira can't be read")
+	}
+	if len(fj.deliveryCalls) != 2 {
+		t.Errorf("old progress should be read again, got %v", fj.deliveryCalls)
 	}
 }

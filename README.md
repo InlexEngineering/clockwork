@@ -41,8 +41,11 @@ beside a column's own arrow collapses or expands just the EPs in it.
 
 The filters in use show under the tabs; click one to clear it. **↻** re-reads Jira now. The roadmap
 comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has
-a **Jira** link; hovering it shows the EP's description and how far its delivery epics have got (done
-/ in progress / to do, counted from their child issues), read from Jira when first needed.
+a **Jira** link; hovering it shows the EP's description and its delivery epics, read from Jira when first needed.
+
+The **bar** on each EP's heading is how far its delivery has got: green is done, blue is in progress,
+and the numbers are tasks done out of all of them. It counts everyone's tasks in the EP's delivery
+epics, not just yours, and an EP whose epics have no tasks has no bar.
 
 **Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
 **Stop**. Click the time it started to change it.

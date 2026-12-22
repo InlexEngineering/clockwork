@@ -64,7 +64,7 @@
   {{end}}
   {{if .Statuses}}<p class="empty" id="nomatch" hidden>No tasks match these filters.</p>{{end}}
 
-  {{$jira := .JiraURL}}{{$who := .Who}}
+  {{$jira := .JiraURL}}{{$progress := .Progress}}{{$who := .Who}}
   <div id="groups">
   {{range .Screen.Groups}}{{if .Tasks}}
   <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
@@ -73,6 +73,7 @@
       {{if ne .EP 0}}<a class="jlink" href="{{call $jira (printf "EP-%d" .EP)}}" target="_blank" rel="noopener" data-ep="{{.EP}}" aria-label="Open EP-{{.EP}} in Jira">Jira<span aria-hidden="true"> ↗</span></a>
       {{else}}{{range .Epics}}<a class="jlink" href="{{call $jira .Key}}" target="_blank" rel="noopener" title="Open epic {{.Key}} in Jira">{{.Key}}<span aria-hidden="true"> ↗</span></a>{{end}}{{end}}
       {{if ne .EP 0}}{{if ne .Roadmap "No roadmap"}}<span class="roadmap r-{{slug .Roadmap}}" title="Roadmap column of EP-{{.EP}}">{{.Roadmap}}</span>{{end}}{{end}}
+      {{if ne .EP 0}}<span class="epslot" data-epbar="{{.EP}}">{{template "epheadbar" (index $progress .EP)}}</span>{{end}}
       <span class="gtime">{{dur .Today}}</span>
     </header>
     <ul class="tasks{{if eq $who "all"}} with-who{{end}}" id="{{.ID}}-list">
