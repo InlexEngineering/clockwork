@@ -1081,14 +1081,11 @@ var ClockworkPick = (function () {
     }
   }
   var drag = null; // the entry being dragged
-  // refit makes the timeline fill the window below the heading, and the
-  // working hours fill the timeline.
+  // refit makes the working hours fill the timeline, which style.css makes
+  // fill the window.
   function refit() {
     if (!fit) return;
-    var top = wrap.getBoundingClientRect().top + window.scrollY;
-    var below = parseFloat(getComputedStyle(wrap.parentNode).paddingBottom) + wrap.offsetHeight - scroll.offsetHeight;
-    var height = Math.max(110, Math.floor(document.documentElement.clientHeight - top - below));
-    scroll.style.height = height + "px";
+    var height = scroll.offsetHeight;
     zoom = (height - 2 * EDGE) * 3600 / (fit.to - fit.from);
     layout();
     holdFit();
@@ -1103,7 +1100,6 @@ var ClockworkPick = (function () {
     fit = null;
     zoom = z;
     try { localStorage.setItem(KEY, zoom); localStorage.removeItem(FITKEY); } catch (e) {}
-    scroll.style.height = "";
     blocks.forEach(function (b) { b.el.classList.remove("outside"); });
     showFit();
     slot.hidden = true;
@@ -1168,10 +1164,8 @@ var ClockworkPick = (function () {
     scroll.scrollTop = px(from - 1800);
   });
   function resized() { if (fit && !drag && !making) { slot.hidden = true; refit(); } }
-  window.addEventListener("resize", resized);
-  // The timer bar and the heading change height by themselves.
-  var heights = new ResizeObserver(resized);
-  document.querySelectorAll(".topbar, .calhead").forEach(function (el) { heights.observe(el); });
+  // The window, the timer bar and the heading all change the timeline's height.
+  new ResizeObserver(resized).observe(scroll);
   // Focusing an entry that runs over the edge scrolls it even without bars.
   scroll.addEventListener("scroll", function () { if (fit) holdFit(); });
 
