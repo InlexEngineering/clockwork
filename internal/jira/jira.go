@@ -261,10 +261,8 @@ func (c *Client) CreateTask(epic Issue, summary string) (string, error) {
 	if epic.ProjectKey == "" || epic.ProjectKey == ProtectedProject {
 		return "", errors.New("tasks can't be created in that project")
 	}
-	var me struct {
-		AccountID string `json:"accountId"`
-	}
-	if err := c.do(http.MethodGet, "/rest/api/3/myself", nil, &me); err != nil {
+	me, err := c.myAccountID()
+	if err != nil {
 		return "", err
 	}
 	req := map[string]any{
@@ -273,7 +271,7 @@ func (c *Client) CreateTask(epic Issue, summary string) (string, error) {
 			"parent":    map[string]string{"key": epic.Key},
 			"issuetype": map[string]string{"name": "Task"},
 			"summary":   summary,
-			"assignee":  map[string]string{"accountId": me.AccountID},
+			"assignee":  map[string]string{"accountId": me},
 		},
 	}
 	var resp struct {

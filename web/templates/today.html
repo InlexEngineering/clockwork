@@ -24,13 +24,6 @@
   </section>
   {{end}}
 
-  {{if not .Running}}
-  <section class="running off">
-    <div class="dot" aria-hidden="true"></div>
-    <div class="what"><div class="desc">No timer running</div><div class="meta">Press Start on a task below.</div></div>
-  </section>
-  {{end}}
-
   <div class="summary">
     <span>Tracked today: <strong>{{with dur .Screen.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
       {{template "help" "Today lists your open Jira tasks, grouped by Engineering Project (EP). Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}</span>

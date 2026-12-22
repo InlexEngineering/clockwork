@@ -163,6 +163,8 @@ type reviewPage struct {
 	IsToday  bool
 	Flash    flash
 	Now      time.Time
+
+	RunningKey string // the task the timer is on, which needs no Resume
 }
 
 // reviewPageFor builds the page, filled in from the form if there is one
@@ -182,6 +184,10 @@ func (a *app) reviewPageFor(jc config.Jira, d *reviewData, f *review.Form) revie
 		IsToday:  d.Day.Equal(startOfDay(now)),
 		Now:      now,
 	}
+	if run := a.runningTimer(); run != nil {
+		p.RunningKey = run.Key
+	}
+
 	if !p.IsToday {
 		p.Next = d.Day.AddDate(0, 0, 1).Format("2006-01-02")
 	}

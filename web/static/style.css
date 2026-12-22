@@ -382,5 +382,34 @@ button.plain:hover { border-color: var(--accent); }
 .timerbar a { font-size: 13px; color: var(--warn); white-space: nowrap; }
 .timerbar .elapsed { font: 600 18px/1 ui-monospace, Consolas, monospace; }
 .timerbar button.stop { padding: 4px 14px; }
-body:has(.timerbar) .calscroll { height: calc(100vh - 196px); }
+body:has(.timerbar) .calscroll, body:has(.workbar:not([hidden])) .calscroll { height: calc(100vh - 196px); }
 @media (max-width: 700px) { .timerbar .meta { display: none; } }
+
+/* "What are you working on?", in the same place while nothing is running */
+.workbar { background: var(--card); border-bottom: 1px solid var(--line); }
+.workbar[hidden] { display: none; }
+.workin { position: relative; display: flex; align-items: center; gap: 8px; max-width: 980px; margin: 0 auto; padding: 5px 24px; }
+.workin input { flex: 1; min-width: 0; padding: 5px 10px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
+.workin input:focus { outline: none; border-color: var(--accent); }
+.workep { flex: none; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 6px; background: var(--info-bg); color: var(--text); font-size: 13px; font-weight: 600; }
+.workep[hidden] { display: none; }
+.worklist { position: absolute; top: 100%; left: 24px; right: 24px; max-height: min(440px, calc(100vh - 130px)); overflow-y: auto; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 0 0 10px 10px; box-shadow: var(--shadow); }
+.worklist[hidden] { display: none; }
+.workhead { padding: 8px 10px 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.worknote { padding: 8px 10px; font-size: 13px; color: var(--muted); }
+.workrow { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.workrow.on { background: var(--info-bg); }
+.workrow .wkey { flex: none; min-width: 76px; font-size: 13px; color: var(--muted); }
+.workrow .wtitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workrow .wsub { flex: 0 1 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
+
+/* Resume, and the right-click menu on the calendar */
+button.resume { flex: none; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--run); font-size: 13px; line-height: 1.4; }
+button.resume:hover, button.resume:focus-visible { border-color: var(--run); background: var(--run-bg); }
+.calmenu { position: fixed; z-index: 10; display: flex; flex-direction: column; min-width: 230px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); box-shadow: var(--shadow); }
+.calmenu[hidden], .calmenu button[hidden], .calbuttons button[hidden] { display: none; }
+.calmenu button { padding: 7px 12px; border: 0; border-radius: 5px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; }
+.calmenu button:hover, .calmenu button:focus { outline: none; background: var(--info-bg); }
+.calmenu [data-do=delete] { color: var(--err); }
+#caledit { width: min(500px, calc(100vw - 32px)); }
+.calbuttons > * { white-space: nowrap; }

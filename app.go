@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -57,6 +58,8 @@ type app struct {
 	issuesAt  time.Time
 	roadmap   map[int]string // EP number -> roadmap column, nil until loaded
 	roadmapAt time.Time
+	eps       []jira.Issue // the EP ideas, for the "What are you working on?" box
+	epsAt     time.Time
 	epInfo    map[int]epInfoEntry // hover cards, by EP number
 	flash     flash
 	activity  activity
@@ -71,6 +74,10 @@ type jiraAPI interface {
 	IssuesByKey(keys []string) ([]jira.Issue, error)
 	EPRoadmap() (map[int]string, error)
 	EPInfo(ep int) (jira.EPInfo, error)
+	EPs() ([]jira.Issue, error)
+	EpicsForEP(ep int) ([]jira.Issue, error)
+	OpenChildren(epicKeys []string) ([]jira.Issue, error)
+	AssignToMe(key string) error
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
@@ -90,6 +97,7 @@ func newApp(port int, storePath string) (*app, error) {
 	var a *app // set below, before any page is shown
 	t, err := template.New("").Funcs(template.FuncMap{
 		"runningTimer": func() *runningView { return a.runningTimer() },
+		"jiraReady":    jiraReady,
 		"dur":          formatDuration,
 		"lower":        strings.ToLower,
 		"slug":         func(s string) string { return strings.ReplaceAll(strings.ToLower(s), " ", "-") },
@@ -131,6 +139,9 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /setup", a.handleSetupSave)
 	mux.HandleFunc("POST /setup/hours", a.handleHoursSave)
 	mux.HandleFunc("POST /start", a.handleStart)
+	mux.HandleFunc("GET /work", a.handleWork)
+	mux.HandleFunc("GET /work/ep/{n}", a.handleWorkEP)
+	mux.HandleFunc("POST /work/start", a.handleWorkStart)
 	mux.HandleFunc("POST /stop", a.handleStop)
 	mux.HandleFunc("POST /away", a.handleAway)
 	mux.HandleFunc("POST /send", a.handleSend)
@@ -348,24 +359,27 @@ func (a *app) handleStart(w http.ResponseWriter, r *http.Request) {
 		a.cachedIssues(jc, true)
 		return
 	}
-	a.start(jc, *task, r.FormValue("move") != "0")
+	a.start(jc, *task, r.FormValue("move") != "0", a.now())
 }
 
 // start stops any running timer, starts one for the task, and moves the
 // task to In Progress if asked. The stopped timer is sent to Jira as a
-// worklog straight away.
-func (a *app) start(jc config.Jira, task jira.Issue, move bool) {
-	now := a.now()
+// worklog straight away. The timer starts at the time given, which is
+// earlier than now only when it carries on from the end of an entry.
+func (a *app) start(jc config.Jira, task jira.Issue, move bool, at time.Time) {
 	if run, err := a.store.Running(); err == nil && run != nil && run.Key == task.Key {
 		a.setFlash("ok", "The timer is already running on "+task.Key+".")
 		return
 	}
-	stopped, _, err := a.store.Start(task.Key, task.Summary, now)
+	stopped, _, err := a.store.Start(task.Key, task.Summary, at)
 	if err != nil {
 		a.setFlash("error", "Couldn't start the timer: "+err.Error())
 		return
 	}
 	msg := "Started " + task.Key + "."
+	if a.now().Sub(at) >= time.Minute {
+		msg = "Started " + task.Key + " from " + at.Local().Format("3:04 pm") + "."
+	}
 	if stopped != nil {
 		msg = a.stoppedText(jc, stopped) + " " + msg
 	}
@@ -452,7 +466,7 @@ func (a *app) handleSend(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
-	defer http.Redirect(w, r, "/", http.StatusSeeOther)
+	defer http.Redirect(w, r, backTo(r), http.StatusSeeOther)
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
 		a.setFlash("error", "Set up Jira first.")
@@ -469,7 +483,8 @@ func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
 		a.setFlash("error", err.Error())
 		return
 	}
-	// Only allow epics that appear on the Today screen.
+	// Only allow epics that appear on the Today screen, or that belong to
+	// the EP picked in the "What are you working on?" box.
 	var epic *today.Epic
 	for _, g := range today.Build(issues, nil, a.now()).Groups {
 		for _, e := range g.Epics {
@@ -479,8 +494,25 @@ func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if n, _ := strconv.Atoi(r.FormValue("ep")); epic == nil && n > 0 {
+		epics, err := a.epicsOf(jc, n)
+		if err != nil {
+			a.setFlash("error", err.Error())
+			return
+		}
+		for _, e := range epics {
+			if e.Key == epicKey {
+				epic = &today.Epic{Key: e.Key, Summary: e.Summary, ProjectKey: e.ProjectKey}
+			}
+		}
+	}
 	if epic == nil {
-		a.setFlash("error", "That epic isn't on your Today screen any more.")
+		a.setFlash("error", "That epic isn't open in Jira any more.")
+		return
+	}
+	at, problem := a.startTime(r)
+	if problem != "" {
+		a.setFlash("error", problem)
 		return
 	}
 	jc2 := a.newJira(jc)
@@ -498,7 +530,7 @@ func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
 		a.setFlash("ok", "Created "+key+".")
 		return
 	}
-	a.start(jc, task, true)
+	a.start(jc, task, true, at)
 	a.mu.Lock()
 	if a.flash.Kind == "ok" {
 		a.flash.Text = "Created " + key + ". " + a.flash.Text
@@ -517,6 +549,7 @@ func (a *app) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	a.mu.Lock()
 	a.epInfo = nil
+	a.eps = nil
 	a.mu.Unlock()
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

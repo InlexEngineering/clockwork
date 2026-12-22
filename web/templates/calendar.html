@@ -10,7 +10,7 @@
     <h1>{{.Day.Format "Mon 2 Jan"}}</h1>
     <a class="caltoday" href="/calendar" {{if .IsToday}}aria-current="date"{{end}}>Today</a>
     <form method="get" action="/calendar"><input type="date" name="day" value="{{.DayValue}}" aria-label="Day" class="autosubmit"></form>
-    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or click the + to fill the whole gap between two entries or up to now, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Working hours are set in Settings. Overlapping entries sit side by side. The + and − in the corner zoom."}}
+    {{template "help" "The day's time entries on a timeline, coloured by epic. Drag across an empty space, or click the + to fill the whole gap between two entries or up to now, to add time you didn't track: it is logged in Jira when you press Add. Drag the top or bottom edge of an entry to change when it started or ended, or drag the middle to move it; Jira is updated when you let go, and Undo puts it back. Click an entry to change its task or times, or delete it. Right-click one to continue it, or to start a timer from where it ended. Working hours are set in Settings. Overlapping entries sit side by side. The + and − in the corner zoom."}}
     <span class="caltotal" title="Tracked this day">{{with dur .Total}}{{.}}{{else}}0m{{end}}</span>
     <button type="button" class="caladd" id="caladd">Add time</button>
   </div>
@@ -48,6 +48,14 @@
     <input type="hidden" name="day" value="{{.DayValue}}"><input type="hidden" name="id"><input type="hidden" name="from"><input type="hidden" name="to">
   </form>
 
+  <form method="post" action="/work/start" id="resumeform" hidden><input type="hidden" name="key"></form>
+  <div class="calmenu" id="calmenu" role="menu" aria-label="Entry" hidden>
+    <button type="button" role="menuitem" data-do="continue">Continue this entry</button>
+    <button type="button" role="menuitem" data-do="after">Start from the end of this entry</button>
+    <button type="button" role="menuitem" data-do="edit">Edit this entry</button>
+    <button type="button" role="menuitem" data-do="delete">Delete this entry</button>
+  </div>
+
   <dialog class="caldialog" id="caldialog" aria-labelledby="caldialogtitle" {{if .AddProblem}}data-open{{end}}>
     <form method="post" action="/calendar/add">
       <h2 id="caldialogtitle">Add time on {{.Day.Format "Mon 2 Jan"}}</h2>
@@ -81,6 +89,7 @@
       {{with .Edit.Problem}}<p class="bad" role="alert">{{.}}</p>{{end}}
       <div class="calbuttons">
         <button class="start">Save</button>
+        <button type="button" class="plain" id="caleditcontinue" title="Start a timer on this task now">Continue</button>
         <button type="button" class="link" id="caleditcancel">Cancel</button>
         <a id="caleditreview" href="/review?day={{.DayValue}}">Open in Review</a>
         <button name="delete" value="1" class="link caldelete" id="caldelete" formnovalidate>Delete</button>

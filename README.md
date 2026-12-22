@@ -23,6 +23,17 @@ progress / to do, counted from their child issues), read from Jira when first ne
 **Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
 **Stop**.
 
+**What are you working on?**: with no timer running, the same place holds a search box. Type to find
+one of your tasks and press Enter to start it. Or pick an EP first (typing `EP-17 uat` does it in one
+go) to search everyone's open tasks in it: the ones you tracked lately come first, then your In
+Progress and Up Next, unassigned ones, your others, and teammates'. Starting an unassigned task
+assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
+typed to that EP and starts it.
+
+**Resume**: press ▶ beside a task in Review, or right-click an entry on the calendar and choose
+**Continue this entry**, to start a timer on the same task now. The right-click menu can also start a
+timer from the end of the last entry, for when you forgot to start one.
+
 **General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
 changes its status. Stale leaves them out.

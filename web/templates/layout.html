@@ -39,7 +39,17 @@
     <form method="post" action="/stop" id="stoptimer"><button class="stop">Stop</button></form>
   </div>
 </section>
-{{end}}
+{{else}}{{if jiraReady}}
+<section class="workbar" id="work" aria-label="Start a timer" hidden>
+  <div class="workin">
+    <button type="button" class="workep" id="workep" title="Search everything again" hidden></button>
+    <button type="button" class="workep" id="workfrom" title="Start now instead" hidden></button>
+    <input type="text" id="workq" placeholder="What are you working on?" aria-label="What are you working on?" maxlength="250" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="worklist" aria-autocomplete="list">
+    <div class="worklist" id="worklist" role="listbox" aria-label="Suggestions" hidden></div>
+  </div>
+  <form method="post" id="workform" hidden><input type="hidden" name="key"><input type="hidden" name="ep"><input type="hidden" name="epic"><input type="hidden" name="summary"><input type="hidden" name="after"></form>
+</section>
+{{end}}{{end}}
 </div>
 {{end}}
 
