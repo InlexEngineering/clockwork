@@ -34,6 +34,9 @@ type calendarPage struct {
 	// WorkTo are seconds since midnight, equal on a day off.
 	HasHours         bool
 	WorkFrom, WorkTo int
+	// FitFrom and FitTo are what the working hours zoom shows: the usual
+	// hours, on days off too.
+	FitFrom, FitTo int
 
 	// The add form, filled in and open again after a problem.
 	Add        review.Form
@@ -66,6 +69,7 @@ func (a *app) calendarPageFor(d *reviewData) calendarPage {
 	hours := a.workingHours()
 	p.HasHours = hours.Set()
 	p.WorkFrom, p.WorkTo = hours.On(d.Day)
+	p.FitFrom, p.FitTo = hours.Span()
 	if !p.IsToday {
 		p.Next = d.Day.AddDate(0, 0, 1).Format("2006-01-02")
 	}

@@ -157,6 +157,9 @@ func TestWorkingHours(t *testing.T) {
 	if strings.Contains(get(t, h, "/calendar").Body.String(), "has-hours") {
 		t.Error("nothing should be shaded until hours are set")
 	}
+	if body := get(t, h, "/calendar").Body.String(); strings.Contains(body, `id="calfit"`) || !strings.Contains(body, `class="calfit" href="/setup#hours"`) {
+		t.Error("the working hours zoom should lead to Settings until hours are set")
+	}
 	rec := post(t, h, "/setup/hours", url.Values{"from": {"08:00"}, "to": {"16:30"}, "day": {"1", "2"}}, here)
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("code = %d", rec.Code)
@@ -166,6 +169,8 @@ func TestWorkingHours(t *testing.T) {
 	}
 	if body := get(t, h, "/calendar?day=2026-12-20").Body.String(); !strings.Contains(body, "has-hours") || strings.Contains(body, `id="calwork"`) {
 		t.Error("Sunday should be a day off")
+	} else if !strings.Contains(body, `id="calfit" data-from="28800" data-to="59400"`) {
+		t.Error("the working hours zoom should work on a day off too")
 	}
 	body := get(t, h, "/setup").Body.String()
 	if !strings.Contains(body, `name="from" value="08:00"`) || !strings.Contains(body, `value="2" checked`) || strings.Contains(body, `value="3" checked`) {

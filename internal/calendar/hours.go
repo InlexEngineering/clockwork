@@ -42,7 +42,16 @@ func ParseHours(from, to string, days map[int]bool) (Hours, error) {
 // On returns the working hours on day in seconds since midnight. Both are 0
 // on a day off.
 func (h Hours) On(day time.Time) (from, to int) {
-	if !h.Set() || !h.Days[int(day.Weekday())] {
+	if !h.Days[int(day.Weekday())] {
+		return 0, 0
+	}
+	return h.Span()
+}
+
+// Span returns the usual working hours in seconds since midnight, whatever
+// the day. Both are 0 when none are set.
+func (h Hours) Span() (from, to int) {
+	if !h.Set() {
 		return 0, 0
 	}
 	from, _ = clockSeconds(h.From)
