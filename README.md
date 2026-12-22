@@ -41,8 +41,8 @@ in step.
 
 **Calendar**: one day on a timeline, with each entry drawn as a block showing its task, epic and
 time, coloured by epic. Use the arrows, **Today** or the date box to change day, and **+** and **−**
-to zoom. To add time you didn't track, drag across an empty space or point at it and click the **+**,
-then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
+to zoom. To add time you didn't track, drag across an empty space, or click its **+** to fill
+the whole gap (between two entries, or from the last one to now), then pick the task; **Add** logs it in Jira. Drag a block's top or bottom edge to change when it started or ended, or its middle to move it:
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
 task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
 

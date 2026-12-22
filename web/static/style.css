@@ -325,7 +325,7 @@ button.caladd:hover { border-color: var(--accent); }
 .calblock.tiny .caldur { font-size: 10px; }
 .calblock.c0 { --c: #2f80ed; } .calblock.c1 { --c: #e8710a; } .calblock.c2 { --c: #1d9e75; } .calblock.c3 { --c: #c2479d; }
 .calblock.c4 { --c: #8a63d2; } .calblock.c5 { --c: #b8900b; } .calblock.c6 { --c: #d64545; } .calblock.c7 { --c: #1797a6; }
-.calslot { position: absolute; left: 0; width: min(220px, 100%); padding: 0; border: 1px dashed var(--muted); border-radius: 5px; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.calslot { position: absolute; left: 0; width: min(220px, 100%); padding: 0; border: 1px dashed var(--muted); border-radius: 5px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--muted); font-size: 18px; line-height: 1; }
 .calslot:hover { border-color: var(--accent); color: var(--accent); }
 .calnow { position: absolute; left: 56px; right: 0; height: 0; border-top: 2px solid var(--err); pointer-events: none; }
 .calnow::before { content: ""; position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--err); }

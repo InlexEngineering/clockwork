@@ -309,7 +309,7 @@ var ClockworkFold = (function () {
 (function () {
   var cal = document.getElementById("cal");
   if (!cal) return;
-  var DAY = 86400, SLOT = 1800, MIN_SLOT = 300;
+  var DAY = 86400, SLOT = 1800, STEP = 300, SHORTEST = 60;
   var scroll = document.getElementById("calscroll");
   var track = document.getElementById("caltrack");
   var slot = document.getElementById("calslot");
@@ -390,21 +390,19 @@ var ClockworkFold = (function () {
     });
   });
 
-  // free returns the empty half-hour slot around sec, trimmed to whole
-  // minutes between its neighbours and to now, or null if there isn't one.
+  // free is what the "+" offers at sec: the whole gap between two entries, or
+  // from the last entry to now. Where there is no entry on one side to fill
+  // up to, it is the half hour around sec. null if there is no room.
   function free(sec) {
-    var from = Math.floor(sec / SLOT) * SLOT, to = Math.min(from + SLOT, DAY - 60);
-    var n = now();
-    if (n !== null) to = Math.min(to, n);
-    for (var i = 0; i < blocks.length; i++) {
-      var b = blocks[i];
-      if (b.from <= sec && sec < b.to) return null;
-      if (b.to <= sec) from = Math.max(from, b.to);
-      else to = Math.min(to, b.from);
+    var room = gap(sec);
+    if (!room) return null;
+    var before = blocks.some(function (b) { return b.to <= sec; });
+    var after = now() !== null || blocks.some(function (b) { return b.from > sec; });
+    if (!before || !after) {
+      var half = Math.floor(sec / SLOT) * SLOT;
+      room = { from: Math.max(room.from, half), to: Math.min(room.to, half + SLOT) };
     }
-    from = Math.ceil(from / 60) * 60;
-    to = Math.floor(to / 60) * 60;
-    return to - from >= MIN_SLOT ? { from: from, to: to } : null;
+    return room.to - room.from >= SHORTEST ? room : null;
   }
   var offered = null, making = null, made = false;
   function offer(e) {
@@ -412,7 +410,8 @@ var ClockworkFold = (function () {
     slot.hidden = !offered;
     if (!offered) return;
     slot.style.top = px(offered.from) + 1 + "px";
-    slot.style.height = px(offered.to - offered.from) - 2 + "px";
+    slot.style.height = Math.max(px(offered.to - offered.from) - 2, 8) + "px";
+    slot.title = "Add time here: " + clock(offered.from) + "–" + clock(offered.to) + " (" + lengthText(offered.to - offered.from) + ")";
   }
   track.addEventListener("pointermove", function (e) { if (!drag && !making) offer(e); });
   track.addEventListener("pointerleave", function () { slot.hidden = true; });
@@ -430,7 +429,7 @@ var ClockworkFold = (function () {
 
   // Dragging: the grips change when an entry started or ended, and the
   // middle moves it. Times snap to 5 minutes, or to a neighbour's edge.
-  var STEP = 300, SHORTEST = 60, saving = false, dragged = false;
+  var saving = false, dragged = false;
   var move = document.getElementById("calmove");
   function snap(sec, b) {
     var best = Math.round(sec / STEP) * STEP, near = 6 * 3600 / zoom, edges = [];
