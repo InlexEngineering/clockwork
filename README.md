@@ -54,6 +54,9 @@ Progress and Up Next, unassigned ones, your others, and teammates'. Starting an 
 assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
 typed to that EP and starts it.
 
+**Quick entry**: with no timer running, click the tray icon for the same search box in a small floating
+window. Pick a task and press Enter to start it. Esc, or a click anywhere else, closes it.
+
 **Resume**: press ▶ beside an entry on Today, or right-click an entry on the calendar and choose
 **Continue this entry**, to start a timer on the same task now. The right-click menu can also start a
 timer from the end of the last entry, for when you forgot to start one.
@@ -142,8 +145,9 @@ window its own taskbar identity, so it isn't grouped with the browser). Run `clo
 page can also be installed as an app from the browser's menu.
 
 Closing the window leaves Clockwork running, with its clock icon in the notification area next to the
-Windows clock. The icon turns blue with a green dot while a timer is running, and hovering over it shows
-the task and how long it has run. Click it to bring the Clockwork window up, or open it if it's closed. Right-click it to **Stop timer**, switch
+Windows clock. The icon has a green dot while a timer is running and a red **!** while none is, and hovering over it shows
+the task and how long it has run. Click it for **quick entry**, or, while a timer is running, to bring the Clockwork window up (or open it
+if it's closed). Double-click it to bring the window up either way. Right-click it to **Stop timer**, switch
 to one of your last five tasks, or **Quit Clockwork**, which closes the window too (it's also in
 **Settings**). Windows may tuck a new
 icon under the **^** arrow at first: drag it onto the taskbar to keep it in view. Opening Clockwork again

@@ -317,6 +317,8 @@ var ClockworkPick = (function () {
   tick();
   setInterval(tick, 1000);
 
+  if (document.getElementById("quick")) return; // quick entry keeps itself up to date, below
+
   // Reload when the tab comes back into view after a while, so the page
   // picks up a "you were away" question or a timer stopped elsewhere.
   var loaded = Date.now();
@@ -392,6 +394,7 @@ var ClockworkPick = (function () {
   var after = null; // the entry the timer carries on from: {id, end}
   var ep = null;   // the EP picked, and once loaded its {tasks, epics}
   var rows = [], active = -1, open = false;
+  var quick = !!document.getElementById("quick"); // the box has a window to itself
 
   function load(url, done) {
     fetch(url).then(function (r) {
@@ -586,6 +589,7 @@ var ClockworkPick = (function () {
       e.preventDefault();
       if (open && rows[active]) rows[active].go();
     } else if (e.key === "Escape") {
+      if (quick) return; // closes the window
       if (open) hide(); else input.blur();
     } else if (e.key === "Backspace" && ep && !input.value) {
       e.preventDefault();
@@ -604,7 +608,47 @@ var ClockworkPick = (function () {
     input.focus();
   });
   since.addEventListener("click", function () { after = null; since.hidden = true; input.focus(); });
-  input.addEventListener("blur", hide);
+  if (!quick) input.addEventListener("blur", hide);
+  else {
+    // The window is hidden between uses, so read the tasks again each time.
+    window.addEventListener("focus", function () {
+      input.focus();
+      load("/work", function (d) { if (!d.error || !all || all.error) all = d; });
+    });
+    document.addEventListener("clockwork:reset", function () {
+      ep = null;
+      chip.hidden = true;
+      input.placeholder = "What are you working on?";
+      input.value = "";
+      show();
+    });
+    input.focus();
+  }
+})();
+
+// Quick entry: close on Escape, on a click somewhere else, and shortly after
+// a timer has started.
+(function () {
+  var page = document.getElementById("quick");
+  if (!page) return;
+  function close(why) {
+    fetch("/quick/close", { method: "POST", body: new URLSearchParams({ why: why }) })
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        if (t !== "closed") return;
+        // Make it ready for next time. Loading the page again would do, but
+        // Edge doesn't give the keyboard to a page loaded out of sight.
+        page.removeAttribute("data-done");
+        page.querySelectorAll(".flash").forEach(function (f) { f.remove(); });
+        document.dispatchEvent(new CustomEvent("clockwork:reset"));
+      })
+      .catch(function () {});
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close("escape"); });
+  window.addEventListener("blur", function () { close("blur"); });
+  var open = document.getElementById("quickopen");
+  if (open) open.addEventListener("click", function () { close("open"); });
+  if (page.hasAttribute("data-done")) setTimeout(function () { close("done"); }, 2000);
 })();
 
 // Tasks: the Filter button's menu, and the assignees in it. They are read
@@ -1761,6 +1805,7 @@ var ClockworkPick = (function () {
   var KEY = "clockwork.awaycheck"; // "off" once turned off or declined
   var $ = function (id) { return document.getElementById(id); };
   var offer = $("awayoffer"), card = $("awaycheck"), on = $("awayon"), off = $("awayoff"), later = $("awaylater"), text = $("awaystate");
+  if ($("quick")) return; // the Clockwork window does this
   var supported = "IdleDetector" in window && !!navigator.permissions;
   var watching = null, reported = "";
 

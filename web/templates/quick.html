@@ -1,0 +1,8 @@
+{{define "quick.html"}}{{template "head" "Quick entry"}}
+<main class="quick" id="quick"{{if .Done}} data-done{{end}}>
+  {{if .Done}}<p class="quickdone" role="status"><img src="/static/icon.svg" alt="" width="26" height="26"> {{.Flash.Text}}</p>
+  {{else if .Flash.Text}}<div class="flash {{.Flash.Kind}}" role="status">{{.Flash.Text}}</div>{{end}}
+  {{template "workbox"}}
+  <footer><span>↑↓ to choose, Enter to start, Esc to close</span><button type="button" class="link" id="quickopen">Open Clockwork</button></footer>
+</main>
+{{template "foot"}}{{end}}

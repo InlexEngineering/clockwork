@@ -51,6 +51,10 @@ type app struct {
 
 	// openPage brings the Clockwork window up; tests replace it.
 	openPage func(path string)
+	// showQuick opens quick entry, and hideQuick hides it, reporting whether
+	// it did; tests replace them.
+	showQuick func()
+	hideQuick func(ifBehind bool) bool
 	// trayPoke asks the tray icon to refresh after the timer changes.
 	trayPoke chan struct{}
 
@@ -71,6 +75,7 @@ type app struct {
 	epInfo    map[int]epInfoEntry // hover cards, by EP number
 	flash     flash
 	activity  activity
+	quick     quickEntry
 	team      *teamCache           // the Team screen's last read from Jira
 	worked    map[string]time.Time // when each task last had time logged, for quiet tasks
 	workedAt  time.Time
@@ -152,6 +157,15 @@ func newApp(port int, storePath string) (*app, error) {
 	}
 	a.loadClock()
 	a.openPage = func(path string) { openBrowser(fmt.Sprintf("http://localhost:%d%s", port, path)) }
+	a.showQuick = func() {
+		// Not on the tray's own thread, which has to keep handling clicks.
+		go func() {
+			if inTab || !showQuickWindow(fmt.Sprintf("http://localhost:%d/quick", port)) {
+				a.openPage("/")
+			}
+		}()
+	}
+	a.hideQuick = hideQuickWindow
 	return a, nil
 }
 
@@ -199,6 +213,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
+	mux.HandleFunc("GET /quick", a.handleQuick)
+	mux.HandleFunc("POST /quick/close", a.handleQuickClose)
 	mux.HandleFunc("GET /state", a.handleState)
 	mux.HandleFunc("GET /version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -461,7 +477,7 @@ func (a *app) stoppedText(jc config.Jira, e *timelog.Entry) string {
 }
 
 // timerPages are the pages Stop can go back to.
-var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/tasks/week": true, "/team": true, "/team/plan": true, "/setup": true}
+var timerPages = map[string]bool{"/": true, "/calendar": true, "/review": true, "/tasks": true, "/tasks/quiet": true, "/tasks/week": true, "/team": true, "/team/plan": true, "/setup": true, "/quick": true}
 
 // backTo is the page a form was sent from, or Today if that can't be shown
 // again (a preview, for example).

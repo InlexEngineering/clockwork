@@ -26,7 +26,7 @@ func runTray(a *app, served <-chan struct{}) {
 func (a *app) trayLoop(served <-chan struct{}) {
 	systray.SetIcon(trayIdleIcon)
 	systray.SetTooltip("Clockwork")
-	systray.SetOnTapped(func() { a.openPage("/") })
+	systray.SetOnTapped(a.trayTapped)
 
 	open := systray.AddMenuItem("Open Clockwork", "")
 	stop := systray.AddMenuItem("Stop timer", "")

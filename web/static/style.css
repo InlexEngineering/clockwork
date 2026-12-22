@@ -410,6 +410,20 @@ body:has(.timerbar) .calscroll, body:has(.workbar:not([hidden])) .calscroll { he
 .workrow .wtitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workrow .wsub { flex: 0 1 auto; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
 
+/* Quick entry: the same box in a small window of its own, list always open */
+body:has(.quick) { height: 100vh; overflow: hidden; background: var(--card); }
+main.quick { display: flex; flex-direction: column; box-sizing: border-box; max-width: none; height: 100vh; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.quick .workbar { order: 1; flex: 1; min-height: 0; border: 0; }
+.quick .workin { flex-wrap: wrap; align-content: flex-start; height: 100%; box-sizing: border-box; max-width: none; padding: 0; gap: 0; }
+.quick .workin input { flex: 1; padding: 17px 20px 17px 54px; font-size: 18px; border: 0; background: url(/static/icon.svg) 18px center / 24px no-repeat; }
+.quick .workep:not([hidden]) { margin-left: 14px; }
+.quick .workep:not([hidden]) ~ input { padding-left: 14px; background: none; }
+.quick .worklist { position: static; flex: 0 0 100%; box-sizing: border-box; height: calc(100% - 62px); max-height: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.quick .flash { order: 0; margin: 10px 14px 0; }
+.quick footer { order: 2; box-sizing: border-box; width: 100%; max-width: none; margin: 0; display: flex; justify-content: space-between; align-items: center; padding: 7px 16px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.quick[data-done] > :not(.quickdone), .quick:not([data-done]) > .quickdone { display: none; }
+.quickdone { display: flex; align-items: center; gap: 14px; margin: auto; padding: 18px 20px; font-size: 16px; }
+
 /* Resume, and the right-click menu on the calendar */
 button.resume { flex: none; padding: 2px 8px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--run); font-size: 13px; line-height: 1.4; }
 button.resume:hover, button.resume:focus-visible { border-color: var(--run); background: var(--run-bg); }
