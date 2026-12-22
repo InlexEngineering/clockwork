@@ -4,16 +4,27 @@ Clockwork is a small app for Inlex engineers that tracks time on Jira tasks. It 
 Windows PC and opens in its own window. The time you track is logged on each task in Jira as a
 worklog, so the team's reports come straight from Jira.
 
-**Today**: see your open Jira tasks grouped by Engineering Project (EP) and press **Start** to begin
-a timer on a task. The task moves to In Progress. Starting another task, or **Stop**, ends the timer
-and logs the time on the task in Jira. You can also create a new task under an epic and start it in
-one go.
+Clockwork has four tabs: **Today**, **Calendar**, **Tasks** and **Team**.
+
+**Today**: the time you've tracked, newest first, like Toggl's list: today, then the last week, one
+box per day with its total. Press ▶ on an entry to carry on with that task, and **Edit** on a day to
+fix times, move or delete entries, or add time you forgot (see Edit a day, below). Under today's
+entries, **Wrap up** lists your tasks worked on today with one-click **In Progress**, **On Hold**
+and **Done**. Beside the list are the tasks you're likely to start next: **Pick up where you left
+off** (the last 5 you tracked), **Your tasks in progress** (up to 8), and the **General** tasks
+(Meetings, Admin…). The lists are kept short on purpose, so a long task list never fills the page;
+everything else is on Tasks.
+
+**Tasks**: **All my tasks** shows your open Jira tasks grouped by Engineering Project (EP); press
+**Start** to begin a timer on a task. The task moves to In Progress. Starting another task, or
+**Stop**, ends the timer and logs the time on the task in Jira. You can also create a new task under
+an epic and start it in one go.
 
 Each EP group shows its **roadmap** column from the EP project (Now, Closing, Next, Later, Done),
 and groups are ordered by it, Now first. Click a **status** or **roadmap** chip to show only that
 one, click it again to show everything, or Ctrl+click to show a few at once; both choices are
 remembered in your browser. Click a group's title to fold it away
-(also remembered; Stale groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
+(also remembered; Gone quiet groups fold the same way). The roadmap is read from the EP ideas' "Roadmap"
 field (read only) and refreshed with the task list. Each filter row has **All** and **None**, and
 **Group by Roadmap** puts the EPs under a foldable heading per roadmap column, with **Expand all**,
 **Collapse all** and **Collapse EPs only** (and per-column expand/collapse). Each EP has a **Jira**
@@ -30,13 +41,13 @@ Progress and Up Next, unassigned ones, your others, and teammates'. Starting an 
 assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
 typed to that EP and starts it.
 
-**Resume**: press ▶ beside a task in Review, or right-click an entry on the calendar and choose
+**Resume**: press ▶ beside an entry on Today, or right-click an entry on the calendar and choose
 **Continue this entry**, to start a timer on the same task now. The right-click menu can also start a
 timer from the end of the last entry, for when you forgot to start one.
 
 **General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
-changes its status. Stale leaves them out.
+changes its status. Gone quiet leaves them out.
 
 **Forgotten timers.** Clockwork notices when the PC was asleep or Clockwork was closed for 10
 minutes or more while a timer was running, for example a timer left on overnight. The next time it
@@ -44,7 +55,7 @@ runs, its window comes up and asks what to do: **Stop at** the time you left, **
 keep going**, or **keep it all**. Nothing is logged in Jira until you choose. (It doesn't watch the
 keyboard or mouse, or start itself at sign-in: antivirus software flags apps that do.)
 
-**Review** (end of day, or any earlier day): a chart of the week's hours per day (in Jira, or not
+**Edit a day** (the **Edit** link beside a day on Today): a chart of the week's hours per day (in Jira, or not
 yet), a breakdown of the chosen day, and each task's entries. Fix a start or end time, move an entry
 to another task, delete one, add time you forgot to track, and set task statuses (In Progress, On
 Hold, Done). A preview lists every change before anything happens, and Apply keeps Jira's worklogs
@@ -57,10 +68,13 @@ the whole gap (between two entries, or from the last one to now), then pick the 
 Jira is updated when you let go, and **Undo** puts it back. Click a block to change its
 task or times, or delete it, in a small popup. Set your **working hours** in Settings to have them stand out on the timeline.
 
-**Stale**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30) and have had no
-time logged in that time, longest-neglected first, each with an **On Hold** button. "Last tracked"
-comes from your Jira worklogs (from Clockwork or logged in Jira directly) and Clockwork's own log.
-Epics, EP issues and tasks already On Hold are never listed.
+**Tasks › Gone quiet**: grouped by epic, your open tasks that are older than 14 days (or 7 or 30)
+and have had no time logged in that time, longest-neglected first. All my tasks says how many there
+are, with a **Tidy up** button. Tick tasks one by one, a whole epic, or all of them, then **Put on
+hold**, **Done**, **Not mine** (unassigns them in Jira), or **Keep for 30 days** (hides them here
+only, on this PC; nothing changes in Jira). Done and Not mine ask first. "Last tracked" comes from
+your Jira worklogs (from Clockwork or logged in Jira directly) and Clockwork's own log. Epics, EP
+issues, General tasks and tasks already On Hold are never listed. The old `/stale` address goes here.
 
 **Team**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
 delivery epics together, otherwise the epic or Jira project), and the tasks with the most time.
@@ -159,3 +173,5 @@ Environment overrides for testing: `CLOCKWORK_HOME` (instead of `~/.inlex`).
    edits entries, Team screen. *(done)*
 5. **General time**: the General epic (INS-321) holds standing tasks for meetings, admin, support and
    leave. *(done)*
+6. **Four tabs**: Today becomes a list of your time with the tasks you're likely to start beside
+   it; the task board and Stale move to Tasks, with bulk tidy-up of quiet tasks. *(done)*

@@ -34,6 +34,7 @@ type fakeJira struct {
 	teamCalls    int
 	eps          []jira.Issue
 	assigned     []string
+	unassigned   []string
 	assignErr    error
 }
 
@@ -52,6 +53,11 @@ func (f *fakeJira) OpenChildren(epicKeys []string) ([]jira.Issue, error) {
 }
 
 func (f *fakeJira) EPs() ([]jira.Issue, error) { return f.eps, nil }
+func (f *fakeJira) Unassign(key string) error {
+	f.unassigned = append(f.unassigned, key)
+	return nil
+}
+
 func (f *fakeJira) AssignToMe(key string) error {
 	if f.assignErr == nil {
 		f.assigned = append(f.assigned, key)
@@ -311,9 +317,9 @@ func TestFormatDuration(t *testing.T) {
 	}
 }
 
-func TestTodayShowsEPLabelAndStatusFilter(t *testing.T) {
+func TestTasksShowsEPLabelAndStatusFilter(t *testing.T) {
 	a, _, _ := testApp(t)
-	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://localhost:7420/tasks", nil)
 	req.Host = "localhost:7420"
 	rec := httptest.NewRecorder()
 	a.routes().ServeHTTP(rec, req)
@@ -333,10 +339,10 @@ func TestTodayShowsEPLabelAndStatusFilter(t *testing.T) {
 	}
 }
 
-func TestTodayShowsRoadmapAndSortsByIt(t *testing.T) {
+func TestTasksShowsRoadmapAndSortsByIt(t *testing.T) {
 	a, fj, _ := testApp(t)
 	fj.roadmap = map[int]string{103: "Later", 82: "Now"}
-	body := get(t, a.routes(), "/").Body.String()
+	body := get(t, a.routes(), "/tasks").Body.String()
 	now, later := strings.Index(body, `id="ep-82"`), strings.Index(body, `id="ep-103"`)
 	if now < 0 || later < 0 || now > later {
 		t.Fatalf("EP-82 (Now) should come before EP-103 (Later): %d, %d", now, later)
@@ -412,7 +418,7 @@ func TestStandingTaskShowsAndDoesNotMove(t *testing.T) {
 	a, fj, c := testApp(t)
 	fj.issues = append(fj.issues, jira.Issue{Key: "INS-322", Summary: "Meetings", Status: "Inbox", ProjectKey: "INS", ParentKey: jira.GeneralEpic, ParentSummary: "General", ParentIsEpic: true})
 	h := a.routes()
-	body := get(t, h, "/").Body.String()
+	body := get(t, h, "/tasks").Body.String()
 	if !strings.Contains(body, "Meetings") || !strings.Contains(body, `class="status s-standing"`) {
 		t.Fatalf("standing task should be listed")
 	}
@@ -469,7 +475,7 @@ func TestSettingsHasVersionUpdatesAndQuit(t *testing.T) {
 func TestRunningTimerShowsOnEveryTab(t *testing.T) {
 	a, _, c := testApp(t)
 	h := a.routes()
-	pages := []string{"/", "/calendar", "/review", "/stale", "/team", "/setup"}
+	pages := []string{"/", "/calendar", "/review", "/tasks", "/tasks/quiet", "/team", "/setup"}
 	for _, p := range pages {
 		if strings.Contains(get(t, h, p).Body.String(), "timerbar") {
 			t.Errorf("%s: no timer is running", p)

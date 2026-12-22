@@ -71,7 +71,7 @@ func TestWorkSuggestions(t *testing.T) {
 func TestWorkBoxOnlyWhileNothingRuns(t *testing.T) {
 	a, _, _ := testApp(t)
 	h := a.routes()
-	for _, p := range []string{"/", "/calendar", "/review", "/stale", "/team", "/setup"} {
+	for _, p := range []string{"/", "/calendar", "/review", "/tasks", "/tasks/quiet", "/team", "/setup"} {
 		if !strings.Contains(get(t, h, p).Body.String(), "What are you working on?") {
 			t.Errorf("%s should have the box", p)
 		}

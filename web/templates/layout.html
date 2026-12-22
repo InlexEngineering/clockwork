@@ -19,10 +19,9 @@
 <header class="top">
   <div class="brand"><img src="/static/icon.svg" alt="" width="22" height="22"> Clockwork</div>
   <nav>
-    <a href="/" class="{{if eq . "today"}}active{{end}}">Today</a>
+    <a href="/" class="{{if or (eq . "today") (eq . "review")}}active{{end}}">Today</a>
     <a href="/calendar" class="{{if eq . "calendar"}}active{{end}}">Calendar</a>
-    <a href="/review" class="{{if eq . "review"}}active{{end}}">Review</a>
-    <a href="/stale" class="{{if eq . "stale"}}active{{end}}">Stale</a>
+    <a href="/tasks" class="{{if eq . "tasks"}}active{{end}}">Tasks</a>
     <a href="/team" class="{{if eq . "team"}}active{{end}}">Team</a>
   </nav>
   <button type="button" class="theme" id="theme" title="Theme: follows Windows" aria-label="Theme" hidden><span class="ticon" aria-hidden="true"></span><span class="tname">Auto</span></button>
