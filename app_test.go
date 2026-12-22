@@ -410,19 +410,19 @@ func TestNoUpdateWhenLatestIsNotNewer(t *testing.T) {
 
 func TestStandingTaskShowsAndDoesNotMove(t *testing.T) {
 	a, fj, c := testApp(t)
-	fj.issues = append(fj.issues, jira.Issue{Key: "INS-322", Summary: "Meetings", Status: "Inbox", ProjectKey: "INS", ParentKey: jira.GeneralEpic, ParentSummary: "General", ParentIsEpic: true})
+	fj.issues = append(fj.issues, jira.Issue{Key: "GEN-2", Summary: "Meetings", Status: "To Do", ProjectKey: jira.GeneralProject, ParentKey: "GEN-1", ParentSummary: "General", ParentIsEpic: true})
 	h := a.routes()
 	body := get(t, h, "/").Body.String()
 	if !strings.Contains(body, "Meetings") || !strings.Contains(body, `class="status s-standing"`) {
 		t.Fatalf("standing task should be listed")
 	}
-	post(t, h, "/start", url.Values{"key": {"INS-322"}}, here)
+	post(t, h, "/start", url.Values{"key": {"GEN-2"}}, here)
 	if len(fj.transitions) != 0 {
 		t.Errorf("standing tasks must not change status: %v", fj.transitions)
 	}
 	c.add(30 * time.Minute)
 	post(t, h, "/stop", nil, here)
-	if strings.Join(fj.worklogs, ",") != "INS-322 09:00 30m" {
+	if strings.Join(fj.worklogs, ",") != "GEN-2 09:00 30m" {
 		t.Errorf("worklogs = %v", fj.worklogs)
 	}
 }

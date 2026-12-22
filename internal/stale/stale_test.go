@@ -22,6 +22,7 @@ func TestBuild(t *testing.T) {
 		{Key: "AB-8", Summary: "never tracked, older", Status: "Up Next", ProjectKey: "AB", Created: old},
 		{Key: "EP-9", Summary: "protected", Status: "In Progress", ProjectKey: "EP", Created: old},
 		{Key: "INS-322", Summary: "Meetings", Status: "Inbox", ProjectKey: "INS", ParentKey: jira.GeneralEpic, ParentIsEpic: true, Created: old},
+		{Key: "GEN-2", Summary: "Meetings", Status: "To Do", ProjectKey: jira.GeneralProject, Created: old},
 	}
 	last := Merge(
 		map[string]time.Time{"AB-1": ago(2), "AB-2": ago(40)},

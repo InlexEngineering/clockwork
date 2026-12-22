@@ -146,8 +146,8 @@ func TestMyOpenWorkIncludesStandingTasks(t *testing.T) {
 		json.NewDecoder(r.Body).Decode(&req)
 		jql := req["jql"].(string)
 		jqls = append(jqls, jql)
-		if strings.Contains(jql, GeneralEpic) {
-			w.WriteHeader(http.StatusBadRequest) // e.g. the epic isn't visible
+		if strings.Contains(jql, GeneralProject) {
+			w.WriteHeader(http.StatusBadRequest) // e.g. the space isn't visible
 			return
 		}
 		w.Write([]byte(`{"isLast":true,"issues":[]}`))
@@ -156,10 +156,22 @@ func TestMyOpenWorkIncludesStandingTasks(t *testing.T) {
 	if _, err := New(srv.URL, "a@b.c", "t").MyOpenWork(); err != nil {
 		t.Fatal(err)
 	}
-	if len(jqls) != 2 || !strings.Contains(jqls[0], "parent = "+GeneralEpic+" AND assignee is EMPTY") || strings.Contains(jqls[1], GeneralEpic) {
+	if len(jqls) != 3 || !strings.Contains(jqls[0], "(project = GEN OR parent = INS-321) AND issuetype != Epic AND assignee is EMPTY") ||
+		!strings.Contains(jqls[1], "project = GEN") || strings.Contains(jqls[1], GeneralEpic) ||
+		!strings.HasPrefix(jqls[2], "assignee = currentUser() AND") {
 		t.Fatalf("jqls = %q", jqls)
 	}
-	if !(Issue{ParentKey: GeneralEpic}).Standing() || (Issue{ParentKey: "INS-1"}).Standing() {
-		t.Fatal("Standing")
+	for _, tc := range []struct {
+		is   Issue
+		want bool
+	}{
+		{Issue{ProjectKey: "GEN"}, true},
+		{Issue{ProjectKey: "GEN", IsEpic: true}, false},
+		{Issue{ProjectKey: "INS", ParentKey: GeneralEpic}, true},
+		{Issue{ProjectKey: "INS", ParentKey: "INS-1"}, false},
+	} {
+		if got := tc.is.Standing(); got != tc.want {
+			t.Errorf("Standing(%+v) = %v", tc.is, got)
+		}
 	}
 }

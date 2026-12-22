@@ -34,9 +34,9 @@ typed to that EP and starts it.
 **Continue this entry**, to start a timer on the same task now. The right-click menu can also start a
 timer from the end of the last entry, for when you forgot to start one.
 
-**General time**: the General epic in INS holds standing tasks (Meetings, Admin, Support, Leave)
+**General time**: the General space in Jira (GEN) holds standing tasks (Meetings, Admin, Support, Leave)
 that stay open and unassigned. Everyone sees them on Today, marked **Team**, and starting one never
-changes its status. Stale leaves them out.
+changes its status. Stale leaves them out. To add another, create a task in GEN and leave it unassigned.
 
 **Forgotten timers.** Clockwork notices when the PC was asleep or Clockwork was closed for 10
 minutes or more while a timer was running, for example a timer left on overnight. The next time it
@@ -157,5 +157,5 @@ Environment overrides for testing: `CLOCKWORK_HOME` (instead of `~/.inlex`).
 3. **Stale screen** with one-click On Hold, plus the installer and release automation. *(done)*
 4. **Clockwork's own timer instead of Toggl**: worklogs in Jira, forgotten-timer prompt, Review
    edits entries, Team screen. *(done)*
-5. **General time**: the General epic (INS-321) holds standing tasks for meetings, admin, support and
+5. **General time**: the General space (GEN) holds standing tasks for meetings, admin, support and
    leave. *(done)*
