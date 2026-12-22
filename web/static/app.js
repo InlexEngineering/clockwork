@@ -1198,11 +1198,11 @@ var ClockworkPick = (function () {
     slot.style.height = Math.max(px(offered.to - offered.from) - 2, 8) + "px";
     slot.title = "Add time here: " + clock(offered.from) + "–" + clock(offered.to) + " (" + lengthText(offered.to - offered.from) + ")";
   }
-  track.addEventListener("pointermove", function (e) { if (!drag && !making) offer(e); });
+  track.addEventListener("pointermove", function (e) { if (!drag && !making && !saving) offer(e); });
   track.addEventListener("pointerleave", function () { slot.hidden = true; });
   track.addEventListener("click", function (e) {
     if (made) { made = false; return; } // the end of a drag, not a click
-    if (e.target.closest(".calblock")) return;
+    if (saving || e.target.closest(".calblock")) return;
     offer(e);
     if (offered) open(offered);
   });
@@ -1289,11 +1289,18 @@ var ClockworkPick = (function () {
       if (!drag || drag.b !== b || e.pointerId !== drag.id) return;
       var d = drag;
       if (!d.on || (d.from === b.from && d.to === b.to)) { cancel(); return; }
-      saving = true; // drag stays set, so nothing moves until the page reloads
-      b.el.classList.add("saving");
+      saving = true; // nothing else can be dragged until the page reloads
       move.elements.id.value = b.el.dataset.id;
       move.elements.from.value = d.from === b.from ? "" : d.from;
       move.elements.to.value = running || d.to === b.to ? "" : d.to;
+      // Drop it here at once. If saving fails, the reload puts it back.
+      drag = null;
+      b.from = d.from;
+      b.to = d.to;
+      if (!running) dur.textContent = lengthText(b.to - b.from);
+      b.el.classList.remove("dragging");
+      cal.classList.add("saving");
+      layout();
       keepScroll();
       move.submit();
     });
