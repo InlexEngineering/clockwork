@@ -97,3 +97,21 @@ func TestListsShowSubtaskCount(t *testing.T) {
 	post(t, h, "/task/PMP-2/subtasks/PMP-3", url.Values{"done": {"true"}}, here)
 	inOrder(t, page(), "Import models", `<span class="n">2/2</span>`)
 }
+
+func TestTodayShowsSubtaskCount(t *testing.T) {
+	a, fj, _ := testApp(t)
+	h := a.routes()
+	fj.issues[1].Subtasks, fj.issues[1].SubtasksDone, fj.issues[1].Status = 2, 1, "In Progress"
+	const badge = `<span class="n">1/2</span>`
+	page := func(path string) string { return get(t, h, path).Body.String() }
+	inOrder(t, page("/"), "Your tasks in progress", "Import models", badge)
+
+	// The running timer shows it on every page, and follows a change.
+	post(t, h, "/start", url.Values{"key": {"PMP-2"}}, here)
+	for _, p := range []string{"/", "/calendar", "/setup"} {
+		inOrder(t, page(p), `class="timerbar"`, "PMP-2 Import models", badge, `action="/stop"`)
+	}
+	fj.task = jira.Task{Key: "PMP-2", Subtasks: []jira.Subtask{{Key: "PMP-3"}, {Key: "PMP-4", Done: true}}}
+	post(t, h, "/task/PMP-2/subtasks/PMP-3", url.Values{"done": {"true"}}, here)
+	inOrder(t, page("/setup"), "PMP-2 Import models", `<span class="n">2/2</span>`, `action="/stop"`)
+}

@@ -59,6 +59,7 @@ func (a *app) changeSubtasks(w http.ResponseWriter, r *http.Request, what string
 func (a *app) countSubtasks(task jira.Task) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.keepSubtaskCounts([]jira.Issue{{Key: task.Key, Subtasks: len(task.Subtasks), SubtasksDone: task.SubtasksDone()}})
 	for _, list := range []*[]jira.Issue{&a.issues, &a.teamOpen} {
 		i := slices.IndexFunc(*list, func(is jira.Issue) bool { return is.Key == task.Key })
 		if i < 0 {
@@ -66,5 +67,19 @@ func (a *app) countSubtasks(task jira.Task) {
 		}
 		*list = slices.Clone(*list) // a page may be reading the old one
 		(*list)[i].Subtasks, (*list)[i].SubtasksDone = len(task.Subtasks), task.SubtasksDone()
+	}
+}
+
+// subtaskCount is how many subtasks a task has, and how many are done.
+type subtaskCount struct{ total, done int }
+
+// keepSubtaskCounts remembers the tasks' counts for the timer bar, which is on
+// every page and doesn't wait for Jira. The caller holds a.mu.
+func (a *app) keepSubtaskCounts(issues []jira.Issue) {
+	if a.subtaskCounts == nil {
+		a.subtaskCounts = map[string]subtaskCount{}
+	}
+	for _, is := range issues {
+		a.subtaskCounts[is.Key] = subtaskCount{is.Subtasks, is.SubtasksDone}
 	}
 }

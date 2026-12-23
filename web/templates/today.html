@@ -139,5 +139,6 @@
 
 {{define "sidetask"}}{{$run := index . 1}}{{with index . 0}}
 <span class="sk"><span class="key">{{.Key}}</span> <span class="title" title="{{.Summary}}">{{.Summary}}</span></span>
+{{template "subcount" .}}
 {{if eq .Key $run}}<span class="now">Running</span>{{else}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}
 {{end}}{{end}}
