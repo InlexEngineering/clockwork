@@ -81,7 +81,7 @@
   {{if .Subtasks}}
   <ul>
     {{range .Subtasks}}
-    <li><span class="tick{{if .Done}} on{{end}}" aria-hidden="true">{{if .Done}}✓{{end}}</span>
+    <li><button type="button" class="tick{{if .Done}} on{{end}}" role="checkbox" aria-checked="{{.Done}}" data-subtask="{{.Key}}" aria-label="{{.Summary}}" title="{{if .Done}}Move back to To Do{{else}}Move to Done{{end}} in Jira">{{if .Done}}✓{{end}}</button>
       <a class="key" href="{{call $.LinkTo .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
       <span class="t">{{.Summary}}</span>
       <span class="status s-{{slug .Status}}">{{.Status}}</span></li>

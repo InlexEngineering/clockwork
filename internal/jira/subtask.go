@@ -52,3 +52,55 @@ func (c *Client) AddSubtask(key, summary string) error {
 		"summary":   summary,
 	}}, nil)
 }
+
+// SetSubtaskDone moves a task's subtask to Done, or back to To Do (or, in a
+// space without To Do, to another status for work not started).
+func (c *Client) SetSubtaskDone(task, key string, done bool) error {
+	if err := canChange(key); err != nil {
+		return err
+	}
+	var raw rawIssue
+	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"?fields=status,issuetype,parent", nil, &raw); err != nil {
+		return err
+	}
+	if raw.Fields.Parent == nil || raw.Fields.Parent.Key != task || !raw.Fields.IssueType.isSubtask() {
+		return errors.New("it isn't a subtask of " + task + " any more")
+	}
+	if (raw.Fields.Status.StatusCategory.Key == "done") == done {
+		return nil // somebody else already has
+	}
+	var resp struct {
+		Transitions []struct {
+			ID string `json:"id"`
+			To struct {
+				Name           string `json:"name"`
+				StatusCategory struct {
+					Key string `json:"key"`
+				} `json:"statusCategory"`
+			} `json:"to"`
+		} `json:"transitions"`
+	}
+	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"/transitions", nil, &resp); err != nil {
+		return err
+	}
+	name := "To Do"
+	if done {
+		name = "Done"
+	}
+	id := ""
+	for _, t := range resp.Transitions {
+		if strings.EqualFold(t.To.Name, name) {
+			id = t.ID
+			break
+		}
+		// There's no such second choice for Done: another finished status can
+		// mean something else, such as Rejected.
+		if id == "" && !done && t.To.StatusCategory.Key == "new" {
+			id = t.ID
+		}
+	}
+	if id == "" {
+		return errors.New("Jira doesn't allow moving it to " + name + " from the status it has now")
+	}
+	return c.do(http.MethodPost, "/rest/api/3/issue/"+key+"/transitions", map[string]any{"transition": map[string]string{"id": id}}, nil)
+}

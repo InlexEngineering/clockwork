@@ -73,6 +73,16 @@ func (f *fakeJira) AddSubtask(key, summary string) error {
 	}
 	return f.subtaskErr
 }
+func (f *fakeJira) SetSubtaskDone(task, key string, done bool) error {
+	for i := range f.task.Subtasks {
+		if s := &f.task.Subtasks[i]; s.Key == key && f.subtaskErr == nil {
+			if s.Done, s.Status = done, "To Do"; done {
+				s.Status = "Done"
+			}
+		}
+	}
+	return f.subtaskErr
+}
 func (f *fakeJira) Statuses(key string) ([]string, error) {
 	return []string{"In Progress", "On Hold", "Done"}, nil
 }

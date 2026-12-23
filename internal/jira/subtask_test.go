@@ -91,3 +91,39 @@ func TestAddSubtask(t *testing.T) {
 		}
 	}
 }
+
+func TestSetSubtaskDone(t *testing.T) {
+	var moves []string
+	names := `{"id":"1","to":{"name":"Rejected","statusCategory":{"key":"done"}}},{"id":"2","to":{"name":"Inbox","statusCategory":{"key":"new"}}}`
+	extra := `,{"id":"3","to":{"name":"Done","statusCategory":{"key":"done"}}},{"id":"4","to":{"name":"To Do","statusCategory":{"key":"new"}}}`
+	now := "new"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method != http.MethodGet:
+			b, _ := io.ReadAll(r.Body)
+			moves = append(moves, string(b))
+		case strings.HasSuffix(r.URL.Path, "/transitions"):
+			io.WriteString(w, `{"transitions":[`+names+extra+`]}`)
+		default:
+			io.WriteString(w, `{"key":"ENG-6","fields":{"status":{"statusCategory":{"key":"`+now+`"}},"issuetype":{"subtask":true,"hierarchyLevel":-1},"parent":{"key":"ENG-5"}}}`)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "a@b.c", "t")
+	try := func(task string, done, ok bool, want string) {
+		t.Helper()
+		moves = nil
+		if err := c.SetSubtaskDone(task, "ENG-6", done); (err == nil) != ok || strings.Join(moves, "") != want {
+			t.Errorf("SetSubtaskDone(%s, %v): %v, sent %q", task, done, err, moves)
+		}
+	}
+	try("ENG-5", true, true, `{"transition":{"id":"3"}}`)
+	try("ENG-5", false, true, "") // isn't done anyway
+	try("ENG-9", true, false, "") // another task's
+	now = "done"
+	try("ENG-5", false, true, `{"transition":{"id":"4"}}`)
+	extra = ""
+	try("ENG-5", false, true, `{"transition":{"id":"2"}}`)
+	now = "new"
+	try("ENG-5", true, false, "") // never Rejected instead
+}

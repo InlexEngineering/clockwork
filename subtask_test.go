@@ -69,3 +69,16 @@ func TestAddSubtask(t *testing.T) {
 		t.Error("offered on a General task")
 	}
 }
+
+func TestTickSubtask(t *testing.T) {
+	a, fj, _ := testApp(t)
+	h := a.routes()
+	fj.task = jira.Task{Key: "PMP-2", Subtasks: []jira.Subtask{{Key: "PMP-3", Summary: "Check them", Status: "To Do"}}}
+	tick := func(done string) string {
+		return post(t, h, "/task/PMP-2/subtasks/PMP-3", url.Values{"done": {done}}, here).Body.String()
+	}
+	inOrder(t, tick("true"), "1 of 1 done", `aria-checked="true"`)
+	inOrder(t, tick("false"), "0 of 1 done", `aria-checked="false"`)
+	fj.subtaskErr = errors.New("no")
+	inOrder(t, tick("true"), "0 of 1 done", "Couldn&#39;t change PMP-3: no")
+}

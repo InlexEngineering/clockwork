@@ -2037,6 +2037,8 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       // Keep what was typed, unless it's the subtask that was just added.
       if (box && (!adding || typed !== fields.summary || fresh.querySelector("[data-subproblem]").textContent)) box.value = typed;
       if (adding && box) box.focus();
+      var tick = !adding && fresh.querySelector('[data-subtask="' + CSS.escape(path.slice(1)) + '"]');
+      if (tick) tick.focus();
     }).catch(function () {
       if (mine !== asked) return;
       list.removeAttribute("data-busy");
@@ -2068,8 +2070,9 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       if (opener) opener.focus();
     });
     dialog.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-edit]");
-      if (b) edit(true, b.dataset.edit);
+      var b = e.target.closest("[data-edit]"), tick = e.target.closest("[data-subtask]");
+      if (tick) changeSubtasks("/" + tick.dataset.subtask, { done: tick.getAttribute("aria-checked") !== "true" });
+      else if (b) edit(true, b.dataset.edit);
       else if (e.target.closest("[data-close]")) leave(true);
       else if (e.target.closest("[data-cancel]")) leave(false);
     });

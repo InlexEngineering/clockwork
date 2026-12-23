@@ -18,6 +18,14 @@ func (a *app) handleSubtaskAdd(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleSubtaskDone ticks a subtask off, or back on.
+func (a *app) handleSubtaskDone(w http.ResponseWriter, r *http.Request) {
+	sub := strings.ToUpper(r.PathValue("sub"))
+	a.changeSubtasks(w, r, "change "+sub, func(api jiraAPI, key string) error {
+		return api.SetSubtaskDone(key, sub, r.FormValue("done") == "true")
+	})
+}
+
 // changeSubtasks makes a change and answers with the checklist as it is in
 // Jira afterwards, saying so if the change failed.
 func (a *app) changeSubtasks(w http.ResponseWriter, r *http.Request, what string, change func(api jiraAPI, key string) error) {
