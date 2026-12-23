@@ -445,7 +445,7 @@ func (a *app) fillWeek(jc config.Jira, page *weekPage) error {
 	}
 	for _, k := range before {
 		is, ok := issues[k]
-		if !ok || is.StatusCategory == "done" || slices.Contains(keys, k) {
+		if !ok || is.IsSubtask || is.StatusCategory == "done" || slices.Contains(keys, k) {
 			continue
 		}
 		t := weekTask{Issue: is, Context: today.Context(is), Note: "no time last week"}
@@ -623,7 +623,7 @@ func (a *app) addToWeek(jc config.Jira, week time.Time, keys []string) error {
 		return err
 	}
 	for _, k := range tasks {
-		if is, ok := found[k]; !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject {
+		if is, ok := found[k]; !ok || is.IsEpic || is.IsSubtask || is.ProjectKey == jira.ProtectedProject {
 			return fmt.Errorf("%s isn't a task in Jira you can plan", k)
 		}
 	}

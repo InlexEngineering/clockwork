@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -38,15 +39,18 @@ type Issue struct {
 	StatusCategory string // "new", "indeterminate" or "done"
 	IssueType      string
 	IsEpic         bool
-	ProjectKey     string
-	ProjectName    string
-	ParentKey      string
-	ParentSummary  string
-	ParentIsEpic   bool
-	Assignee       string // display name, "" if unassigned
-	AssigneeID     string // account id, "" if unassigned
-	Updated        time.Time
-	Created        time.Time
+	// IsSubtask marks a step of another task. Subtasks are that task's
+	// checklist: they aren't listed, planned or timed themselves.
+	IsSubtask     bool
+	ProjectKey    string
+	ProjectName   string
+	ParentKey     string
+	ParentSummary string
+	ParentIsEpic  bool
+	Assignee      string // display name, "" if unassigned
+	AssigneeID    string // account id, "" if unassigned
+	Updated       time.Time
+	Created       time.Time
 }
 
 // URL is the issue's browse link.
@@ -80,6 +84,14 @@ func (c *Client) Myself() (string, error) {
 	return me.DisplayName, nil
 }
 
+type rawIssueType struct {
+	Name           string `json:"name"`
+	Subtask        bool   `json:"subtask"`
+	HierarchyLevel int    `json:"hierarchyLevel"`
+}
+
+func (t rawIssueType) isSubtask() bool { return t.Subtask || t.HierarchyLevel < 0 }
+
 type rawIssue struct {
 	Key    string `json:"key"`
 	Fields struct {
@@ -92,11 +104,8 @@ type rawIssue struct {
 				Key string `json:"key"`
 			} `json:"statusCategory"`
 		} `json:"status"`
-		IssueType struct {
-			Name           string `json:"name"`
-			HierarchyLevel int    `json:"hierarchyLevel"`
-		} `json:"issuetype"`
-		Project struct {
+		IssueType rawIssueType `json:"issuetype"`
+		Project   struct {
 			Key  string `json:"key"`
 			Name string `json:"name"`
 		} `json:"project"`
@@ -129,6 +138,7 @@ func (r rawIssue) issue() Issue {
 		StatusCategory: f.Status.StatusCategory.Key,
 		IssueType:      f.IssueType.Name,
 		IsEpic:         f.IssueType.HierarchyLevel == 1,
+		IsSubtask:      f.IssueType.isSubtask(),
 		ProjectKey:     f.Project.Key,
 		ProjectName:    f.Project.Name,
 	}
@@ -209,7 +219,7 @@ func (is Issue) Standing() bool {
 }
 
 // MyOpenWork returns the current user's open issues outside project EP, plus
-// the unassigned General standing tasks.
+// the unassigned General standing tasks. Subtasks are left out.
 func (c *Client) MyOpenWork() ([]Issue, error) {
 	var is []Issue
 	var err error
@@ -222,7 +232,7 @@ func (c *Client) MyOpenWork() ([]Issue, error) {
 	} {
 		is, err = c.Search(fmt.Sprintf(`%s AND statusCategory != Done AND project != %s ORDER BY updated DESC`, whose, ProtectedProject), 300)
 		if err == nil {
-			return is, nil
+			return withoutSubtasks(is), nil
 		}
 	}
 	return nil, err
@@ -232,9 +242,14 @@ func (c *Client) MyOpenWork() ([]Issue, error) {
 const teamOpenMax = 2000
 
 // TeamOpenWork returns everyone's open tasks outside project EP, and those
-// nobody has. Epics are left out.
+// nobody has. Epics and subtasks are left out.
 func (c *Client) TeamOpenWork() ([]Issue, error) {
-	return c.Search(fmt.Sprintf(`project != %s AND issuetype != Epic AND statusCategory != Done ORDER BY updated DESC`, ProtectedProject), teamOpenMax)
+	is, err := c.Search(fmt.Sprintf(`project != %s AND issuetype != Epic AND statusCategory != Done ORDER BY updated DESC`, ProtectedProject), teamOpenMax)
+	return withoutSubtasks(is), err
+}
+
+func withoutSubtasks(is []Issue) []Issue {
+	return slices.DeleteFunc(is, func(i Issue) bool { return i.IsSubtask })
 }
 
 // IssuesByKey returns the named issues (any assignee, any status).

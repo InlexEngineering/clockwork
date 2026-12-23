@@ -39,7 +39,7 @@ func RankWork(issues []jira.Issue, mine map[string]bool, tracked map[string]time
 	var out []WorkTask
 	seen := map[string]bool{}
 	for _, is := range issues {
-		if is.IsEpic || is.ProjectKey == jira.ProtectedProject || is.StatusCategory == "done" || seen[is.Key] {
+		if is.IsEpic || is.IsSubtask || is.ProjectKey == jira.ProtectedProject || is.StatusCategory == "done" || seen[is.Key] {
 			continue
 		}
 		seen[is.Key] = true

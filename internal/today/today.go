@@ -140,7 +140,7 @@ func Build(issues []jira.Issue, todayEntries []timelog.Entry, now time.Time) Scr
 	}
 
 	for _, is := range issues {
-		if is.ProjectKey == jira.ProtectedProject {
+		if is.IsSubtask || is.ProjectKey == jira.ProtectedProject {
 			continue
 		}
 		if is.IsEpic {
@@ -150,8 +150,6 @@ func Build(issues []jira.Issue, todayEntries []timelog.Entry, now time.Time) Scr
 		var g *Group
 		if is.ParentKey != "" && is.ParentIsEpic {
 			g = get(is.ParentKey, is.ParentSummary)
-		} else if ep := EPNumber(is.ParentSummary); ep != 0 {
-			g = get("", is.ParentSummary) // e.g. a sub-task under an EP task
 		} else {
 			g = get("", "")
 		}

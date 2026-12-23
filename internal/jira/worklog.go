@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 )
@@ -59,7 +60,8 @@ func (w rawWorklog) end() (time.Time, bool) {
 
 // MyLastWorklogs returns, for each issue the current user has logged time on
 // since the given day, when their latest worklog on it ended. It counts
-// worklogs from anywhere: Clockwork, Jira itself, or another tool.
+// worklogs from anywhere: Clockwork, Jira itself, or another tool. Time on a
+// subtask counts for the task it belongs to.
 func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	var me struct {
 		AccountID string `json:"accountId"`
@@ -81,7 +83,7 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 	}
 	token := ""
 	for page := 0; page < 10; page++ {
-		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog"}}
+		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "issuetype", "parent"}}
 		if token != "" {
 			req["nextPageToken"] = token
 		}
@@ -89,6 +91,10 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 			Issues []struct {
 				Key    string `json:"key"`
 				Fields struct {
+					IssueType rawIssueType `json:"issuetype"`
+					Parent    *struct {
+						Key string `json:"key"`
+					} `json:"parent"`
 					Worklog struct {
 						Total    int          `json:"total"`
 						Worklogs []rawWorklog `json:"worklogs"`
@@ -103,8 +109,12 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 		}
 		for _, is := range resp.Issues {
 			wl := is.Fields.Worklog
+			key := is.Key
+			if is.Fields.IssueType.isSubtask() && is.Fields.Parent != nil {
+				key = is.Fields.Parent.Key // working on a subtask is working on its task
+			}
 			if wl.Total <= len(wl.Worklogs) {
-				note(is.Key, wl.Worklogs)
+				note(key, wl.Worklogs)
 				continue
 			}
 			// Search only embeds the first worklogs; read the rest.
@@ -115,7 +125,7 @@ func (c *Client) MyLastWorklogs(since time.Time) (map[string]time.Time, error) {
 			if err := c.do(http.MethodGet, "/rest/api/3/issue/"+is.Key+"/worklog?"+q.Encode(), nil, &all); err != nil {
 				return nil, err
 			}
-			note(is.Key, all.Worklogs)
+			note(key, all.Worklogs)
 		}
 		if resp.IsLast || resp.NextPageToken == "" || len(resp.Issues) == 0 {
 			break
@@ -295,6 +305,8 @@ type Worklog struct {
 	Author        string // display name
 	Started       time.Time
 	Duration      time.Duration
+
+	subtask bool // until foldSubtasks has moved it to its task
 }
 
 // Leave reports whether the time is leave, from the General space's Leave
@@ -316,13 +328,14 @@ type rawTeamWorklog struct {
 }
 
 // TeamWorklogs returns everyone's worklogs that started in [from, to), on
-// any issue the user can see.
+// any issue the user can see. Time on a subtask is given as time on the task it
+// belongs to.
 func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
 	jql := fmt.Sprintf(`worklogDate >= "%s" AND worklogDate < "%s"`, from.Format("2006-01-02"), to.Format("2006-01-02"))
 	var out []Worklog
 	token := ""
 	for page := 0; page < 100; page++ {
-		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "summary", "project", "parent"}}
+		req := map[string]any{"jql": jql, "maxResults": 100, "fields": []string{"worklog", "summary", "issuetype", "project", "parent"}}
 		if token != "" {
 			req["nextPageToken"] = token
 		}
@@ -330,8 +343,9 @@ func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
 			Issues []struct {
 				Key    string `json:"key"`
 				Fields struct {
-					Summary string `json:"summary"`
-					Project struct {
+					Summary   string       `json:"summary"`
+					IssueType rawIssueType `json:"issuetype"`
+					Project   struct {
 						Key string `json:"key"`
 					} `json:"project"`
 					Parent *struct {
@@ -357,7 +371,7 @@ func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
 		}
 		for _, is := range resp.Issues {
 			f := is.Fields
-			base := Worklog{Key: is.Key, Summary: f.Summary, ProjectKey: f.Project.Key}
+			base := Worklog{Key: is.Key, Summary: f.Summary, ProjectKey: f.Project.Key, subtask: f.IssueType.isSubtask() && f.Parent != nil}
 			if f.Parent != nil {
 				base.ParentKey = f.Parent.Key
 				base.ParentSummary = f.Parent.Fields.Summary
@@ -395,5 +409,36 @@ func (c *Client) TeamWorklogs(from, to time.Time) ([]Worklog, error) {
 		}
 		token = resp.NextPageToken
 	}
-	return out, nil
+	return c.foldSubtasks(out)
+}
+
+// foldSubtasks moves time on subtasks to the tasks they belong to, whose own
+// parents (the epics) have to be read separately.
+func (c *Client) foldSubtasks(ws []Worklog) ([]Worklog, error) {
+	var keys []string
+	for _, w := range ws {
+		if w.subtask && !slices.Contains(keys, w.ParentKey) {
+			keys = append(keys, w.ParentKey)
+		}
+	}
+	if len(keys) == 0 {
+		return ws, nil
+	}
+	found, err := c.IssuesByKey(keys)
+	if err != nil {
+		return nil, err
+	}
+	tasks := map[string]Issue{}
+	for _, is := range found {
+		tasks[is.Key] = is
+	}
+	for i := range ws {
+		w := &ws[i]
+		if is, ok := tasks[w.ParentKey]; w.subtask && ok {
+			w.Key, w.Summary, w.ProjectKey = is.Key, is.Summary, is.ProjectKey
+			w.ParentKey, w.ParentSummary, w.ParentIsEpic = is.ParentKey, is.ParentSummary, is.ParentIsEpic
+		}
+		w.subtask = false
+	}
+	return ws, nil
 }

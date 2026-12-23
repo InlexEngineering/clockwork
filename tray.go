@@ -101,9 +101,17 @@ func (a *app) trayStart(t trayTask) {
 	}
 	task, move := jira.Issue{Key: t.Key, Summary: t.Summary}, false
 	if issues, err := a.cachedIssues(jc, false); err == nil {
-		for _, is := range issues {
-			if is.Key == t.Key && !is.IsEpic {
-				task, move = is, true
+		mine := func(key string) bool {
+			for _, is := range issues {
+				if is.Key == key && !is.IsEpic {
+					task, move = is, true
+				}
+			}
+			return move
+		}
+		if !mine(t.Key) {
+			if parent := a.taskOf(jc, t.Key); parent.Key != "" && !mine(parent.Key) {
+				task = parent
 			}
 		}
 	}

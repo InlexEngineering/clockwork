@@ -33,6 +33,7 @@ func TestTask(t *testing.T) {
 			return
 		}
 		io.WriteString(w, `{"fields":{"summary":"Do it","status":{"name":"To Do"},"priority":{"id":"3","name":"Medium"},
+			"subtasks":[{"key":"ENG-6","fields":{"summary":"First","status":{"name":"Closed","statusCategory":{"key":"done"}}}},{"key":"ENG-7","fields":{"summary":"Second","status":{"name":"To Do","statusCategory":{"key":"new"}}}}],
 			"description":{"type":"doc","version":1,"content":[{"type":"paragraph","content":[{"type":"text","text":"How"}]}]}},
 			"editmeta":{"fields":{"description":{"required":false},"priority":{"allowedValues":[{"id":"2","name":"High"},{"id":"3","name":"Medium"}]}}}}`)
 	}))
@@ -42,6 +43,9 @@ func TestTask(t *testing.T) {
 	got, err := c.Task("ENG-5")
 	if err != nil || got.Summary != "Do it" || got.Priority != "3" || len(got.Priorities) != 2 || !got.CanDescribe || got.Desc.Text != "How" || got.DescHTML != "<p>How</p>" || got.PriorityName != "Medium" {
 		t.Errorf("task = %+v, %v", got, err)
+	}
+	if len(got.Subtasks) != 2 || got.SubtasksDone() != 1 || got.Subtasks[1] != (Subtask{Key: "ENG-7", Summary: "Second", Status: "To Do"}) {
+		t.Errorf("subtasks = %+v", got.Subtasks)
 	}
 	cs, total, err := c.Comments("ENG-5")
 	if err != nil || total != 3 || len(cs) != 1 || !strings.Contains(string(cs[0].Body), "☑") || cs[0].At.IsZero() {

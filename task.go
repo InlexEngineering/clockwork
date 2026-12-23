@@ -20,6 +20,7 @@ import (
 type taskView struct {
 	jira.Task
 	URL           string
+	LinkTo        func(key string) string
 	Error         string
 	Statuses      []string // it can be moved to, none if it can't be
 	People        []jira.Person
@@ -46,7 +47,7 @@ func (a *app) handleTask(w http.ResponseWriter, r *http.Request) {
 // readTask reads everything the popup shows, at the same time. Only the task
 // itself is essential: the rest is left out if it can't be read.
 func readTask(api jiraAPI, key string) taskView {
-	view := taskView{URL: api.URL(key)}
+	view := taskView{URL: api.URL(key), LinkTo: api.URL}
 	var taskErr, statusErr, peopleErr, commentsErr error
 	var wg sync.WaitGroup
 	wg.Go(func() { view.Task, taskErr = api.Task(key) })

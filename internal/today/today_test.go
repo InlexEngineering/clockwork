@@ -94,3 +94,14 @@ func TestBuildGroupsByEP(t *testing.T) {
 		}
 	}
 }
+
+func TestEPHeadingIsNeverATasksTitle(t *testing.T) {
+	now := time.Now()
+	s := Build([]jira.Issue{
+		{Key: "ENG-3", Summary: "Draw it", Status: "In Progress", ProjectKey: "ENG", ParentKey: "ENG-2", ParentSummary: "EP-82 design work", IsSubtask: true},
+		{Key: "ENG-2", Summary: "EP-82 design work", Status: "In Progress", ProjectKey: "ENG", ParentKey: "ENG-1", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true},
+	}, nil, now)
+	if len(s.Groups) != 1 || s.Groups[0].Title != "EP-82 Pump upgrade" || len(s.Groups[0].Tasks) != 1 {
+		t.Errorf("groups = %+v", s.Groups)
+	}
+}

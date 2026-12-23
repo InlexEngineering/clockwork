@@ -176,7 +176,7 @@ func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Ac
 			key, summary := e.Key, e.Summary
 			if k := strings.ToUpper(strings.TrimSpace(ed.Key)); k != "" && k != e.Key {
 				is, ok := lk.Issues[k]
-				if !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject {
+				if !ok || is.IsEpic || is.IsSubtask || is.ProjectKey == jira.ProtectedProject {
 					bad(g.ID, k+" isn't one of the tasks time can go on.")
 					continue
 				}
@@ -196,7 +196,7 @@ func Plan(day time.Time, groups []Group, f Form, lk Lookup, now time.Time) ([]Ac
 	if k := strings.ToUpper(strings.TrimSpace(f.AddKey)); k != "" {
 		is, ok := lk.Issues[k]
 		switch {
-		case !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject:
+		case !ok || is.IsEpic || is.IsSubtask || is.ProjectKey == jira.ProtectedProject:
 			bad("add", k+" isn't one of the tasks time can go on.")
 		default:
 			start, err1 := at(day, f.AddFrom)
