@@ -680,6 +680,27 @@ input.timebox { font-variant-numeric: tabular-nums; }
 .heat .h2 { background: color-mix(in srgb, var(--series-1) 28%, var(--card)); }
 .heat .h3 { background: color-mix(in srgb, var(--series-1) 46%, var(--card)); }
 .heat .h4 { background: color-mix(in srgb, var(--series-1) 64%, var(--card)); }
+/* Activity: a row of squares for each EP, darker for more time */
+.actrow { display: grid; grid-template-columns: minmax(0, 270px) 58px minmax(0, 1fr); column-gap: 12px; align-items: center; min-height: 28px; font-size: 14px; }
+.actrow + .actrow { border-top: 1px solid var(--line); }
+.acthead { min-height: 20px; color: var(--muted); font-size: 12px; }
+.actname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-weight: 500; text-decoration: none; }
+.actname:hover { text-decoration: underline; }
+.actrow .tot { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.acts { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.acts b { font-weight: 400; white-space: nowrap; }
+.acts i { justify-self: start; width: calc(100% - 2px); max-width: 18px; aspect-ratio: 1; }
+.acts i, .actkey i { border-radius: 3px; background: var(--badge); }
+.acts.by-week i { border-radius: 2px; }
+.actkey { display: inline-flex; align-items: center; gap: 3px; }
+.actkey i { width: 11px; height: 11px; }
+.acts i.a1, .actkey .a1 { background: color-mix(in srgb, var(--series-1) 30%, var(--card)); }
+.acts i.a2, .actkey .a2 { background: color-mix(in srgb, var(--series-1) 52%, var(--card)); }
+.acts i.a3, .actkey .a3 { background: color-mix(in srgb, var(--series-1) 76%, var(--card)); }
+.acts i.a4, .actkey .a4 { background: var(--series-1); }
+.acts i.future { background: none; }
+@media (max-width: 860px) { .actrow { grid-template-columns: minmax(0, 210px) 52px minmax(0, 1fr); column-gap: 10px; } }
+@media (max-width: 640px) { .actrow { grid-template-columns: minmax(0, 130px) minmax(0, 1fr); } .actrow > :nth-child(2) { display: none; } }
 .legend { flex-wrap: wrap; }
 .key-sw { width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; }
 .repchart { display: block; width: 100%; height: auto; margin-top: 4px; }

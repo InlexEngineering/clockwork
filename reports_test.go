@@ -65,8 +65,19 @@ func TestReportsPage(t *testing.T) {
 		t.Errorf("week csv = %q", csv)
 	}
 
+	body := contains("/team/reports?view=activity&period=month&person=sam+example", "Each square is a day", "EP-82 Pump upgrade", `title="Monday 21 December: 3 h"`, "view=activity", `project=ep-82`)
+	if strings.Contains(body, "HSEQ") || strings.Contains(body, "Support") {
+		t.Error("activity should only be about EPs")
+	}
+	if csv := get(t, h, "/team/reports.csv?view=activity").Body.String(); !strings.Contains(csv, "EP-82") || strings.Contains(csv, "Support") {
+		t.Errorf("activity csv = %q", csv)
+	}
+
 	upload(t, h, "Member,Project,Start date,Duration,Email\nSam Example,EP-82-Pumps,2026-03-02,4:00:00,sam@example.com\nSam Example,Sick Leave,2026-03-03,8:00:00,sam@example.com\nSam Example,Admin,2026-12-21,1:00:00,sam@example.com\n")
 	contains("/team/reports?view=projects", "Added 4 h of Toggl time for 2026", "Left out 8 h of leave, and 1 h on days", "includes Toggl time up to 2 March", ">9 h")
+
+	contains("/team/reports?view=activity", "Each square is a month", `title="March 2026: 4 h"`, "includes Toggl time")
+	contains("/team/reports?view=activity&period=month&at=2026-03", "No time on EPs in March 2026", "Pick Year to see it")
 
 	csv := get(t, h, "/team/reports.csv?view=projects&person=sam+example").Body.String()
 	if !strings.Contains(csv, "2026-03,Sam Example,EP-82 Pumps,Tracked in Toggl,,4.00") || strings.Contains(csv, "Alex") || strings.Contains(csv, "Leave") {

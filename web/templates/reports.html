@@ -7,7 +7,8 @@
     {{template "teamtabs" "reports"}}
     <nav class="seg tabs2" aria-label="Report">
       <a href="{{.Link "view" ""}}"{{if .Projects}} aria-current="page"{{end}}>Projects</a>
-      <a href="{{.Link "view" "departments" "person" "" "project" ""}}"{{if not .Projects}} aria-current="page"{{end}}>Departments</a>
+      <a href="{{.Link "view" "activity" "project" ""}}"{{if .Activity}} aria-current="page"{{end}}>Activity</a>
+      <a href="{{.Link "view" "departments" "person" "" "project" ""}}"{{if not (or .Projects .Activity)}} aria-current="page"{{end}}>Departments</a>
     </nav>
   </div>
   <div class="wkhead">
@@ -24,12 +25,12 @@
     </div>
   </div>
 
-  {{if or .Projects .History (eq .Period.Kind "custom")}}
+  {{if or .Projects .Activity .History (eq .Period.Kind "custom")}}
   <div class="repbar">
-  {{if or .Projects (eq .Period.Kind "custom")}}
+  {{if or .Projects .Activity (eq .Period.Kind "custom")}}
   <form class="repfilters" method="get" action="/team/reports" data-autosubmit>
     <input type="hidden" name="period" value="{{.Period.Kind}}">
-    {{if not .Projects}}<input type="hidden" name="view" value="departments">{{end}}
+    {{if .Activity}}<input type="hidden" name="view" value="activity">{{else if not .Projects}}<input type="hidden" name="view" value="departments">{{end}}
     {{if eq .Period.Kind "custom"}}
     <label>From <input type="month" name="from" value="{{.Period.From.Format "2006-01"}}" required></label>
     <label>To <input type="month" name="to" value="{{.Period.Last.Format "2006-01"}}" required></label>
@@ -38,6 +39,9 @@
     <label>Person <select name="person"><option value="">Everyone</option>{{$sel := .Person}}{{range .Persons}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
     <label class="grow">Project <select name="project"><option value="">All projects</option>{{$sel := .Project}}{{range .Projects}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
     {{end}}{{if or .Proj.Person .Proj.Project}}<a href="{{.Link "person" "" "project" ""}}">Clear</a>{{end}}{{end}}
+    {{if .Activity}}{{with .Act}}
+    <label>Person <select name="person"><option value="">Everyone</option>{{$sel := .Person}}{{range .Persons}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+    {{end}}{{if .Act.Person}}<a href="{{.Link "person" ""}}">Clear</a>{{end}}{{end}}
   </form>
   {{end}}
   {{if .History}}
@@ -50,6 +54,7 @@
 
   {{if .JiraError}}<div class="flash error">Couldn't read the team's time from Jira: {{.JiraError}}</div>
   {{else if .Projects}}{{template "repprojects" .}}
+  {{else if .Activity}}{{template "repactivity" .}}
   {{else}}{{template "repdepts" .}}{{end}}
 
   {{if not .JiraError}}{{template "reptoggl" .}}{{end}}
@@ -77,6 +82,25 @@
   </section>
   {{end}}
   {{else}}<p class="empty">No support time in {{.Period.Title}}. It comes from the "Support" tasks in General.</p>{{end}}
+{{end}}
+
+{{define "repactivity"}}{{$a := .Act}}{{$p := .}}
+  {{if $a.Rows}}
+  <section class="card">
+    <div class="charthead">
+      <h2>{{hours $a.Total}} <span class="muted">on {{len $a.Rows}} {{if eq (len $a.Rows) 1}}EP{{else}}EPs{{end}}</span></h2>
+      <div class="legend"><span>Each square is a {{$a.Unit}}</span><span class="actkey">Less <i></i><i class="a1"></i><i class="a2"></i><i class="a3"></i><i class="a4"></i> More</span></div>
+    </div>
+    <div class="actrow acthead" aria-hidden="true"><span></span><span></span><span class="acts by-{{$a.Unit}}">{{range $a.Steps}}<b>{{.Label}}</b>{{end}}</span></div>
+    {{range $a.Rows}}
+    <div class="actrow">
+      <a class="actname" href="{{$p.Link "view" "" "project" .ID}}" title="{{.Title}}">{{.Title}}</a>
+      <span class="tot">{{hours .Total}}</span>
+      <span class="acts by-{{$a.Unit}}" role="img" aria-label="Time on {{.Title}}:{{range $i, $c := .Cells}}{{if .Total}} {{(index $a.Steps $i).Title}}, {{hours .Total}}.{{end}}{{end}}">{{range $i, $c := .Cells}}{{with index $a.Steps $i}}<i class="{{if .Future}}future{{else}}a{{$c.Level}}{{end}}" title="{{.Title}}: {{if $c.Total}}{{hours $c.Total}}{{else}}no time{{end}}"></i>{{end}}{{end}}</span>
+    </div>
+    {{end}}
+  </section>
+  {{else}}<p class="empty">No time on EPs in {{.Period.Title}}{{if $a.Person}} with this filter{{end}}.</p>{{end}}
 {{end}}
 
 {{define "repprojects"}}{{$r := .Proj}}{{$p := .}}
@@ -119,7 +143,8 @@
 {{define "repline"}}<tr><th scope="row" title="{{.Line.Title}}">{{if .Href}}<a href="{{.Href}}">{{.Line.Title}}</a>{{else}}{{if .Line.Key}}<a class="key" href="{{call .Page.JiraURL .Line.Key}}" target="_blank" rel="noopener">{{.Line.Key}}</a> {{end}}{{.Line.Title}}{{end}}</th><td class="barcol"><svg class="rbar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect class="k-{{.Line.Kind}}" width="{{printf "%.1f" .Line.Width}}" height="10"></rect></svg></td><td class="tot">{{hours .Line.Total}}</td><td>{{share .Line.Share .Line.Total}}</td></tr>{{end}}
 
 {{define "reptoggl"}}
-  {{if .Period.Week}}<p class="hint reptoggl">Time from Toggl is only kept by month, so weeks show Jira time only.</p>{{else}}
+  {{if .Act.NoToggl}}<p class="hint reptoggl">Time from Toggl is only kept by month, so this shows Jira time only. Pick Year to see it.</p>
+  {{else if .Period.Week}}<p class="hint reptoggl">Time from Toggl is only kept by month, so weeks show Jira time only.</p>{{else}}
   {{$hide := .HideToggl}}{{range .History}}<div class="hint reptoggl">{{.Year}} {{if $hide}}has{{else}}includes{{end}} Toggl time up to {{longday .Through}}, added by {{.SavedBy}}{{if $hide}}, which is hidden here{{end}}.
     <form method="post" action="/team/reports/toggl/remove" class="inline" data-confirm="Remove the Toggl time for {{.Year}} for everyone? You can add it again from the export."><input type="hidden" name="year" value="{{.Year}}"><button class="link">Remove</button></form></div>{{end}}{{end}}
   <details class="reptoggl">
