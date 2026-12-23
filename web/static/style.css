@@ -646,7 +646,9 @@ input.timebox { font-variant-numeric: tabular-nums; }
 .repright .tabs2 a { padding: 4px 9px; font-size: 13px; }
 .repbtn { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); text-decoration: none; white-space: nowrap; }
 .repbtn:hover { border-color: var(--accent); }
-.repfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0; color: var(--muted); font-size: 13px; }
+.repbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0; }
+.repbar .toend { margin-left: auto; }
+.repfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; color: var(--muted); font-size: 13px; }
 .repfilters label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .repfilters select, .repfilters input { font-size: 14px; padding: 4px 8px; background: var(--card); min-width: 0; }
 .k-ep { fill: var(--series-1); } .k-general { fill: var(--series-2); } .k-support { fill: var(--series-3); } .k-none { fill: var(--series-none); }

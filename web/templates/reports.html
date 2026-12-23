@@ -24,6 +24,8 @@
     </div>
   </div>
 
+  {{if or .Projects .History (eq .Period.Kind "custom")}}
+  <div class="repbar">
   {{if or .Projects (eq .Period.Kind "custom")}}
   <form class="repfilters" method="get" action="/team/reports" data-autosubmit>
     <input type="hidden" name="period" value="{{.Period.Kind}}">
@@ -37,6 +39,13 @@
     <label class="grow">Project <select name="project"><option value="">All projects</option>{{$sel := .Project}}{{range .Projects}}<option value="{{.ID}}"{{if eq .ID $sel}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
     {{end}}{{if or .Proj.Person .Proj.Project}}<a href="{{.Link "person" "" "project" ""}}">Clear</a>{{end}}{{end}}
   </form>
+  {{end}}
+  {{if .History}}
+  <form class="repfilters toend" method="post" action="/team/reports/toggl/show" data-autosubmit>
+    <label title="Only changes the reports on this computer"><input type="checkbox" name="show" value="1"{{if not .HideToggl}} checked{{end}}> Include Toggl time</label>
+  </form>
+  {{end}}
+  </div>
   {{end}}
 
   {{if .JiraError}}<div class="flash error">Couldn't read the team's time from Jira: {{.JiraError}}</div>
@@ -111,7 +120,7 @@
 
 {{define "reptoggl"}}
   {{if .Period.Week}}<p class="hint reptoggl">Time from Toggl is only kept by month, so weeks show Jira time only.</p>{{else}}
-  {{range .History}}<div class="hint reptoggl">{{.Year}} includes Toggl time up to {{longday .Through}}, added by {{.SavedBy}}.
+  {{$hide := .HideToggl}}{{range .History}}<div class="hint reptoggl">{{.Year}} {{if $hide}}has{{else}}includes{{end}} Toggl time up to {{longday .Through}}, added by {{.SavedBy}}{{if $hide}}, which is hidden here{{end}}.
     <form method="post" action="/team/reports/toggl/remove" class="inline" data-confirm="Remove the Toggl time for {{.Year}} for everyone? You can add it again from the export."><input type="hidden" name="year" value="{{.Year}}"><button class="link">Remove</button></form></div>{{end}}{{end}}
   <details class="reptoggl">
     <summary>Add time from Toggl</summary>
