@@ -43,6 +43,14 @@ The filters in use show under the tabs; click one to clear it. **↻** re-reads 
 comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has
 a **Jira** link; hovering it shows the EP's description and its delivery epics, read from Jira when first needed.
 
+**Click a task's title** (here, in My week, in Gone quiet or in Today's list) to change its **status**,
+**assignee**, **priority** or **description**, and to read or add **comments**. The statuses are the ones Jira lets
+that task move to. General tasks keep theirs, and stay unassigned. **Save**, or Ctrl+Enter, writes it to Jira. The description is
+plain text: start a line with `-` for a list or `- [ ]` for a checklist (`[x]` is ticked), and `**bold**`, `# heading`
+and `[text](https://…)` work too. Images, tables, mentions and anything else the box can't show appear as a marker such as
+`⟦1: image or file⟧`; leave the marker in and Jira keeps the original. If someone else changes the description
+while you have it open, Clockwork says so and saves nothing over theirs.
+
 The **bar** on each EP's heading is how far its delivery has got: green is done, blue is in progress,
 and the numbers are tasks done out of all of them. It counts everyone's tasks in the EP's delivery
 epics, not just yours, and an EP whose epics have no tasks has no bar.
@@ -136,7 +144,8 @@ out, because everyone can see this page.
 with **Export CSV**. It opens on **Projects**. **Departments** ranks who the team supported, from the "Support:"
 tasks in General, with the hours per month. **Projects** shows hours per month and a bar per EP; pick a person, a
 project or both to narrow it, or click a project to see its tasks and who worked on it. Leave isn't shown or
-counted. A week is split into days and shows Jira time only, because Toggl time is kept by month.
+counted. A week is split into days and shows Jira time only, because Toggl time is kept by month. Untick **Include
+Toggl time** to leave it out of the reports and the export on your computer.
 
 To include time from before Clockwork, open **Add time from Toggl** at the bottom of Reports and choose a CSV of
 Toggl's Detailed report covering a whole year for the whole team. Clockwork keeps hours per person, project and month as a

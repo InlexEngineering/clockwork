@@ -108,6 +108,12 @@ type jiraAPI interface {
 	OpenChildren(epicKeys []string) ([]jira.Issue, error)
 	AssignToMe(key string) error
 	Unassign(key string) error
+	Task(key string) (jira.Task, error)
+	EditTask(key string, e jira.TaskEdit) error
+	Statuses(key string) ([]string, error)
+	Assignees(key string) ([]jira.Person, error)
+	Comments(key string) ([]jira.Comment, int, error)
+	AddComment(key, text string) error
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
@@ -225,6 +231,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /tasks/week/find", a.handleWeekFind)
 	mux.HandleFunc("GET /tasks/quiet", a.handleQuiet)
 	mux.HandleFunc("POST /tasks/quiet", a.handleQuietApply)
+	mux.HandleFunc("GET /task/{key}", a.handleTask)
+	mux.HandleFunc("POST /task/{key}", a.handleTaskSave)
 	mux.HandleFunc("POST /status", a.handleStatus)
 	mux.HandleFunc("GET /stale", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/tasks/quiet?"+r.URL.RawQuery, http.StatusMovedPermanently)
@@ -236,6 +244,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /team/reports.csv", a.handleReportsCSV)
 	mux.HandleFunc("POST /team/reports/toggl", a.handleTogglAdd)
 	mux.HandleFunc("POST /team/reports/toggl/remove", a.handleTogglRemove)
+	mux.HandleFunc("POST /team/reports/toggl/show", a.handleTogglShow)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)

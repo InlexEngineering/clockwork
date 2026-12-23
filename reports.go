@@ -28,8 +28,26 @@ const topLines = 10
 // reportData is everything the reports of one period are built from.
 type reportData struct {
 	at      time.Time
-	records []reports.Record
+	records []reports.Record // from Jira
+	toggl   []reports.Record
 	history []*jira.History // the years with time from Toggl
+}
+
+// shown is the time that a report counts, with or without Toggl's.
+func (d *reportData) shown(hideToggl bool) []reports.Record {
+	if hideToggl {
+		return d.records
+	}
+	return append(d.toggl[:len(d.toggl):len(d.toggl)], d.records...)
+}
+
+// hideTogglKey is where this computer keeps the choice to leave Toggl time out
+// of the reports. It's "1" when it's hidden.
+const hideTogglKey = "reports.hidetoggl"
+
+func (a *app) hideToggl() (bool, error) {
+	v, err := a.store.Meta(hideTogglKey)
+	return v == "1", err
 }
 
 type reportsPage struct {
@@ -39,6 +57,7 @@ type reportsPage struct {
 	Dept      reports.Departments
 	Proj      reports.Projects
 	History   []*jira.History
+	HideToggl bool
 	JiraError string
 	JiraURL   func(string) string
 	Flash     flash
@@ -137,14 +156,20 @@ func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 		page.JiraError = err.Error()
 		data = &reportData{}
 	}
-	page.History = data.history
+	hide, err := a.hideToggl()
+	if err != nil {
+		page.Flash = flash{Kind: "error", Text: "Couldn't read whether Toggl time is hidden: " + err.Error()}
+	}
+	page.History, page.HideToggl = data.history, hide
 	if page.Projects {
-		page.Proj = reports.BuildProjects(data.records, p, q.Get("person"), q.Get("project"))
+		page.Proj = reports.BuildProjects(data.shown(hide), p, q.Get("person"), q.Get("project"))
 	} else {
-		page.Dept = reports.BuildDepartments(data.records, p)
+		page.Dept = reports.BuildDepartments(data.shown(hide), p)
 	}
 	a.mu.Lock()
-	page.Flash, a.flash = a.flash, flash{}
+	if a.flash.Text != "" {
+		page.Flash, a.flash = a.flash, flash{}
+	}
 	a.mu.Unlock()
 	a.render(w, "reports.html", page)
 }
@@ -172,7 +197,7 @@ func (a *app) reportData(jc config.Jira, p reports.Period, fresh bool) (*reportD
 		}
 		if h != nil {
 			d.history = append(d.history, h)
-			d.records = append(reports.FromHistory(h, loc), d.records...)
+			d.toggl = append(d.toggl, reports.FromHistory(h, loc)...)
 		}
 	}
 	a.mu.Lock()
@@ -200,6 +225,12 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/team/reports?"+r.URL.RawQuery, http.StatusSeeOther)
 		return
 	}
+	hide, err := a.hideToggl()
+	if err != nil {
+		a.setFlash("error", "Couldn't read whether Toggl time is hidden: "+err.Error())
+		http.Redirect(w, r, "/team/reports?"+r.URL.RawQuery, http.StatusSeeOther)
+		return
+	}
 	var rs []reports.Record
 	projects := q.Get("view") != "departments"
 	step, layout := "Month", "2006-01"
@@ -207,9 +238,9 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 		step, layout = "Day", "2006-01-02"
 	}
 	if projects {
-		rs = reports.Filter(data.records, p, q.Get("person"), q.Get("project"))
+		rs = reports.Filter(data.shown(hide), p, q.Get("person"), q.Get("project"))
 	} else {
-		rs = reports.Filter(data.records, p, "", string(reports.Support))
+		rs = reports.Filter(data.shown(hide), p, "", string(reports.Support))
 	}
 	type row struct{ when, person, project, part, key string }
 	sums := map[row]time.Duration{}
@@ -318,6 +349,14 @@ func (a *app) addToggl(r *http.Request) (string, error) {
 		msg += fmt.Sprintf(", and %s on days already logged in Jira", hours(imp.Overlap))
 	}
 	return msg + ".", nil
+}
+
+// handleTogglShow shows or hides Toggl time in this computer's reports.
+func (a *app) handleTogglShow(w http.ResponseWriter, r *http.Request) {
+	defer func() { http.Redirect(w, r, backTo(r), http.StatusSeeOther) }()
+	if err := a.store.SetMeta(hideTogglKey, ifText(r.FormValue("show") == "", "1")); err != nil {
+		a.setFlash("error", "Couldn't save that: "+err.Error())
+	}
 }
 
 func (a *app) handleTogglRemove(w http.ResponseWriter, r *http.Request) {
