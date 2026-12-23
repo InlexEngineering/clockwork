@@ -29,6 +29,8 @@ type Task struct {
 	// Priorities are the ones to choose from, empty if this task has no
 	// priority the user can change.
 	Priorities []Priority
+	// IsSubtask marks a step of another task, which can't have steps itself.
+	IsSubtask bool
 	// Subtasks are its checklist, in Jira's order.
 	Subtasks []Subtask
 	Desc     adf.Doc       // the description, for editing
@@ -112,7 +114,8 @@ func (c *Client) Task(key string) (Task, error) {
 			Project struct {
 				Key string `json:"key"`
 			} `json:"project"`
-			Parent *struct {
+			IssueType rawIssueType `json:"issuetype"`
+			Parent    *struct {
 				Key string `json:"key"`
 			} `json:"parent"`
 			Assignee *struct {
@@ -131,7 +134,7 @@ func (c *Client) Task(key string) (Task, error) {
 			} `json:"fields"`
 		} `json:"editmeta"`
 	}
-	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"?fields=summary,status,assignee,priority,description,project,parent,subtasks&expand=editmeta", nil, &raw); err != nil {
+	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"?fields=summary,issuetype,status,assignee,priority,description,project,parent,subtasks&expand=editmeta", nil, &raw); err != nil {
 		return Task{}, err
 	}
 	f, can := raw.Fields, raw.EditMeta.Fields
@@ -140,7 +143,7 @@ func (c *Client) Task(key string) (Task, error) {
 	if f.Parent != nil {
 		is.ParentKey = f.Parent.Key
 	}
-	t.Standing = is.Standing()
+	t.Standing, t.IsSubtask = is.Standing(), f.IssueType.isSubtask()
 	if f.Assignee != nil {
 		t.Assignee, t.AssigneeID = f.Assignee.DisplayName, f.Assignee.AccountID
 	}

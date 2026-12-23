@@ -62,3 +62,32 @@ func TestTimeOnSubtaskCountsForItsTask(t *testing.T) {
 		t.Errorf("last worked on = %v, %v", last, err)
 	}
 }
+
+func TestAddSubtask(t *testing.T) {
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method != http.MethodGet:
+			b, _ := io.ReadAll(r.Body)
+			sent = append(sent, r.Method+" "+r.URL.Path+" "+string(b))
+		case r.URL.Path == "/rest/api/3/issue/createmeta/ENG/issuetypes":
+			io.WriteString(w, `{"issueTypes":[{"id":"6","name":"Task","subtask":false},{"id":"7","name":"Sub-task","subtask":true}]}`)
+		default:
+			io.WriteString(w, `{"issueTypes":[{"id":"6","name":"Task","subtask":false}]}`)
+		}
+	}))
+	defer srv.Close()
+	c := New(srv.URL, "a@b.c", "t")
+	if err := c.AddSubtask("ENG-5", " Draw it "); err != nil {
+		t.Fatal(err)
+	}
+	want := `POST /rest/api/3/issue {"fields":{"issuetype":{"id":"7"},"parent":{"key":"ENG-5"},"project":{"key":"ENG"},"summary":"Draw it"}}`
+	if len(sent) != 1 || sent[0] != want {
+		t.Errorf("sent %q", sent)
+	}
+	for _, bad := range [][2]string{{"ENG-5", " "}, {"EP-17", "x"}, {"DESK-1", "x"}, {"../x", "x"}} {
+		if c.AddSubtask(bad[0], bad[1]) == nil || len(sent) != 1 {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+}

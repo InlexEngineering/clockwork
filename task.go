@@ -21,6 +21,8 @@ type taskView struct {
 	jira.Task
 	URL           string
 	LinkTo        func(key string) string
+	CanAddSubtask bool
+	SubtaskError  string // why a subtask couldn't be added or changed
 	Error         string
 	Statuses      []string // it can be moved to, none if it can't be
 	People        []jira.Person
@@ -48,15 +50,17 @@ func (a *app) handleTask(w http.ResponseWriter, r *http.Request) {
 // itself is essential: the rest is left out if it can't be read.
 func readTask(api jiraAPI, key string) taskView {
 	view := taskView{URL: api.URL(key), LinkTo: api.URL}
-	var taskErr, statusErr, peopleErr, commentsErr error
+	var taskErr, statusErr, peopleErr, commentsErr, typeErr error
+	var subtaskType string
 	var wg sync.WaitGroup
 	wg.Go(func() { view.Task, taskErr = api.Task(key) })
 	wg.Go(func() { view.Statuses, statusErr = api.Statuses(key) })
 	wg.Go(func() { view.People, peopleErr = api.Assignees(key) })
 	wg.Go(func() { view.Comments, view.Total, commentsErr = api.Comments(key) })
+	wg.Go(func() { space, _, _ := strings.Cut(key, "-"); subtaskType, typeErr = api.SubtaskType(space) })
 	wg.Wait()
 	view.Key = key
-	for _, err := range []error{taskErr, statusErr, peopleErr, commentsErr} {
+	for _, err := range []error{taskErr, statusErr, peopleErr, commentsErr, typeErr} {
 		if err != nil {
 			log.Printf("reading %s: %v", key, err)
 		}
@@ -67,6 +71,8 @@ func readTask(api jiraAPI, key string) taskView {
 	if commentsErr != nil {
 		view.CommentsError = commentsErr.Error()
 	}
+	// Some Jira spaces, such as service desks, have no subtasks.
+	view.CanAddSubtask = subtaskType != "" && !view.Standing && !view.IsSubtask
 	view.Statuses = slices.DeleteFunc(view.Statuses, func(s string) bool { return strings.EqualFold(s, view.Status) })
 	if view.Standing { // stays open, and nobody's
 		view.Statuses, view.People = nil, nil

@@ -52,12 +52,26 @@ type fakeJira struct {
 	taskEdits     []jira.TaskEdit
 	comments      []string
 	commentErr    error
+	noSubtasks    bool // the space has no subtask type
+	subtaskErr    error
 }
 
 func (f *fakeJira) Task(key string) (jira.Task, error) { return f.task, nil }
 func (f *fakeJira) EditTask(key string, e jira.TaskEdit) error {
 	f.taskEdits = append(f.taskEdits, e)
 	return nil
+}
+func (f *fakeJira) SubtaskType(space string) (string, error) {
+	if f.noSubtasks {
+		return "", nil
+	}
+	return "7", nil
+}
+func (f *fakeJira) AddSubtask(key, summary string) error {
+	if f.subtaskErr == nil {
+		f.task.Subtasks = append(f.task.Subtasks, jira.Subtask{Key: fmt.Sprintf("PMP-%d", 11+len(f.task.Subtasks)), Summary: summary, Status: "To Do"})
+	}
+	return f.subtaskErr
 }
 func (f *fakeJira) Statuses(key string) ([]string, error) {
 	return []string{"In Progress", "On Hold", "Done"}, nil

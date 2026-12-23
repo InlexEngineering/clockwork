@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"net/url"
 	"strings"
 	"testing"
@@ -40,9 +41,31 @@ func TestTrayStartsTheSubtasksTask(t *testing.T) {
 
 func TestTaskPopupListsSubtasks(t *testing.T) {
 	fj, _, show := taskApp(t)
-	if strings.Contains(show(), "Subtasks") {
-		t.Error("a task without subtasks shouldn't mention them")
-	}
 	fj.task.Subtasks = []jira.Subtask{{Key: "PMP-3", Summary: "Check <them>", Status: "Done", Done: true}, {Key: "PMP-4", Summary: "Send them", Status: "To Do"}}
 	inOrder(t, show(), "1 of 2 done", `href="https://example.atlassian.net/browse/PMP-3"`, "Check &lt;them&gt;", "Send them")
+}
+
+func TestAddSubtask(t *testing.T) {
+	a, fj, _ := testApp(t)
+	h := a.routes()
+	fj.task = jira.Task{Key: "PMP-2", Summary: "Import models", Status: "To Do"}
+	if !strings.Contains(get(t, h, "/task/PMP-2").Body.String(), "data-addsub") {
+		t.Error("the popup should offer to add one")
+	}
+	inOrder(t, post(t, h, "/task/PMP-2/subtasks", url.Values{"summary": {"Check <them>"}}, here).Body.String(), "0 of 1 done", "Check &lt;them&gt;", "data-addsub")
+	fj.subtaskErr = errors.New("no")
+	inOrder(t, post(t, h, "/task/PMP-2/subtasks", url.Values{"summary": {"More"}}, here).Body.String(), "0 of 1 done", "Couldn&#39;t add it: no")
+
+	fj.noSubtasks = true
+	if strings.Contains(get(t, h, "/task/PMP-2").Body.String(), "data-addsub") {
+		t.Error("offered where the space has no subtasks")
+	}
+	fj.noSubtasks, fj.task.IsSubtask = false, true
+	if strings.Contains(get(t, h, "/task/PMP-2").Body.String(), "data-addsub") {
+		t.Error("offered on a subtask")
+	}
+	fj.task.IsSubtask, fj.task.Standing = false, true
+	if strings.Contains(get(t, h, "/task/PMP-2").Body.String(), "data-addsub") {
+		t.Error("offered on a General task")
+	}
 }

@@ -111,6 +111,8 @@ type jiraAPI interface {
 	Assignees(key string) ([]jira.Person, error)
 	Comments(key string) ([]jira.Comment, int, error)
 	AddComment(key, text string) error
+	SubtaskType(space string) (id string, err error)
+	AddSubtask(key, summary string) error
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
 	UpdateWorklog(key, id string, start time.Time, d time.Duration) error
 	DeleteWorklog(key, id string) error
@@ -231,6 +233,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /tasks/quiet", a.handleQuietApply)
 	mux.HandleFunc("GET /task/{key}", a.handleTask)
 	mux.HandleFunc("POST /task/{key}", a.handleTaskSave)
+	mux.HandleFunc("POST /task/{key}/subtasks", a.handleSubtaskAdd)
 	mux.HandleFunc("POST /status", a.handleStatus)
 	mux.HandleFunc("GET /stale", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/tasks/quiet?"+r.URL.RawQuery, http.StatusMovedPermanently)
