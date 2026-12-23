@@ -74,8 +74,6 @@ type app struct {
 	roadmapAt  time.Time
 	eps        []jira.Issue // the EP ideas, for the "What are you working on?" box
 	epsAt      time.Time
-	epDates    []jira.EPDates // the EPs on the Timeline screen
-	epDatesAt  time.Time
 	epInfo     map[int]epInfoEntry   // hover cards, by EP number
 	deliveries map[int]deliveryEntry // delivery progress, by EP number
 	flash      flash
@@ -100,7 +98,6 @@ type jiraAPI interface {
 	TransitionTo(key, projectKey, status string) (bool, error)
 	IssuesByKey(keys []string) ([]jira.Issue, error)
 	EPRoadmap() (map[int]string, error)
-	EPTimeline() ([]jira.EPDates, error)
 	EPInfo(ep int) (jira.EPInfo, error)
 	Deliveries(eps []int) (map[int]jira.Delivery, error)
 	EPs() ([]jira.Issue, error)
@@ -239,7 +236,6 @@ func (a *app) routes() http.Handler {
 	})
 	mux.HandleFunc("GET /team", a.handleTeam)
 	mux.HandleFunc("GET /team/plan", a.handleTeamPlan)
-	mux.HandleFunc("GET /team/timeline", a.handleTimeline)
 	mux.HandleFunc("GET /team/reports", a.handleReports)
 	mux.HandleFunc("GET /team/reports.csv", a.handleReportsCSV)
 	mux.HandleFunc("POST /team/reports/toggl", a.handleTogglAdd)

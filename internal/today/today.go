@@ -51,6 +51,10 @@ type Group struct {
 	Tasks   []Task
 	Today   time.Duration
 	Roadmap string // the EP's roadmap column in Jira (Now, Next…), "" if none
+	// Space and SpaceName are the Jira space's key and name, once
+	// SplitBySpace has divided the groups by space.
+	Space     string
+	SpaceName string
 }
 
 // Screen is everything the Today page shows.

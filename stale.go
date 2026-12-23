@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,11 @@ func (a *app) quietScreen(jc config.Jira, issues []jira.Issue, days int) (stale.
 
 // --- Tasks: the board ---------------------------------------------------------
 
+// groupCookie is set by the page to "space" while Tasks is grouped by Jira
+// space. An EP can have tasks in several spaces, so unlike the other groupings
+// the server has to divide the list.
+const groupCookie = "clockwork_group"
+
 type tasksPage struct {
 	Progress  map[int]jira.Delivery // by EP number, what is known without asking Jira
 	Version   string
@@ -105,6 +111,7 @@ type tasksPage struct {
 	HasEmpty  bool
 	Statuses  []string // statuses present, for the filter
 	Roadmaps  []string // EP roadmap columns present, for the filter
+	BySpace   bool     // the groups are divided by Jira space
 	Quiet     int      // quiet tasks, for the banner
 	QuietDays int
 	Open      int // open tasks on the board
@@ -170,6 +177,11 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 				page.Statuses = append(page.Statuses, t.Status)
 			}
 		}
+	}
+	if c, err := r.Cookie(groupCookie); err == nil && c.Value == "space" {
+		page.BySpace = true
+		today.SplitBySpace(&page.Screen)
+		page.HasEmpty = slices.ContainsFunc(page.Screen.Groups, func(g today.Group) bool { return len(g.Tasks) == 0 })
 	}
 	today.SortStatuses(page.Statuses)
 	page.Progress = a.knownDeliveries(eps)

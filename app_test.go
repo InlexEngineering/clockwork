@@ -25,9 +25,6 @@ type fakeJira struct {
 	byKey         []jira.Issue
 	noTransition  bool
 	roadmap       map[int]string
-	dates         []jira.EPDates
-	datesErr      error
-	dateCalls     int
 	infoCalls     int
 	deliveryCalls [][]int // the EPs each read asked for
 	deliveryErr   error
@@ -105,10 +102,6 @@ func (f *fakeJira) AssignToMe(key string) error {
 	return f.assignErr
 }
 func (f *fakeJira) EPRoadmap() (map[int]string, error) { return f.roadmap, nil }
-func (f *fakeJira) EPTimeline() ([]jira.EPDates, error) {
-	f.dateCalls++
-	return f.dates, f.datesErr
-}
 func (f *fakeJira) EPInfo(ep int) (jira.EPInfo, error) {
 	f.infoCalls++
 	return jira.EPInfo{Key: fmt.Sprintf("EP-%d", ep), Summary: "Made-up project", Status: "Inbox",
