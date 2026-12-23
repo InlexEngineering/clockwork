@@ -370,6 +370,14 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		page.Flash = flash{Kind: "error", Text: "Couldn't read Clockwork's time log: " + err.Error()}
 	}
+	// So are the subtasks of the tasks in the list.
+	counted := make(chan struct{})
+	go func() {
+		defer close(counted)
+		if page.JiraError == "" {
+			a.countTracked(jc, entries, issues)
+		}
+	}()
 	page.Running = a.runningTimer()
 	page.Away = a.awayViews()
 	if id, _ := strconv.ParseInt(r.FormValue("after"), 10, 64); id > 0 && page.Running == nil {
@@ -395,6 +403,8 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 
 	page.List = today.BuildList(entries, issues, now)
 	page.Week = <-weekRead
+	<-counted
+	a.addSubtaskCounts(page.List)
 	page.Side = today.BuildSide(issues, a.recentlyTracked(), page.List.RunningKey, page.Week)
 	page.Update = a.availableUpdate()
 	a.render(w, "today.html", page)

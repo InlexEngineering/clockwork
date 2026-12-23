@@ -5,9 +5,12 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/config"
 	"github.com/InlexEngineering/clockwork/internal/jira"
+	"github.com/InlexEngineering/clockwork/internal/timelog"
+	"github.com/InlexEngineering/clockwork/internal/today"
 )
 
 // A task's subtasks are its checklist, in the task popup. A change to one is
@@ -71,15 +74,67 @@ func (a *app) countSubtasks(task jira.Task) {
 }
 
 // subtaskCount is how many subtasks a task has, and how many are done.
-type subtaskCount struct{ total, done int }
+type subtaskCount struct {
+	total, done int
+	at          time.Time // when it was read
+}
 
 // keepSubtaskCounts remembers the tasks' counts for the timer bar, which is on
-// every page and doesn't wait for Jira. The caller holds a.mu.
+// every page and doesn't wait for Jira, and for the tracked entries. The caller holds a.mu.
 func (a *app) keepSubtaskCounts(issues []jira.Issue) {
 	if a.subtaskCounts == nil {
 		a.subtaskCounts = map[string]subtaskCount{}
 	}
 	for _, is := range issues {
-		a.subtaskCounts[is.Key] = subtaskCount{is.Subtasks, is.SubtasksDone}
+		a.subtaskCounts[is.Key] = subtaskCount{is.Subtasks, is.SubtasksDone, a.now()}
+	}
+}
+
+// countTracked reads the subtask counts of tracked tasks that aren't among the
+// user's open ones, such as finished ones, as often as the task list is read.
+func (a *app) countTracked(jc config.Jira, entries []timelog.Entry, mine []jira.Issue) {
+	fresh := map[string]bool{}
+	for _, is := range mine {
+		fresh[is.Key] = true
+	}
+	var keys []string
+	a.mu.Lock()
+	for _, e := range entries {
+		c, ok := a.subtaskCounts[e.Key]
+		if fresh[e.Key] || ok && a.now().Sub(c.at) < jiraCacheFor {
+			continue
+		}
+		fresh[e.Key] = true
+		keys = append(keys, e.Key)
+	}
+	a.mu.Unlock()
+	if len(keys) == 0 {
+		return
+	}
+	found, err := a.newJira(jc).IssuesByKey(keys)
+	if err != nil {
+		log.Printf("reading the subtasks of tracked tasks: %v", err)
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.keepSubtaskCounts(found)
+	for _, k := range keys { // one that wasn't found isn't asked for again yet
+		c := a.subtaskCounts[k]
+		c.at = a.now()
+		a.subtaskCounts[k] = c
+	}
+}
+
+// addSubtaskCounts gives each tracked entry its task's count.
+func (a *app) addSubtaskCounts(l today.List) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, d := range l.Days {
+		for i := range d.Entries {
+			e := &d.Entries[i]
+			c := a.subtaskCounts[e.Key]
+			e.Subtasks, e.SubtasksDone = c.total, c.done
+		}
 	}
 }
