@@ -78,7 +78,7 @@ func (a *app) loadReview(jc config.Jira, day time.Time) (*reviewData, error) {
 		}
 	}
 	for _, is := range d.Lookup.Issues {
-		if !is.IsEpic && is.ProjectKey != jira.ProtectedProject {
+		if !is.IsEpic && !is.IsSubtask && is.ProjectKey != jira.ProtectedProject {
 			d.Tasks = append(d.Tasks, is)
 		}
 	}

@@ -1,0 +1,64 @@
+package jira
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// subtaskJira has ENG-3, a subtask of ENG-2 "Design work" in epic ENG-1.
+func subtaskJira(t *testing.T) *Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/rest/api/3/myself" {
+			io.WriteString(w, `{"accountId":"me"}`)
+			return
+		}
+		var req struct{ JQL string }
+		json.NewDecoder(r.Body).Decode(&req)
+		task := `{"key":"ENG-2","fields":{"summary":"Design work","project":{"key":"ENG"},"issuetype":{"name":"Task","hierarchyLevel":0},
+			"parent":{"key":"ENG-1","fields":{"summary":"EP-82 Pump upgrade","issuetype":{"hierarchyLevel":1}}}}}`
+		sub := `{"key":"ENG-3","fields":{"summary":"Draw it","project":{"key":"ENG"},"issuetype":{"name":"Sub-task","subtask":true,"hierarchyLevel":-1},
+			"parent":{"key":"ENG-2","fields":{"summary":"Design work","issuetype":{"hierarchyLevel":0}}},
+			"worklog":{"total":1,"worklogs":[{"author":{"accountId":"me","displayName":"Sam"},"started":"2026-12-22T09:00:00.000+0000","timeSpentSeconds":3600}]}}}`
+		issues := task + "," + sub
+		switch {
+		case strings.Contains(req.JQL, "worklogDate"):
+			issues = sub
+		case strings.HasPrefix(req.JQL, "key"):
+			issues = task
+		}
+		io.WriteString(w, `{"isLast":true,"issues":[`+issues+`]}`)
+	}))
+	t.Cleanup(srv.Close)
+	return New(srv.URL, "a@b.c", "t")
+}
+
+func TestSubtasksAreNotListed(t *testing.T) {
+	c := subtaskJira(t)
+	for name, list := range map[string]func() ([]Issue, error){"mine": c.MyOpenWork, "team": c.TeamOpenWork} {
+		if is, err := list(); err != nil || len(is) != 1 || is[0].Key != "ENG-2" {
+			t.Errorf("%s = %+v, %v", name, is, err)
+		}
+	}
+}
+
+func TestTimeOnSubtaskCountsForItsTask(t *testing.T) {
+	c := subtaskJira(t)
+	from := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	ws, err := c.TeamWorklogs(from, from.AddDate(0, 0, 7))
+	if err != nil || len(ws) != 1 {
+		t.Fatalf("worklogs = %+v, %v", ws, err)
+	}
+	if w := ws[0]; w.Key != "ENG-2" || w.Summary != "Design work" || w.ParentKey != "ENG-1" || w.ParentSummary != "EP-82 Pump upgrade" || !w.ParentIsEpic || w.Duration != time.Hour || w.Author != "Sam" {
+		t.Errorf("worklog = %+v", w)
+	}
+	last, err := c.MyLastWorklogs(from)
+	if err != nil || len(last) != 1 || last["ENG-2"].IsZero() {
+		t.Errorf("last worked on = %v, %v", last, err)
+	}
+}

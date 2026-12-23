@@ -15,6 +15,19 @@
     {{if .PriorityName}}<div><dt>Priority</dt><dd>{{.PriorityName}}</dd></div>{{end}}
   </dl>
   {{if .DescHTML}}<div class="rich">{{.DescHTML}}</div>{{else}}<p class="hint">No description.</p>{{end}}
+  {{if .Subtasks}}
+  <section class="subtasks" aria-label="Subtasks">
+    <h3>Subtasks <span class="muted">{{.SubtasksDone}} of {{len .Subtasks}} done</span></h3>
+    <ul>
+      {{range .Subtasks}}
+      <li><span class="tick{{if .Done}} on{{end}}" aria-hidden="true">{{if .Done}}✓{{end}}</span>
+        <a class="key" href="{{call $.LinkTo .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+        <span class="t">{{.Summary}}</span>
+        <span class="status s-{{slug .Status}}">{{.Status}}</span></li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
   <div class="calbuttons">
     <button type="button" class="start" data-edit="">Edit</button>
     <button type="button" class="plain" data-edit="comment">Add a comment</button>

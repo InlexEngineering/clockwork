@@ -134,7 +134,7 @@ func (a *app) handleWorkEP(w http.ResponseWriter, r *http.Request) {
 		writeWork(w, workReply{Error: err.Error()})
 		return
 	}
-	// The user's own tasks may also sit deeper, such as sub-tasks.
+	// And the user's own, in an epic that search didn't find.
 	for _, is := range mine {
 		if !is.IsEpic && today.EPNumber(is.ParentSummary) == n {
 			tasks = append(tasks, is)
@@ -317,9 +317,22 @@ func (a *app) handleWorkStart(w http.ResponseWriter, r *http.Request) {
 		a.setFlash("error", problem)
 		return
 	}
-	for _, is := range mine {
-		if is.Key == key && !is.IsEpic {
-			a.start(jc, is, true, at)
+	startMine := func() bool {
+		for _, is := range mine {
+			if is.Key == key && !is.IsEpic {
+				a.start(jc, is, true, at)
+				return true
+			}
+		}
+		return false
+	}
+	if startMine() {
+		return
+	}
+	if parent := a.taskOf(jc, key); parent.Key != "" {
+		note := " " + key + " is a subtask, so the time goes on its task."
+		defer a.addToFlash(note)
+		if key = parent.Key; startMine() {
 			return
 		}
 	}
@@ -363,6 +376,29 @@ func (a *app) handleWorkStart(w http.ResponseWriter, r *http.Request) {
 	}
 	a.start(jc, *task, true, at)
 	a.addToFlash(note)
+}
+
+// taskOf returns the task a subtask belongs to, or no task if key isn't a
+// subtask or can't be read. Time goes on the task: its subtasks are only its
+// checklist. One can still turn up here if its time was logged in Jira itself.
+func (a *app) taskOf(jc config.Jira, key string) jira.Issue {
+	api := a.newJira(jc)
+	find := func(key string) jira.Issue {
+		found, err := api.IssuesByKey([]string{key})
+		if err != nil {
+			log.Printf("reading %s: %v", key, err)
+		}
+		for _, is := range found {
+			if is.Key == key {
+				return is
+			}
+		}
+		return jira.Issue{}
+	}
+	if is := find(key); is.IsSubtask && is.ParentKey != "" {
+		return find(is.ParentKey)
+	}
+	return jira.Issue{}
 }
 
 // addToFlash adds to the message the next page shows.

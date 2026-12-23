@@ -29,12 +29,31 @@ type Task struct {
 	// Priorities are the ones to choose from, empty if this task has no
 	// priority the user can change.
 	Priorities []Priority
-	Desc       adf.Doc       // the description, for editing
-	DescHTML   template.HTML // and for reading
+	// Subtasks are its checklist, in Jira's order.
+	Subtasks []Subtask
+	Desc     adf.Doc       // the description, for editing
+	DescHTML template.HTML // and for reading
 	// CanAssign reports whether the user can change who has it.
 	CanAssign bool
 	// CanDescribe reports whether the user can change the description.
 	CanDescribe bool
+}
+
+// Subtask is one step of a task.
+type Subtask struct {
+	Key, Summary, Status string
+	Done                 bool
+}
+
+// SubtasksDone is how many of the subtasks are done.
+func (t Task) SubtasksDone() int {
+	n := 0
+	for _, s := range t.Subtasks {
+		if s.Done {
+			n++
+		}
+	}
+	return n
 }
 
 // Priority is one of Jira's priorities.
@@ -100,6 +119,7 @@ func (c *Client) Task(key string) (Task, error) {
 				AccountID   string `json:"accountId"`
 				DisplayName string `json:"displayName"`
 			} `json:"assignee"`
+			Subtasks []rawIssue `json:"subtasks"`
 		} `json:"fields"`
 		EditMeta struct {
 			Fields struct {
@@ -111,7 +131,7 @@ func (c *Client) Task(key string) (Task, error) {
 			} `json:"fields"`
 		} `json:"editmeta"`
 	}
-	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"?fields=summary,status,assignee,priority,description,project,parent&expand=editmeta", nil, &raw); err != nil {
+	if err := c.do(http.MethodGet, "/rest/api/3/issue/"+key+"?fields=summary,status,assignee,priority,description,project,parent,subtasks&expand=editmeta", nil, &raw); err != nil {
 		return Task{}, err
 	}
 	f, can := raw.Fields, raw.EditMeta.Fields
@@ -123,6 +143,10 @@ func (c *Client) Task(key string) (Task, error) {
 	t.Standing = is.Standing()
 	if f.Assignee != nil {
 		t.Assignee, t.AssigneeID = f.Assignee.DisplayName, f.Assignee.AccountID
+	}
+	for _, r := range f.Subtasks {
+		s := r.issue()
+		t.Subtasks = append(t.Subtasks, Subtask{Key: s.Key, Summary: s.Summary, Status: s.Status, Done: s.StatusCategory == "done"})
 	}
 	if f.Priority != nil {
 		t.Priority, t.PriorityName = f.Priority.ID, f.Priority.Name
