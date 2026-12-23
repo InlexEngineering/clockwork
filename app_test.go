@@ -48,6 +48,25 @@ type fakeJira struct {
 	assignErr     error
 	plans         map[string][]jira.WeekPlan // by the week's Monday
 	plansErr      error
+	task          jira.Task
+	taskEdits     []jira.TaskEdit
+	comments      []string
+	commentErr    error
+}
+
+func (f *fakeJira) Task(key string) (jira.Task, error) { return f.task, nil }
+func (f *fakeJira) EditTask(key string, e jira.TaskEdit) error {
+	f.taskEdits = append(f.taskEdits, e)
+	return nil
+}
+func (f *fakeJira) Comments(key string) ([]jira.Comment, int, error) {
+	return []jira.Comment{{Author: "Sam Example", At: time.Date(2026, 12, 20, 14, 5, 0, 0, time.Local), Text: "Looks <good>"}}, 12, nil
+}
+func (f *fakeJira) AddComment(key, text string) error {
+	if f.commentErr == nil {
+		f.comments = append(f.comments, key+": "+text)
+	}
+	return f.commentErr
 }
 
 func (f *fakeJira) IssuesByKey(keys []string) ([]jira.Issue, error) { return f.byKey, nil }

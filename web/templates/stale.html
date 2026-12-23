@@ -42,7 +42,7 @@
         <li>
           <input type="checkbox" name="key" value="{{.Issue.Key}}" class="tick" aria-label="Tick {{.Issue.Key}}">
           <a class="key" href="{{call $jira .Issue.Key}}" target="_blank" rel="noopener">{{.Issue.Key}}</a>
-          <span class="title">{{.Issue.Summary}}</span>
+          <button type="button" class="title tasklink" data-task="{{.Issue.Key}}" title="{{.Issue.Summary}}">{{.Issue.Summary}}</button>
           <span class="status s-{{slug .Issue.Status}}">{{.Issue.Status}}</span>
           <span class="last">{{if .LastTracked.IsZero}}Not tracked{{else}}Tracked {{daysago .LastTracked $now}}{{end}}</span>
         </li>
