@@ -49,7 +49,7 @@ func TestBuildSideKeepsListsShort(t *testing.T) {
 	issues = append(issues, jira.Issue{Key: "INS-322", Summary: "Meetings", ParentKey: jira.GeneralEpic})
 	tracked["INS-322"] = base.Add(time.Hour)
 	tracked["DONE-1"] = base.Add(time.Hour) // finished: not one of my open tasks
-	s := BuildSide(issues, tracked, "ENG-8")
+	s := BuildSide(issues, tracked, "ENG-8", Week{})
 	if len(s.PickUp) != PickUpMax || s.PickUp[0].Key != "ENG-7" {
 		t.Errorf("pick up = %+v (latest first, running one left out)", s.PickUp)
 	}
@@ -72,7 +72,7 @@ func TestGeneralOrder(t *testing.T) {
 		is = append(is, jira.Issue{Key: s[0], Summary: s[1], ProjectKey: jira.GeneralProject})
 	}
 	var got string
-	for _, g := range BuildSide(is, nil, "").General {
+	for _, g := range BuildSide(is, nil, "", Week{}).General {
 		got += g.Key + " "
 	}
 	if want := "GEN-2 GEN-9 GEN-11 GEN-10 GEN-13 GEN-5 "; got != want {

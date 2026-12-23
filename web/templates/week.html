@@ -11,7 +11,7 @@
     <h1>Week of {{.Week.Format "2 January"}}</h1>
     {{if .Next}}<a class="calnav" href="/tasks/week?week={{.Next}}" title="Next week" aria-label="Next week">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
     {{if not .ThisWeek}}<a class="caltoday" href="/tasks/week">This week</a>{{end}}
-    {{template "help" "Plan what you'll work on this week, most important first. Your week is saved in Jira, so the whole team can see it under Team, Week plan. Planning a task doesn't change the task: it's still your Start that moves it to In Progress. The tasks here come first in the What are you working on? box."}}
+    {{template "help" "Plan what you'll work on this week, most important first. Your week is saved in Jira, so the whole team can see it under Team, Week plan. Planning a task doesn't change the task: it's still your Start that moves it to In Progress. The tasks here are listed on Today, and come first in the What are you working on? box. Add a whole EP and your open tasks in it are suggested on Today."}}
     {{if .Tasks}}<span class="r">{{.ToGo}} to go, {{.Done}} done</span>{{end}}
   </div>
 
@@ -35,16 +35,29 @@
       {{end}}
     </ul>
     <p class="problem" id="weekproblem" role="alert" hidden></p>
-    {{else}}
+    {{else if not .EPs}}
     <p class="empty">{{if $edit}}Nothing planned yet. Add the tasks you'll work on{{if .ThisWeek}} this week{{end}}.{{else}}Nothing was planned.{{end}}</p>
+    {{end}}
+    {{if .EPs}}
+    <h3 class="wksub">Whole EPs</h3>
+    <ul class="weeklist">
+      {{range .EPs}}
+      <li>
+        {{if $edit}}<span class="grip-gap" aria-hidden="true"></span>{{end}}
+        <span class="eptag" aria-hidden="true">EP</span>
+        <span class="wbody"><span class="wname">{{.Title}}</span><span class="wsub2"><a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a> · {{template "epmine" .}}</span></span>
+        {{if $edit}}<button class="wx" form="weekremove" name="key" value="{{.Key}}" title="Take {{.Key}} out of the week. Nothing changes in Jira." aria-label="Take {{.Key}} out of the week"><span aria-hidden="true">×</span></button>{{end}}
+      </li>
+      {{end}}
+    </ul>
     {{end}}
   </section>
 
   {{if $edit}}
   <section class="group weekcard">
-    <header><h2>Add tasks</h2></header>
+    <header><h2>Add tasks or EPs</h2></header>
     <div class="weekadd">
-      <input type="search" id="weekq" data-week="{{$week}}" placeholder="Find a task, or type a new one" aria-label="Find a task, or type a new one" maxlength="250" autocomplete="off">
+      <input type="search" id="weekq" data-week="{{$week}}" placeholder="Find a task or EP" aria-label="Find a task or an EP, or type a new task" maxlength="250" autocomplete="off">
       <div id="weekfound" aria-live="polite" hidden></div>
       {{if .Epics}}
       <form method="post" action="/new" class="weeknew" id="weeknew" hidden>
@@ -59,6 +72,13 @@
         <h3>Not finished last week {{if gt (len .Left) 1}}<button class="link" form="weekaddall">Add all {{len .Left}}</button>{{end}}</h3>
         {{range .Left}}{{template "weekadd" .}}{{end}}
         {{end}}
+        {{if .AddEPs}}<h3>Whole EPs</h3>
+        {{range .AddEPs}}
+        <div class="wadd">
+          <span class="wbody"><span class="wname" title="{{.Title}}">{{.Title}}</span><span class="wsub2">{{if .Note}}{{.Note}}{{else}}{{template "epmine" .}}{{end}}</span></span>
+          <button class="add" form="weekaddone" name="key" value="{{.Key}}" aria-label="Add all of {{.Key}}">Add</button>
+        </div>
+        {{end}}{{end}}
         {{if .InProgress}}<h3>In progress</h3>{{range .InProgress}}{{template "weekadd" .}}{{end}}{{end}}
         {{if .UpNext}}<h3>Up next</h3>{{range .UpNext}}{{template "weekadd" .}}{{end}}{{end}}
         {{if .MoreOpen}}<p class="fnote">{{.MoreOpen}} more In Progress or Up Next. Search to find them.</p>{{end}}
@@ -74,6 +94,8 @@
   {{end}}
 </main>
 {{template "foot"}}{{end}}
+
+{{define "epmine"}}{{if .Mine}}{{.Mine}} open {{if eq .Mine 1}}task{{else}}tasks{{end}} of yours{{else}}no open tasks of yours{{end}}{{end}}
 
 {{define "weekadd"}}
 <div class="wadd">

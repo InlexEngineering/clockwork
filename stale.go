@@ -189,7 +189,7 @@ func (a *app) handleTasks(w http.ResponseWriter, r *http.Request) {
 		if q, _, err := a.quietScreen(jc, mine, stale.DefaultDays); err == nil {
 			page.Quiet = len(q.Items)
 		}
-		page.Planned = len(a.plannedNow(jc))
+		page.Planned = len(a.plannedNow(jc).Tasks)
 	}
 	a.render(w, "tasks.html", page)
 }
@@ -233,7 +233,7 @@ func (a *app) handleQuiet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page.Open = openCount(issues)
-	page.Planned = len(a.plannedNow(jc))
+	page.Planned = len(a.plannedNow(jc).Tasks)
 	page.Screen, page.Kept, err = a.quietScreen(jc, issues, days)
 	if err != nil {
 		page.JiraError = strings.ToUpper(err.Error()[:1]) + err.Error()[1:]

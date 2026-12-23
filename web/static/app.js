@@ -1779,7 +1779,7 @@ var ClockworkPick = (function () {
   });
 })();
 
-// My week: search everyone's open tasks for one to add, or make a new one.
+// My week: search the EPs and everyone's open tasks for one to add, or make a new one.
 (function () {
   var input = document.getElementById("weekq");
   if (!input) return;
@@ -1792,12 +1792,16 @@ var ClockworkPick = (function () {
     n.textContent = s;
     return n;
   }
+  function epRow(e) {
+    var key = "EP-" + e.n;
+    return row({ key: key, summary: e.title, about: "The whole EP" });
+  }
   function row(t) {
     var r = text("div", "wadd", ""), body = text("span", "wbody", ""), b = text("button", "add", "Add");
     var name = text("span", "wname", t.summary);
     name.title = t.summary;
     body.appendChild(name);
-    body.appendChild(text("span", "wsub2", [t.key, t.who, t.standing ? "Team" : t.status].filter(Boolean).join(" · ")));
+    body.appendChild(text("span", "wsub2", t.about || [t.key, t.who, t.standing ? "Team" : t.status].filter(Boolean).join(" · ")));
     b.setAttribute("form", "weekaddone");
     b.name = "key";
     b.value = t.key;
@@ -1828,9 +1832,11 @@ var ClockworkPick = (function () {
       }).then(function (d) {
         if (mine !== asked) return; // more was typed since
         if (d.error) return say(d.error);
-        if (!d.tasks || !d.tasks.length) return say("No open tasks match.");
+        var eps = d.eps || [], tasks = d.tasks || [];
+        if (!eps.length && !tasks.length) return say("No open tasks or EPs match.");
         found.textContent = "";
-        d.tasks.forEach(function (t) { found.appendChild(row(t)); });
+        eps.forEach(function (e) { found.appendChild(epRow(e)); });
+        tasks.forEach(function (t) { found.appendChild(row(t)); });
       });
     }, 200);
   }

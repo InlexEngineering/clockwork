@@ -10,9 +10,11 @@ Clockwork has four tabs: **Today**, **Calendar**, **Tasks** and **Team**.
 box per day with its total. Press ▶ on an entry to carry on with that task, and **Edit** on a day to
 fix times, move or delete entries, or add time you forgot (see Edit a day, below). Under today's
 entries, **Wrap up** lists your tasks worked on today with one-click **In Progress**, **On Hold**
-and **Done**. Beside the list are the tasks you're likely to start next: **Pick up where you left
+and **Done**. Beside the list (above it in a small window) is **My week**: the tasks you picked for this
+week, in order, then your other open tasks in any EP you planned as a whole, marked **Suggested from** that EP. Below it
+are the tasks you're likely to start next: **Pick up where you left
 off** (the last 5 you tracked), **Your tasks in progress** (up to 8), and the **General** tasks
-(Meetings, Admin…). The lists are kept short on purpose, so a long task list never fills the page;
+(Meetings, Admin…). A task in My week isn't listed again below it. The lists are kept short on purpose, so a long task list never fills the page;
 everything else is on Tasks.
 
 **Tasks** opens on **My week** (below). **All my tasks**, beside it, shows your open Jira tasks grouped
@@ -124,9 +126,10 @@ issues, General tasks and tasks in any other status (To Do, On Hold…) are neve
 
 **Tasks › My week**: plan the week's tasks, most important first. Add them from what wasn't finished
 last week, from your In Progress and Up Next tasks, or by searching everyone's open tasks (or typing a
-new one). Drag a task by its grip, or use the arrow keys on it, to change the order. The arrows beside
+new one). You can also add a **whole EP**: your open tasks in it are then suggested on Today, including
+ones assigned to you later in the week, without being picked one by one. Drag a task by its grip, or use the arrow keys on it, to change the order. The arrows beside
 the date go back to past weeks and on to next week. Planning changes nothing about a task in Jira, and
-the week's tasks come first in **What are you working on?**
+the week's tasks are listed on Today and come first in **What are you working on?**
 
 **Team › Week plan**: everyone's week side by side, with each task's status, for the Monday meeting.
 It lists you and whoever has a plan for this week or the one before. Everyone changes only their own.
@@ -207,7 +210,8 @@ exe without installing it.
   Jira can't be reached, the entry waits and is sent again every 5 minutes, or with **Send now** in
   the footer. Time is never logged on EP ideas.
 - **Week plans** are kept in Jira too, as issue properties on `GEN-1` (`clockwork.week.<Monday>.<account>`),
-  one per person per week. Jira doesn't show them on the issue. Saving one needs permission to edit
+  one per person per week. Whole EPs are a separate field in it (`eps`), which versions before it
+  existed skip; changing a week in one of those versions drops that week's EPs. Jira doesn't show them on the issue. Saving one needs permission to edit
   issues in the `GEN` space.
 - **Away detection**: Clockwork checks in every 30 seconds and saves the time. A gap of 10 minutes
   or more means the PC was asleep or Clockwork was closed. Walking away from a PC that stays awake is
