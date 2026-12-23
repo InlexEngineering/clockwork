@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -39,11 +40,11 @@ func TestTask(t *testing.T) {
 	c := New(srv.URL, "a@b.c", "x")
 
 	got, err := c.Task("ENG-5")
-	if err != nil || got.Summary != "Do it" || got.Priority != "3" || len(got.Priorities) != 2 || !got.CanDescribe || got.Desc.Text != "How" {
+	if err != nil || got.Summary != "Do it" || got.Priority != "3" || len(got.Priorities) != 2 || !got.CanDescribe || got.Desc.Text != "How" || got.DescHTML != "<p>How</p>" || got.PriorityName != "Medium" {
 		t.Errorf("task = %+v, %v", got, err)
 	}
 	cs, total, err := c.Comments("ENG-5")
-	if err != nil || total != 3 || len(cs) != 1 || cs[0].Text != "☑ a\n☐ b" || cs[0].At.IsZero() {
+	if err != nil || total != 3 || len(cs) != 1 || !strings.Contains(string(cs[0].Body), "☑") || cs[0].At.IsZero() {
 		t.Errorf("comments = %+v, %d, %v", cs, total, err)
 	}
 

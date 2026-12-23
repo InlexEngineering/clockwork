@@ -1,16 +1,27 @@
 {{/* The popup for a task's details, asked for by app.js when a title is clicked. */}}
 {{define "task"}}
-<form data-key="{{.Key}}">
-  <div class="taskhead">
-    <a class="key" href="{{.URL}}" target="_blank" rel="noopener">{{.Key}}<span aria-hidden="true"> ↗</span></a>
-    {{if and .Status (not .Statuses)}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
-    {{if and .Assignee (not .People)}}<span class="muted">{{.Assignee}}</span>{{end}}
+<div class="taskhead">
+  <a class="key" href="{{.URL}}" target="_blank" rel="noopener">{{.Key}}<span aria-hidden="true"> ↗</span></a>
+</div>
+<h2>{{if .Summary}}{{.Summary}}{{else}}{{.Key}}{{end}}</h2>
+{{if .Error}}
+<p class="bad" role="alert">Couldn't read {{.Key}} from Jira: {{.Error}}</p>
+<div class="calbuttons"><button type="button" class="link" data-close>Close</button></div>
+{{else}}
+<div data-details>
+  <dl class="taskfacts">
+    <div><dt>Status</dt><dd><span class="status s-{{slug .Status}}">{{.Status}}</span></dd></div>
+    <div><dt>Assignee</dt><dd>{{if .Assignee}}{{.Assignee}}{{else if .Standing}}Team{{else}}Unassigned{{end}}</dd></div>
+    {{if .PriorityName}}<div><dt>Priority</dt><dd>{{.PriorityName}}</dd></div>{{end}}
+  </dl>
+  {{if .DescHTML}}<div class="rich">{{.DescHTML}}</div>{{else}}<p class="hint">No description.</p>{{end}}
+  <div class="calbuttons">
+    <button type="button" class="start" data-edit="">Edit</button>
+    <button type="button" class="plain" data-edit="comment">Add a comment</button>
+    <button type="button" class="link" data-close>Close</button>
   </div>
-  <h2 id="tasktitle">{{if .Summary}}{{.Summary}}{{else}}{{.Key}}{{end}}</h2>
-  {{if .Error}}
-  <p class="bad" role="alert">Couldn't read {{.Key}} from Jira: {{.Error}}</p>
-  <div class="calbuttons"><button type="button" class="link" data-close>Close</button></div>
-  {{else}}
+</div>
+<form data-key="{{.Key}}" hidden>
   {{$now := .Priority}}{{$who := .AssigneeID}}
   <div class="taskpicks">
   {{if .Statuses}}
@@ -45,19 +56,19 @@
     <textarea name="comment" rows="2" placeholder="Goes on the task in Jira when you save"></textarea></label>
   <div class="calbuttons">
     <button type="submit" class="start">Save</button>
-    <button type="button" class="link" data-close>Cancel</button>
+    <button type="button" class="link" data-cancel>Cancel</button>
     <span class="bad" role="alert" data-problem></span>
   </div>
+</form>
   {{if .CommentsError}}<p class="bad">Couldn't read the comments: {{.CommentsError}}</p>{{end}}
   {{if .Comments}}
   <section class="comments" aria-label="Comments">
     <h3>Comments <span class="muted">{{.Total}}</span></h3>
     {{range .Comments}}
-    <div class="comment"><div class="chead"><strong>{{.Author}}</strong> <span class="muted">{{.At.Local.Format "2 Jan 2006"}} {{clock .At}}</span></div><p>{{.Text}}</p></div>
+    <div class="comment"><div class="chead"><strong>{{.Author}}</strong> <span class="muted">{{.At.Local.Format "2 Jan 2006"}} {{clock .At}}</span></div><div class="rich">{{.Body}}</div></div>
     {{end}}
     {{if .Older}}<p class="fnote"><a href="{{.URL}}" target="_blank" rel="noopener">{{.Older}} older in Jira ↗</a></p>{{end}}
   </section>
   {{end}}
-  {{end}}
-</form>
+{{end}}
 {{end}}

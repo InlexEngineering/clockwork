@@ -3,6 +3,7 @@ package jira
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"net/http"
 	"slices"
 	"strconv"
@@ -23,10 +24,13 @@ type Task struct {
 	// Standing marks a General task, which stays open and unassigned.
 	Standing bool
 	Priority string // id, "" if none is set
+	// PriorityName is what the priority is called.
+	PriorityName string
 	// Priorities are the ones to choose from, empty if this task has no
 	// priority the user can change.
 	Priorities []Priority
-	Desc       adf.Doc
+	Desc       adf.Doc       // the description, for editing
+	DescHTML   template.HTML // and for reading
 	// CanAssign reports whether the user can change who has it.
 	CanAssign bool
 	// CanDescribe reports whether the user can change the description.
@@ -56,7 +60,7 @@ type TaskEdit struct {
 type Comment struct {
 	Author string
 	At     time.Time
-	Text   string
+	Body   template.HTML
 }
 
 // commentsShown is how many of a task's latest comments are read.
@@ -111,7 +115,7 @@ func (c *Client) Task(key string) (Task, error) {
 		return Task{}, err
 	}
 	f, can := raw.Fields, raw.EditMeta.Fields
-	t := Task{Key: key, Summary: f.Summary, Status: f.Status.Name, Desc: adf.Read(f.Description), CanDescribe: can.Description != nil, CanAssign: can.Assignee != nil}
+	t := Task{Key: key, Summary: f.Summary, Status: f.Status.Name, Desc: adf.Read(f.Description), DescHTML: adf.HTML(f.Description), CanDescribe: can.Description != nil, CanAssign: can.Assignee != nil}
 	is := Issue{ProjectKey: f.Project.Key}
 	if f.Parent != nil {
 		is.ParentKey = f.Parent.Key
@@ -121,7 +125,7 @@ func (c *Client) Task(key string) (Task, error) {
 		t.Assignee, t.AssigneeID = f.Assignee.DisplayName, f.Assignee.AccountID
 	}
 	if f.Priority != nil {
-		t.Priority = f.Priority.ID
+		t.Priority, t.PriorityName = f.Priority.ID, f.Priority.Name
 	}
 	if can.Priority != nil {
 		t.Priorities = can.Priority.AllowedValues
@@ -224,7 +228,7 @@ func (c *Client) Comments(key string) ([]Comment, int, error) {
 	var out []Comment
 	for _, r := range resp.Comments {
 		at, _ := time.Parse("2006-01-02T15:04:05.000-0700", r.Created)
-		out = append(out, Comment{Author: r.Author.DisplayName, At: at, Text: ADFText(r.Body)})
+		out = append(out, Comment{Author: r.Author.DisplayName, At: at, Body: adf.HTML(r.Body)})
 	}
 	return out, resp.Total, nil
 }

@@ -17,7 +17,7 @@ func taskApp(t *testing.T) (*fakeJira, func(url.Values) taskReply, func() string
 	a, fj, _ := testApp(t)
 	h := a.routes()
 	fj.task = jira.Task{
-		Key: "PMP-2", Summary: "Import models", Status: "In Progress", Priority: "3", CanDescribe: true, CanAssign: true, Assignee: "Test User", AssigneeID: "id-me",
+		Key: "PMP-2", Summary: "Import models", Status: "In Progress", Priority: "3", DescHTML: "<p>Import <em>them</em> all</p>", CanDescribe: true, CanAssign: true, Assignee: "Test User", AssigneeID: "id-me",
 		Priorities: []jira.Priority{{ID: "2", Name: "High"}, {ID: "3", Name: "Medium"}},
 		Desc:       adf.Read(json.RawMessage(`{"type":"doc","version":1,"content":[{"type":"paragraph","content":[{"type":"text","text":"Import them all"}]}]}`)),
 	}
@@ -41,7 +41,7 @@ func taskApp(t *testing.T) (*fakeJira, func(url.Values) taskReply, func() string
 func TestTaskPopupShowsTheTask(t *testing.T) {
 	_, _, show := taskApp(t)
 	page := show()
-	for _, want := range []string{"Import models", `<option value="3" selected>Medium</option>`, "Import them all</textarea>", "<option selected>In Progress</option><option>On Hold</option><option>Done</option>", `<option value="id-me" selected>Test User</option>`, "Sam Example", "Looks &lt;good&gt;", "11 older in Jira"} {
+	for _, want := range []string{"Import models", `<option value="3" selected>Medium</option>`, "Import them all</textarea>", "<option selected>In Progress</option><option>On Hold</option><option>Done</option>", `<option value="id-me" selected>Test User</option>`, "Sam Example", "<p>Looks good</p>", "<p>Import <em>them</em> all</p>", "11 older in Jira"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("missing %q in %s", want, page)
 		}
