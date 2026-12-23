@@ -757,6 +757,9 @@ textarea:disabled { opacity: .6; }
 .taskdialog .fnote { margin-top: 6px; }
 .taskdialog code { white-space: nowrap; padding: 0 4px; border-radius: 4px; background: var(--badge); }
 .taskdialog .calbuttons .bad { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+[data-details] .calbuttons { flex-wrap: wrap; }
+[data-details] .calbuttons .bad { flex-basis: 100%; white-space: normal; }
+[data-details] .calbuttons .bad:empty { display: none; }
 .comments { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
 .comments h3 { margin: 0 0 8px; font-size: 13px; }
 .comment + .comment { margin-top: 12px; }
