@@ -52,10 +52,12 @@ func (a *app) hideToggl() (bool, error) {
 
 type reportsPage struct {
 	Version   string
-	Projects  bool // the projects report, not departments
+	Projects  bool // which report this is; neither means departments
+	Activity  bool
 	Period    reports.Period
 	Dept      reports.Departments
 	Proj      reports.Projects
+	Act       reports.Activity
 	History   []*jira.History
 	HideToggl bool
 	JiraError string
@@ -135,7 +137,7 @@ func reportPeriod(r *http.Request, now time.Time) reports.Period {
 }
 
 // handleReports shows where the team's time went over a week, months or years, by
-// department supported or by project.
+// department supported or by project, or when each EP was worked on.
 func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
@@ -144,7 +146,7 @@ func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	p := reportPeriod(r, a.now())
-	page := reportsPage{Version: version, Projects: q.Get("view") != "departments", Period: p,
+	page := reportsPage{Version: version, Activity: q.Get("view") == "activity", Projects: q.Get("view") != "departments" && q.Get("view") != "activity", Period: p,
 		JiraURL: a.newJira(jc).URL, now: a.now(), q: url.Values{}, next: !p.To.After(a.now())}
 	for _, k := range []string{"view", "period", "at", "from", "to", "person", "project"} {
 		if v := q.Get(k); v != "" {
@@ -161,9 +163,12 @@ func (a *app) handleReports(w http.ResponseWriter, r *http.Request) {
 		page.Flash = flash{Kind: "error", Text: "Couldn't read whether Toggl time is hidden: " + err.Error()}
 	}
 	page.History, page.HideToggl = data.history, hide
-	if page.Projects {
+	switch {
+	case page.Activity:
+		page.Act = reports.BuildActivity(data.shown(hide), p, q.Get("person"), a.now())
+	case page.Projects:
 		page.Proj = reports.BuildProjects(data.shown(hide), p, q.Get("person"), q.Get("project"))
-	} else {
+	default:
 		page.Dept = reports.BuildDepartments(data.shown(hide), p)
 	}
 	a.mu.Lock()
@@ -232,15 +237,25 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var rs []reports.Record
-	projects := q.Get("view") != "departments"
+	view := q.Get("view")
+	if view != "departments" && view != "activity" {
+		view = "projects"
+	}
 	step, layout := "Month", "2006-01"
 	if p.Week() {
 		step, layout = "Day", "2006-01-02"
 	}
-	if projects {
+	switch view {
+	case "projects":
 		rs = reports.Filter(data.shown(hide), p, q.Get("person"), q.Get("project"))
-	} else {
+	case "departments":
 		rs = reports.Filter(data.shown(hide), p, "", string(reports.Support))
+	default:
+		for _, x := range reports.Filter(data.shown(hide), p, q.Get("person"), "") {
+			if x.Kind == reports.EP {
+				rs = append(rs, x)
+			}
+		}
 	}
 	type row struct{ when, person, project, part, key string }
 	sums := map[row]time.Duration{}
@@ -265,7 +280,7 @@ func (a *app) handleReportsCSV(w http.ResponseWriter, r *http.Request) {
 		}
 		return a.key < b.key
 	})
-	name := "Clockwork " + ifText(projects, "projects ") + ifText(!projects, "departments ") + p.Title() + ".csv"
+	name := "Clockwork " + view + " " + p.Title() + ".csv"
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	io.WriteString(w, "\ufeff") // so Excel reads it as UTF-8

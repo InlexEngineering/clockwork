@@ -138,7 +138,10 @@ out, because everyone can see this page.
 **Team › Reports**: where the time went over a week, month, quarter, year or any run of months up to two years,
 with **Export CSV**. It opens on **Projects**. **Departments** ranks who the team supported, from the "Support:"
 tasks in General, with the hours per month. **Projects** shows hours per month and a bar per EP; pick a person, a
-project or both to narrow it, or click a project to see its tasks and who worked on it. Leave isn't shown or
+project or both to narrow it, or click a project to see its tasks and who worked on it. **Activity** shows when each
+EP was worked on: a row of squares per EP, darker for more time, with the most recently worked on first. A square is a
+day for a week or month, a week for a quarter, and a month for a year with Toggl time in it (a week without). Hover a
+square for its hours, click an EP to open it in Projects, or pick a person. Leave isn't shown or
 counted. A week is split into days and shows Jira time only, because Toggl time is kept by month. Untick **Include
 Toggl time** to leave it out of the reports and the export on your computer.
 
