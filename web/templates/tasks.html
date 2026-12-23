@@ -6,7 +6,7 @@
 
   <div class="toolbar">
     {{template "taskstabs" .}}
-    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP): yours, unless you pick someone else under Filter. Click a task's title to change its priority or description, or to comment on it. Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
+    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP): yours, unless you pick someone else under Filter. Click a task's title to change its status, assignee, priority or description, or to comment on it. Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
     <div class="tools" id="tools" hidden>
       <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
       {{if .Statuses}}

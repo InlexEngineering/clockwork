@@ -59,6 +59,12 @@ func (f *fakeJira) EditTask(key string, e jira.TaskEdit) error {
 	f.taskEdits = append(f.taskEdits, e)
 	return nil
 }
+func (f *fakeJira) Statuses(key string) ([]string, error) {
+	return []string{"In Progress", "On Hold", "Done"}, nil
+}
+func (f *fakeJira) Assignees(key string) ([]jira.Person, error) {
+	return []jira.Person{{ID: "id-me", Name: "Test User"}, {ID: "id-sam", Name: "Sam Example"}}, nil
+}
 func (f *fakeJira) Comments(key string) ([]jira.Comment, int, error) {
 	return []jira.Comment{{Author: "Sam Example", At: time.Date(2026, 12, 20, 14, 5, 0, 0, time.Local), Text: "Looks <good>"}}, 12, nil
 }

@@ -1943,10 +1943,10 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
   f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
 });
 
-// The task popup: click a task's title to change its priority or description,
-// or to comment on it. The server sends the form with what Jira has now.
+// The task popup: click a task's title to change its status, assignee,
+// priority or description, or to comment on it. The server sends the form with what Jira has now.
 (function () {
-  var dialog = null, opener = null, asked = 0, before = "";
+  var dialog = null, opener = null, asked = 0, before = "", stale = false;
 
   function form() { return dialog.querySelector("form"); }
   function values() {
@@ -1992,6 +1992,7 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     dialog.addEventListener("close", function () {
       asked++;
       dialog.textContent = "";
+      if (stale) { location.reload(); return; } // the lists have changed
       if (opener) opener.focus();
     });
     dialog.addEventListener("click", function (e) {
@@ -2024,17 +2025,17 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       return { error: "Couldn't save. Is Clockwork still running?" };
     }).then(function (d) {
       f.removeAttribute("data-saving");
+      stale = stale || !!d.reload;
       if (!d.error) {
         dialog.close();
-        toast(d.text);
+        if (!stale) toast(d.text);
         return;
       }
       button.disabled = false;
       button.textContent = "Save";
       problem.textContent = d.error;
-      if (!d.edited) return;
-      // Only the comment is left to save.
-      ["priority", "description"].forEach(function (n) { if (f.elements[n]) f.elements[n].disabled = true; });
+      // What is saved already isn't sent again.
+      (d.saved || []).forEach(function (n) { if (f.elements[n]) f.elements[n].disabled = true; });
     });
   }
 

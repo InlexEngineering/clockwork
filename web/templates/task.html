@@ -3,20 +3,32 @@
 <form data-key="{{.Key}}">
   <div class="taskhead">
     <a class="key" href="{{.URL}}" target="_blank" rel="noopener">{{.Key}}<span aria-hidden="true"> ↗</span></a>
-    {{if .Status}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
-    {{if .Assignee}}<span class="muted">{{.Assignee}}</span>{{end}}
+    {{if and .Status (not .Statuses)}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
+    {{if and .Assignee (not .People)}}<span class="muted">{{.Assignee}}</span>{{end}}
   </div>
   <h2 id="tasktitle">{{if .Summary}}{{.Summary}}{{else}}{{.Key}}{{end}}</h2>
   {{if .Error}}
   <p class="bad" role="alert">Couldn't read {{.Key}} from Jira: {{.Error}}</p>
   <div class="calbuttons"><button type="button" class="link" data-close>Close</button></div>
   {{else}}
-  {{$now := .Priority}}
+  {{$now := .Priority}}{{$who := .AssigneeID}}
+  <div class="taskpicks">
+  {{if .Statuses}}
+  <label>Status
+    <select name="status"><option selected>{{.Status}}</option>{{range .Statuses}}<option>{{.}}</option>{{end}}</select></label>
+  <input type="hidden" name="was_status" value="{{.Status}}">
+  {{end}}
+  {{if .People}}
+  <label>Assignee
+    <select name="assignee"><option value=""{{if not $who}} selected{{end}}>Unassigned</option>{{range .People}}<option value="{{.ID}}"{{if eq .ID $who}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+  <input type="hidden" name="was_assignee" value="{{$who}}">
+  {{end}}
   {{if .Priorities}}
-  <label class="taskprio">Priority
+  <label>Priority
     <select name="priority">{{if not $now}}<option value="" selected>None</option>{{end}}{{range .Priorities}}<option value="{{.ID}}"{{if eq .ID $now}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
   <input type="hidden" name="was_priority" value="{{$now}}">
   {{end}}
+  </div>
   {{if .Desc.ReadOnly}}
   <p class="hint">This description has formatting Clockwork can't edit safely. <a href="{{.URL}}" target="_blank" rel="noopener">Edit it in Jira ↗</a></p>
   {{else}}

@@ -43,8 +43,9 @@ The filters in use show under the tabs; click one to clear it. **↻** re-reads 
 comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has
 a **Jira** link; hovering it shows the EP's description and its delivery epics, read from Jira when first needed.
 
-**Click a task's title** (here, in My week, in Gone quiet or in Today's list) to change its **priority** or
-**description** and to read or add **comments**. **Save**, or Ctrl+Enter, writes it to Jira. The description is
+**Click a task's title** (here, in My week, in Gone quiet or in Today's list) to change its **status**,
+**assignee**, **priority** or **description**, and to read or add **comments**. The statuses are the ones Jira lets
+that task move to. General tasks keep theirs, and stay unassigned. **Save**, or Ctrl+Enter, writes it to Jira. The description is
 plain text: start a line with `-` for a list or `- [ ]` for a checklist (`[x]` is ticked), and `**bold**`, `# heading`
 and `[text](https://…)` work too. Images, tables, mentions and anything else the box can't show appear as a marker such as
 `⟦1: image or file⟧`; leave the marker in and Jira keeps the original. If someone else changes the description

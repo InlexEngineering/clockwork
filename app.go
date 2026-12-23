@@ -107,6 +107,8 @@ type jiraAPI interface {
 	Unassign(key string) error
 	Task(key string) (jira.Task, error)
 	EditTask(key string, e jira.TaskEdit) error
+	Statuses(key string) ([]string, error)
+	Assignees(key string) ([]jira.Person, error)
 	Comments(key string) ([]jira.Comment, int, error)
 	AddComment(key, text string) error
 	AddWorklog(key string, start time.Time, d time.Duration) (string, error)
