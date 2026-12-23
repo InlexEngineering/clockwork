@@ -65,26 +65,27 @@ type app struct {
 
 	clock12 atomic.Bool // show times as 3:04 pm, not 15:04
 
-	mu         sync.Mutex
-	issues     []jira.Issue
-	issuesAt   time.Time
-	teamOpen   []jira.Issue // everyone's open tasks, for the assignee filter
-	teamAt     time.Time
-	roadmap    map[int]string // EP number -> roadmap column, nil until loaded
-	roadmapAt  time.Time
-	eps        []jira.Issue // the EP ideas, for the "What are you working on?" box
-	epsAt      time.Time
-	epInfo     map[int]epInfoEntry   // hover cards, by EP number
-	deliveries map[int]deliveryEntry // delivery progress, by EP number
-	flash      flash
-	activity   activity
-	quick      quickEntry
-	team       *teamCache             // the Team screen's last read from Jira
-	reports    map[string]*reportData // what the Reports screen last read, by period
-	worked     map[string]time.Time   // when each task last had time logged, for quiet tasks
-	workedAt   time.Time
-	me         jira.WeekPlan         // who the user is in Jira, without tasks
-	plans      map[string]plansEntry // everyone's week plans, by the week's Monday
+	mu            sync.Mutex
+	issues        []jira.Issue
+	issuesAt      time.Time
+	teamOpen      []jira.Issue            // everyone's open tasks, for the assignee filter
+	subtaskCounts map[string]subtaskCount // by task, for the timer bar
+	teamAt        time.Time
+	roadmap       map[int]string // EP number -> roadmap column, nil until loaded
+	roadmapAt     time.Time
+	eps           []jira.Issue // the EP ideas, for the "What are you working on?" box
+	epsAt         time.Time
+	epInfo        map[int]epInfoEntry   // hover cards, by EP number
+	deliveries    map[int]deliveryEntry // delivery progress, by EP number
+	flash         flash
+	activity      activity
+	quick         quickEntry
+	team          *teamCache             // the Team screen's last read from Jira
+	reports       map[string]*reportData // what the Reports screen last read, by period
+	worked        map[string]time.Time   // when each task last had time logged, for quiet tasks
+	workedAt      time.Time
+	me            jira.WeekPlan         // who the user is in Jira, without tasks
+	plans         map[string]plansEntry // everyone's week plans, by the week's Monday
 }
 
 type jiraAPI interface {
@@ -323,6 +324,8 @@ type runningView struct {
 	Start       time.Time
 	Key         string
 	Away        bool // waiting for an answer about time away
+
+	Subtasks, SubtasksDone int // as last read from Jira
 }
 
 // runningTimer is what the bar at the top of every page shows, nil when
@@ -332,7 +335,10 @@ func (a *app) runningTimer() *runningView {
 	if err != nil || run == nil {
 		return nil
 	}
-	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Away: run.Away()}
+	a.mu.Lock()
+	n := a.subtaskCounts[run.Key]
+	a.mu.Unlock()
+	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Away: run.Away(), Subtasks: n.total, SubtasksDone: n.done}
 }
 
 // handleToday shows the day's time as a list, newest first, with the days
@@ -408,6 +414,7 @@ func (a *app) cachedIssues(jc config.Jira, force bool) ([]jira.Issue, error) {
 	}
 	a.mu.Lock()
 	a.issues, a.issuesAt = is, a.now()
+	a.keepSubtaskCounts(is)
 	if force {
 		a.teamOpen = nil // something changed, or Refresh was pressed
 		for ep, e := range a.deliveries {
