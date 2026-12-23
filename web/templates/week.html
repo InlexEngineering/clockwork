@@ -26,7 +26,7 @@
       <li class="{{if .Done}}fin{{end}}{{if .Running}} is-running{{end}}"{{if and $edit (not .Done)}} data-key="{{.Key}}"{{end}}>
         {{if $edit}}{{if .Done}}<span class="grip-gap" aria-hidden="true"></span>{{else}}<button type="button" class="grip" aria-label="Move {{.Key}}" aria-describedby="griphelp"></button>{{end}}{{end}}
         <span class="num">{{if .Done}}✓{{else}}{{.N}}{{end}}</span>
-        <span class="wbody"><span class="wname">{{.Summary}}</span><span class="wsub2"><a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>{{with .Context}} · {{.}}{{end}}</span></span>
+        <span class="wbody"><button type="button" class="wname tasklink" data-task="{{.Key}}">{{.Summary}}</button><span class="wsub2"><a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>{{with .Context}} · {{.}}{{end}}</span></span>
         {{if .Standing}}<span class="status s-standing">Team</span>{{else if .Status}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
         {{with dur .Tracked}}<span class="ttime" title="Tracked in this week">{{.}}</span>{{end}}
         {{if .Running}}<span class="now">Running</span>{{else if not .Done}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}

@@ -53,7 +53,7 @@
         <li class="{{if .Running}}is-running{{end}}">
           <span class="when">{{clock .Start}} – {{if .Running}}now{{else}}{{clock .End}}{{end}}</span>
           <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
-          <span class="title" title="{{.Summary}}">{{.Summary}}</span>
+          <button type="button" class="title tasklink" data-task="{{.Key}}" title="{{.Summary}}">{{.Summary}}</button>
           {{if .Context}}<span class="ctx" title="{{.Context}}">{{.Context}}</span>{{end}}
           {{if .Away}}<span class="pending" title="Choose what to do with the idle time above first">Idle</span>{{else if .SendError}}<span class="bad" title="{{.SendError}}">Not sent</span>{{end}}
           <span class="edur">{{if .Running}}{{dur (.Duration $p.Now)}}{{else}}{{dur (.Duration .End)}}{{end}}</span>
