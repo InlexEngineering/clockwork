@@ -137,7 +137,8 @@ out, because everyone can see this page.
 with **Export CSV**. It opens on **Projects**. **Departments** ranks who the team supported, from the "Support:"
 tasks in General, with the hours per month. **Projects** shows hours per month and a bar per EP; pick a person, a
 project or both to narrow it, or click a project to see its tasks and who worked on it. Leave isn't shown or
-counted. A week is split into days and shows Jira time only, because Toggl time is kept by month.
+counted. A week is split into days and shows Jira time only, because Toggl time is kept by month. Untick **Include
+Toggl time** to leave it out of the reports and the export on your computer.
 
 To include time from before Clockwork, open **Add time from Toggl** at the bottom of Reports and choose a CSV of
 Toggl's Detailed report covering a whole year for the whole team. Clockwork keeps hours per person, project and month as a

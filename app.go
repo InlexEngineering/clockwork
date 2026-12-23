@@ -240,6 +240,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /team/reports.csv", a.handleReportsCSV)
 	mux.HandleFunc("POST /team/reports/toggl", a.handleTogglAdd)
 	mux.HandleFunc("POST /team/reports/toggl/remove", a.handleTogglRemove)
+	mux.HandleFunc("POST /team/reports/toggl/show", a.handleTogglShow)
 	mux.HandleFunc("POST /update", a.handleUpdate)
 	mux.HandleFunc("POST /update/check", a.handleCheckUpdate)
 	mux.HandleFunc("POST /quit", a.handleQuit)
