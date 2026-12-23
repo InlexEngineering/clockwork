@@ -15,19 +15,7 @@
     {{if .PriorityName}}<div><dt>Priority</dt><dd>{{.PriorityName}}</dd></div>{{end}}
   </dl>
   {{if .DescHTML}}<div class="rich">{{.DescHTML}}</div>{{else}}<p class="hint">No description.</p>{{end}}
-  {{if .Subtasks}}
-  <section class="subtasks" aria-label="Subtasks">
-    <h3>Subtasks <span class="muted">{{.SubtasksDone}} of {{len .Subtasks}} done</span></h3>
-    <ul>
-      {{range .Subtasks}}
-      <li><span class="tick{{if .Done}} on{{end}}" aria-hidden="true">{{if .Done}}✓{{end}}</span>
-        <a class="key" href="{{call $.LinkTo .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
-        <span class="t">{{.Summary}}</span>
-        <span class="status s-{{slug .Status}}">{{.Status}}</span></li>
-      {{end}}
-    </ul>
-  </section>
-  {{end}}
+  {{template "subtasks" .}}
   <div class="calbuttons">
     <button type="button" class="start" data-edit="">Edit</button>
     <button type="button" class="plain" data-edit="comment">Add a comment</button>
@@ -85,3 +73,31 @@
   {{end}}
 {{end}}
 {{end}}
+
+{{/* A task's checklist. It's sent again by itself after each change to it. */}}
+{{define "subtasks"}}
+<section class="subtasks" data-subtasks="{{.Key}}" data-done="{{.SubtasksDone}}" data-total="{{len .Subtasks}}" aria-label="Subtasks"{{if not (or .Subtasks .CanAddSubtask)}} hidden{{end}}>
+  <h3>Subtasks{{if .Subtasks}} <span class="muted">{{.SubtasksDone}} of {{len .Subtasks}} done</span>{{end}}</h3>
+  {{if .Subtasks}}
+  <ul>
+    {{range .Subtasks}}
+    <li><button type="button" class="tick{{if .Done}} on{{end}}" role="checkbox" aria-checked="{{.Done}}" data-subtask="{{.Key}}" aria-label="{{.Summary}}" title="{{if .Done}}Move back to To Do{{else}}Move to Done{{end}} in Jira">{{if .Done}}✓{{end}}</button>
+      <a class="key" href="{{call $.LinkTo .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
+      <span class="t">{{.Summary}}</span>
+      <span class="status s-{{slug .Status}}">{{.Status}}</span></li>
+    {{end}}
+  </ul>
+  {{end}}
+  {{if .CanAddSubtask}}
+  <form class="addsub" data-addsub>
+    <input name="summary" placeholder="Add a subtask" aria-label="Add a subtask" maxlength="250" autocomplete="off" required>
+    <button class="plain">Add</button>
+  </form>
+  {{end}}
+  <p class="bad" role="alert" data-subproblem>{{.SubtaskError}}</p>
+</section>
+{{end}}
+
+{{/* How far a task's checklist has got, beside its title in the lists. The
+     popup keeps it up to date, so it's there but hidden without subtasks. */}}
+{{define "subcount"}}<button type="button" class="subcount" data-task="{{.Key}}" data-subcount title="{{.SubtasksDone}} of {{.Subtasks}} subtasks done"{{if not .Subtasks}} hidden{{end}}><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 4 6l2.5-3M2.5 11 4 12.5l2.5-3M9 4.5h5M9 11h5"></path></svg><span class="n">{{.SubtasksDone}}/{{.Subtasks}}</span></button>{{end}}

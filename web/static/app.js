@@ -1977,7 +1977,7 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
 (function () {
   var dialog = null, opener = null, asked = 0, before = "", stale = false;
 
-  function form() { return dialog.querySelector("form"); }
+  function form() { return dialog.querySelector("form[data-key]"); }
   function values() {
     var f = form();
     return f ? new URLSearchParams(new FormData(f)).toString() : "";
@@ -2007,12 +2007,49 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
   }
   // leave goes back from the form to the details, or closes the popup.
   function leave(all) {
-    if (saving() || (values() !== before && !confirm("Leave without saving your changes?"))) return;
+    if (saving() || ((values() !== before || newSubtask()) && !confirm("Leave without saving your changes?"))) return;
     // After saving only some of it, the details here are out of date.
     if (all || !editing() || form().querySelector("[name]:disabled")) { dialog.close(); return; }
     form().reset();
     form().querySelector("[data-problem]").textContent = "";
     edit(false);
+  }
+  // The checklist of subtasks. A change is saved straight away, and the server
+  // answers with the checklist as it is in Jira now.
+  function newSubtask() {
+    var box = dialog.querySelector("[data-addsub] input");
+    return box ? box.value.trim() : "";
+  }
+  function changeSubtasks(path, fields) {
+    var list = dialog.querySelector("[data-subtasks]"), mine = asked, adding = "summary" in fields;
+    if (list.hasAttribute("data-busy")) return;
+    list.setAttribute("data-busy", "");
+    fetch("/task/" + encodeURIComponent(list.dataset.subtasks) + "/subtasks" + path, { method: "POST", body: new URLSearchParams(fields) }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.text();
+    }).then(function (html) {
+      if (mine !== asked) return; // closed since
+      var typed = newSubtask(), key = list.dataset.subtasks;
+      list.insertAdjacentHTML("afterend", html);
+      var fresh = list.nextElementSibling;
+      list.remove();
+      var done = fresh.dataset.done, total = fresh.dataset.total;
+      document.querySelectorAll('[data-subcount][data-task="' + CSS.escape(key) + '"]').forEach(function (c) {
+        c.hidden = total === "0";
+        c.title = done + " of " + total + " subtasks done";
+        c.querySelector(".n").textContent = done + "/" + total;
+      });
+      var box = fresh.querySelector("[data-addsub] input");
+      // Keep what was typed, unless it's the subtask that was just added.
+      if (box && (!adding || typed !== fields.summary || fresh.querySelector("[data-subproblem]").textContent)) box.value = typed;
+      if (adding && box) box.focus();
+      var tick = !adding && fresh.querySelector('[data-subtask="' + CSS.escape(path.slice(1)) + '"]');
+      if (tick) tick.focus();
+    }).catch(function () {
+      if (mine !== asked) return;
+      list.removeAttribute("data-busy");
+      list.querySelector("[data-subproblem]").textContent = "That may not have been saved. Close this and open the task again to check.";
+    });
   }
   function toast(text) {
     var old = document.querySelector(".toast");
@@ -2039,8 +2076,9 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       if (opener) opener.focus();
     });
     dialog.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-edit]");
-      if (b) edit(true, b.dataset.edit);
+      var b = e.target.closest("[data-edit]"), tick = e.target.closest("[data-subtask]");
+      if (tick) changeSubtasks("/" + tick.dataset.subtask, { done: tick.getAttribute("aria-checked") !== "true" });
+      else if (b) edit(true, b.dataset.edit);
       else if (e.target.closest("[data-close]")) leave(true);
       else if (e.target.closest("[data-cancel]")) leave(false);
     });
@@ -2053,7 +2091,8 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     dialog.addEventListener("submit", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (!saving()) save(form());
+      if (e.target.matches("[data-addsub]")) { if (newSubtask()) changeSubtasks("", { summary: newSubtask() }); }
+      else if (!saving()) save(form());
     });
   }
 
