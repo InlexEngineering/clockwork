@@ -66,7 +66,7 @@ func (f *fakeJira) Assignees(key string) ([]jira.Person, error) {
 	return []jira.Person{{ID: "id-me", Name: "Test User"}, {ID: "id-sam", Name: "Sam Example"}}, nil
 }
 func (f *fakeJira) Comments(key string) ([]jira.Comment, int, error) {
-	return []jira.Comment{{Author: "Sam Example", At: time.Date(2026, 12, 20, 14, 5, 0, 0, time.Local), Text: "Looks <good>"}}, 12, nil
+	return []jira.Comment{{Author: "Sam Example", At: time.Date(2026, 12, 20, 14, 5, 0, 0, time.Local), Body: "<p>Looks good</p>"}}, 12, nil
 }
 func (f *fakeJira) AddComment(key, text string) error {
 	if f.commentErr == nil {

@@ -1965,8 +1965,9 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
   f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
 });
 
-// The task popup: click a task's title to change its status, assignee,
-// priority or description, or to comment on it. The server sends the form with what Jira has now.
+// The task popup: click a task's title to see its details and comments. Edit
+// swaps the details for a form to change them. The server sends both, with
+// what Jira has now.
 (function () {
   var dialog = null, opener = null, asked = 0, before = "", stale = false;
 
@@ -1989,9 +1990,23 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     before = "";
   }
   function saving() { var f = form(); return !!f && f.hasAttribute("data-saving"); }
-  function close() {
-    if (saving() || (values() !== before && !confirm("Close without saving your changes?"))) return;
-    dialog.close();
+  function editing() { var f = form(); return !!f && !f.hidden; }
+  function edit(on, name) {
+    var f = form();
+    f.hidden = !on;
+    dialog.querySelector("[data-details]").hidden = on;
+    dialog.scrollTop = 0;
+    if (on) (f.elements[name] || f.querySelector("select, textarea")).focus();
+    else dialog.querySelector("[data-edit]").focus();
+  }
+  // leave goes back from the form to the details, or closes the popup.
+  function leave(all) {
+    if (saving() || (values() !== before && !confirm("Leave without saving your changes?"))) return;
+    // After saving only some of it, the details here are out of date.
+    if (all || !editing() || form().querySelector("[name]:disabled")) { dialog.close(); return; }
+    form().reset();
+    form().querySelector("[data-problem]").textContent = "";
+    edit(false);
   }
   function toast(text) {
     var old = document.querySelector(".toast");
@@ -2010,7 +2025,7 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     dialog.id = "taskdialog";
     dialog.setAttribute("aria-label", "Task details");
     document.body.appendChild(dialog);
-    dialog.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    dialog.addEventListener("cancel", function (e) { e.preventDefault(); leave(false); });
     dialog.addEventListener("close", function () {
       asked++;
       dialog.textContent = "";
@@ -2018,13 +2033,16 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       if (opener) opener.focus();
     });
     dialog.addEventListener("click", function (e) {
-      if (e.target.closest("[data-close]")) close();
+      var b = e.target.closest("[data-edit]");
+      if (b) edit(true, b.dataset.edit);
+      else if (e.target.closest("[data-close]")) leave(true);
+      else if (e.target.closest("[data-cancel]")) leave(false);
     });
     // What is typed here is saved from here, so the page doesn't count it as
     // edits of its own.
     dialog.addEventListener("input", function (e) { e.stopPropagation(); });
     dialog.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && form()) { e.preventDefault(); form().requestSubmit(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && editing()) { e.preventDefault(); form().requestSubmit(); }
     });
     dialog.addEventListener("submit", function (e) {
       e.preventDefault();
@@ -2074,7 +2092,7 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       dialog.innerHTML = html;
       dialog.scrollTop = 0;
       before = values();
-      var first = dialog.querySelector("select, textarea, [data-close]");
+      var first = dialog.querySelector("[data-edit], [data-close]");
       if (first) first.focus();
     }).catch(function () {
       if (mine === asked) message("Couldn't open " + key + ". Is Clockwork still running?");

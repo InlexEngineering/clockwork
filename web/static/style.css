@@ -738,5 +738,25 @@ textarea:disabled { opacity: .6; }
 .comments h3 { margin: 0 0 8px; font-size: 13px; }
 .comment + .comment { margin-top: 12px; }
 .chead { font-size: 13px; }
-.comment p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.taskfacts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 14px; font-size: 14px; }
+.taskfacts dt { font-size: 13px; color: var(--muted); }
+.taskfacts dd { margin: 2px 0 0; }
+.taskfacts .status { margin-left: -2px; }
+/* Text from Jira: a description or a comment */
+.rich { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.rich > :first-child { margin-top: 0; }
+.rich > :last-child { margin-bottom: 0; }
+.rich p, .rich ul, .rich ol, .rich pre, .rich blockquote, .rich table, .checks { margin: 8px 0; }
+.rich ul, .rich ol { padding-left: 24px; }
+.rich li > p { margin: 2px 0; }
+.rich h4 { margin: 14px 0 4px; font-size: 15px; }
+.rich hr { border: 0; border-top: 1px solid var(--line); }
+.rich code { white-space: normal; }
+.rich pre { padding: 8px 10px; border-radius: 6px; background: var(--badge); font-size: 13px; white-space: pre-wrap; }
+.rich blockquote { margin-left: 0; padding-left: 12px; border-left: 3px solid var(--line); }
+.rich table { display: block; overflow-x: auto; border-collapse: collapse; }
+.rich th, .rich td { padding: 4px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.check { display: flex; gap: 8px; }
+.checks .checks { margin: 0 0 0 24px; }
+.box.done { color: var(--run); }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow); }
