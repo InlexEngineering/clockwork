@@ -769,6 +769,8 @@ textarea:disabled { opacity: .6; }
 /* and how far it has got, beside the task's title in a list */
 .tcell { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tcell .title { width: auto; }
+.entries.timeline .tcell { flex: 1; }
+.entries.timeline .tcell .title { flex: 0 1 auto; }
 .subcount { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 1px 7px; border-color: var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .subcount[hidden] { display: none; }
 .subcount:hover, .subcount:focus-visible { border-color: var(--accent); color: var(--accent); }

@@ -57,7 +57,7 @@ and `[text](https://…)` work too. Images, tables, mentions and anything else t
 while you have it open, Clockwork says so and saves nothing over theirs.
 
 **Subtasks** are a task's checklist. A task that has some shows how many are done, such as `1/2`, beside its title in
-All my tasks, My week and Gone quiet, in Today's lists of tasks to start and on the running timer; click it to see them. The task's details list them with how many are done, and each links to Jira.
+All my tasks, My week and Gone quiet, on Today and on the running timer; click it to see them. The task's details list them with how many are done, and each links to Jira.
 Tick one to move it to Done in Jira, or untick it to move it back to To Do. To add one, type its title under the list and press Enter; it starts with nobody assigned. They aren't in any list or search, and can't be planned or timed: time goes on the task itself.
 Time logged on a subtask in Jira counts towards its task, and that task's EP, in Team and Reports.
 

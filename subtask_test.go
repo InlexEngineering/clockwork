@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/InlexEngineering/clockwork/internal/jira"
 )
@@ -114,4 +115,21 @@ func TestTodayShowsSubtaskCount(t *testing.T) {
 	fj.task = jira.Task{Key: "PMP-2", Subtasks: []jira.Subtask{{Key: "PMP-3"}, {Key: "PMP-4", Done: true}}}
 	post(t, h, "/task/PMP-2/subtasks/PMP-3", url.Values{"done": {"true"}}, here)
 	inOrder(t, page("/setup"), "PMP-2 Import models", `<span class="n">2/2</span>`, `action="/stop"`)
+}
+
+func TestTrackedEntriesShowSubtaskCount(t *testing.T) {
+	a, fj, c := testApp(t)
+	fj.issues[1].Subtasks, fj.issues[1].SubtasksDone = 2, 1
+	// ENG-900 is finished, so it isn't among the user's open tasks.
+	fj.byKey = []jira.Issue{{Key: "ENG-900", Summary: "Old one", StatusCategory: "done", Subtasks: 3, SubtasksDone: 3}}
+	a.store.Add("PMP-2", "Import models", c.t.Add(-2*time.Hour), c.t.Add(-time.Hour))
+	a.store.Add("ENG-900", "Old one", c.t.Add(-26*time.Hour), c.t.Add(-25*time.Hour))
+	page := func() string { return get(t, a.routes(), "/").Body.String() }
+	inOrder(t, page(), "Today, Mon 21 Dec", "Import models", `<span class="n">1/2</span>`, "Yesterday, Sun 20 Dec", "Old one", `<span class="n">3/3</span>`)
+
+	// It is read again with the task list, not on every visit.
+	fj.byKey[0].SubtasksDone = 2
+	inOrder(t, page(), "Old one", `<span class="n">3/3</span>`)
+	c.add(jiraCacheFor + time.Minute)
+	inOrder(t, page(), "Old one", `<span class="n">2/3</span>`)
 }

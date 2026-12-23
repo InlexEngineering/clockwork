@@ -30,6 +30,8 @@ type ListEntry struct {
 	timelog.Entry
 	Context string // the EP ("EP-82") or epic the task is under, "" if unknown
 	Status  string // the task's status in Jira, "" if it isn't one of the user's open tasks
+
+	Subtasks, SubtasksDone int // the task's, as they are now
 }
 
 // Day is one day of the Today list, newest entry first.
