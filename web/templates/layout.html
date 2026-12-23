@@ -21,7 +21,7 @@
   <nav>
     <a href="/" class="{{if or (eq . "today") (eq . "review")}}active{{end}}">Today</a>
     <a href="/calendar" class="{{if eq . "calendar"}}active{{end}}">Calendar</a>
-    <a href="/tasks" class="{{if eq . "tasks"}}active{{end}}">Tasks</a>
+    <a href="/tasks/week" class="{{if eq . "tasks"}}active{{end}}">Tasks</a>
     <a href="/team/plan" class="{{if eq . "team"}}active{{end}}">Team</a>
   </nav>
   <button type="button" class="theme" id="theme" title="Theme: follows Windows" aria-label="Theme" hidden><span class="ticon" aria-hidden="true"></span><span class="tname">Auto</span></button>

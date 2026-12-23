@@ -15,8 +15,8 @@ off** (the last 5 you tracked), **Your tasks in progress** (up to 8), and the **
 (Meetings, Admin…). The lists are kept short on purpose, so a long task list never fills the page;
 everything else is on Tasks.
 
-**Tasks**: **All my tasks** shows your open Jira tasks grouped by Engineering Project (EP); press
-**Start** to begin a timer on a task. The task moves to In Progress. Starting another task, or
+**Tasks** opens on **My week** (below). **All my tasks**, beside it, shows your open Jira tasks grouped
+by Engineering Project (EP); press ▶ to begin a timer on a task. The task moves to In Progress. Starting another task, or
 **Stop**, ends the timer and logs the time on the task in Jira. You can also create a new task under
 an epic and start it in one go.
 
@@ -28,16 +28,18 @@ Search and **Filter** sit beside the tabs, so the list keeps the room even in a 
 Filter menu has:
 
 - **Assignee**: your own tasks (**Me**), one teammate's, **Unassigned** ones, or **Everyone**'s.
-  Tasks always opens on your own. Starting an unassigned task assigns it to you; starting a
+  All my tasks always opens on your own. Starting an unassigned task assigns it to you; starting a
   teammate's only tracks your time on it.
 - **Status** and **EP roadmap**: click one to show only that one, click it again to show everything,
   or Ctrl+click to show a few at once. **All** and **None** set the whole row. Both choices are
   remembered in your browser.
-- **Group by** EP or Roadmap (a foldable heading per roadmap column).
+- **Group by** EP, Jira space or Roadmap. Jira space lists each space with its EPs, and their tasks
+  under those; an EP with tasks in two spaces is under both, with only that space's tasks. Roadmap has
+  a heading per roadmap column. The headings fold, and the choice is remembered.
 
-The two arrow icons beside Filter collapse and expand the list. Grouped by roadmap, they go a level at
-a time: collapse folds the EPs, then the columns, and expand opens the columns, then the EPs. The icon
-beside a column's own arrow collapses or expands just the EPs in it.
+The two arrow icons beside Filter collapse and expand the list. Grouped by Jira space
+or roadmap, they go a level at a time: collapse folds the EPs, then the spaces or columns, and expand
+opens them in the other order. The icon beside a heading's own arrow collapses or expands just the EPs in it.
 
 The filters in use show under the tabs; click one to clear it. **↻** re-reads Jira now. The roadmap
 comes from the EP ideas' "Roadmap" field (read only) and is refreshed with the task list. Each EP has

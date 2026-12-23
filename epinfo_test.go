@@ -3,8 +3,11 @@ package main
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/InlexEngineering/clockwork/internal/jira"
 )
 
 func TestTasksLinksEPsToJiraAndOffersGrouping(t *testing.T) {
@@ -92,4 +95,31 @@ func TestTasksHeadingsShowDeliveryProgress(t *testing.T) {
 	if len(fj.deliveryCalls) != 2 {
 		t.Errorf("old progress should be read again, got %v", fj.deliveryCalls)
 	}
+}
+
+func TestTasksGroupedByJiraSpace(t *testing.T) {
+	a, fj, _ := testApp(t)
+	fj.issues[0].ProjectName, fj.issues[1].ProjectName = "Workshop", "Pumps & valves"
+	fj.issues = append(fj.issues, jira.Issue{Key: "ENG-7", Summary: "Fit pump", Status: "To Do", ProjectKey: "ENG", ProjectName: "Workshop",
+		ParentKey: "ENG-6", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true})
+	h := a.routes()
+	if body := get(t, h, "/tasks").Body.String(); strings.Contains(body, "data-space=") || !strings.Contains(body, `data-groupby="space"`) {
+		t.Error("spaces should be offered, but not used until they're chosen")
+	}
+	req := httptest.NewRequest(http.MethodGet, here+"/tasks", nil)
+	req.AddCookie(&http.Cookie{Name: groupCookie, Value: "space"})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	inOrder(t, rec.Body.String(), "data-by-space",
+		`id="ep-82-in-pmp"`, `data-space-name="Pumps &amp; valves"`, "Import models",
+		`id="ep-82-in-eng"`, `data-space-name="Workshop"`, "Fit pump")
+	if n := strings.Count(rec.Body.String(), "Import models</span>"); n != 1 {
+		t.Errorf("a task should be listed once, got %d", n)
+	}
+}
+
+func TestTasksTabOpensOnMyWeek(t *testing.T) {
+	a, _, _ := testApp(t)
+	body := get(t, a.routes(), "/tasks/week").Body.String()
+	inOrder(t, body, `<a href="/tasks/week" class="active">Tasks</a>`, "My week", "All my tasks", "Gone quiet")
 }

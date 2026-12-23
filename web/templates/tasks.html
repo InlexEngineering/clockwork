@@ -6,7 +6,7 @@
 
   <div class="toolbar">
     {{template "taskstabs" .}}
-    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP): yours, unless you pick someone else under Filter. Start begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
+    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP), or by Jira space or roadmap column if you choose that under Filter. They're yours, unless you pick someone else there. ▶ begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
     <div class="tools" id="tools" hidden>
       <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
       {{if .Statuses}}
@@ -41,14 +41,12 @@
         {{end}}
         {{if .Statuses}}
         <p class="fnote">Click a status or roadmap column to show only that one. Ctrl+click to show a few.</p>
-        {{if gt (len .Roadmaps) 1}}
         <div class="fsec fview" id="viewbar">
           <span class="flabel">Group by</span>
           <span class="seg" role="group" aria-label="Group by">
-            <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>
+            <button type="button" data-groupby="ep" aria-pressed="true">EP</button><button type="button" data-groupby="space" aria-pressed="false">Jira space</button>{{if gt (len .Roadmaps) 1}}<button type="button" data-groupby="roadmap" aria-pressed="false">Roadmap</button>{{end}}
           </span>
         </div>
-        {{end}}
         {{end}}
       </div>
     </div>
@@ -65,9 +63,9 @@
   {{if .Statuses}}<p class="empty" id="nomatch" hidden>No tasks match these filters.</p>{{end}}
 
   {{$jira := .JiraURL}}{{$progress := .Progress}}{{$who := .Who}}
-  <div id="groups">
+  <div id="groups"{{if .BySpace}} data-by-space{{end}}>
   {{range .Screen.Groups}}{{if .Tasks}}
-  <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}">
+  <section class="group has-tasks collapsible" id="{{.ID}}" data-roadmap="{{slug .Roadmap}}"{{if .Space}} data-space="{{.Space}}" data-space-name="{{.SpaceName}}"{{end}}>
     <header>
       <button type="button" class="fold" aria-expanded="true" aria-controls="{{.ID}}-list"><span class="chev" aria-hidden="true"></span><h2>{{.Title}}</h2></button>
       {{if ne .EP 0}}<a class="jlink" href="{{call $jira (printf "EP-%d" .EP)}}" target="_blank" rel="noopener" data-ep="{{.EP}}" aria-label="Open EP-{{.EP}} in Jira">Jira<span aria-hidden="true"> ↗</span></a>
@@ -85,8 +83,8 @@
         {{if .Standing}}<span class="status s-standing" title="A standing task the whole team logs time on">Team</span>{{else}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
         <span class="ttime">{{dur .Today}}</span>
         {{if .Running}}<span class="now">Running</span>{{else}}
-        {{if $who}}<form method="post" action="/work/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="{{if .Standing}}Start a timer{{else if .Assignee}}Start a timer. If it's a teammate's task, nothing else about it changes{{else}}Start a timer, assign it to you and move it to In Progress{{end}}">Start</button></form>
-        {{else}}<form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="start" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}">Start</button></form>{{end}}
+        {{if $who}}<form method="post" action="/work/start"><input type="hidden" name="key" value="{{.Key}}"><button class="resume" title="{{if .Standing}}Start a timer{{else if .Assignee}}Start a timer. If it's a teammate's task, nothing else about it changes{{else}}Start a timer, assign it to you and move it to In Progress{{end}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button></form>
+        {{else}}<form method="post" action="/start"><input type="hidden" name="key" value="{{.Key}}"><button class="resume" title="Start a timer{{if and (not .Standing) (ne (lower .Status) "in progress")}} and move to In Progress{{end}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button></form>{{end}}
         {{end}}
       </li>
       {{end}}
@@ -101,7 +99,7 @@
     <summary>Epics with no tasks assigned to you</summary>
     {{range .Screen.Groups}}{{if not .Tasks}}
     <section class="group compact">
-      <header><h2>{{.Title}}</h2></header>
+      <header><h2>{{.Title}}{{if .Space}} <span class="muted">{{.SpaceName}}</span>{{end}}</h2></header>
       {{template "newtask" .}}
     </section>
     {{end}}{{end}}
@@ -114,8 +112,8 @@
 
 {{define "taskstabs"}}
 <nav class="seg tabs2" aria-label="Tasks view">
-  <a href="/tasks"{{if or (eq .Tab "all") (eq .Tab "team")}} aria-current="page"{{end}}>{{if eq .Tab "team"}}Open tasks{{else}}All my tasks{{end}} <span class="n">{{.Open}}</span></a>
   <a href="/tasks/week"{{if eq .Tab "week"}} aria-current="page"{{end}}>My week{{if .Planned}} <span class="n">{{.Planned}}</span>{{end}}</a>
+  <a href="/tasks"{{if or (eq .Tab "all") (eq .Tab "team")}} aria-current="page"{{end}}>{{if eq .Tab "team"}}Open tasks{{else}}All my tasks{{end}} <span class="n">{{.Open}}</span></a>
   <a href="/tasks/quiet"{{if eq .Tab "quiet"}} aria-current="page"{{end}}>Gone quiet{{if .Quiet}} <span class="n">{{.Quiet}}</span>{{end}}</a>
 </nav>
 {{end}}

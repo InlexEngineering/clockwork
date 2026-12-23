@@ -39,6 +39,7 @@ type Issue struct {
 	IssueType      string
 	IsEpic         bool
 	ProjectKey     string
+	ProjectName    string
 	ParentKey      string
 	ParentSummary  string
 	ParentIsEpic   bool
@@ -96,7 +97,8 @@ type rawIssue struct {
 			HierarchyLevel int    `json:"hierarchyLevel"`
 		} `json:"issuetype"`
 		Project struct {
-			Key string `json:"key"`
+			Key  string `json:"key"`
+			Name string `json:"name"`
 		} `json:"project"`
 		Assignee *struct {
 			AccountID   string `json:"accountId"`
@@ -128,6 +130,7 @@ func (r rawIssue) issue() Issue {
 		IssueType:      f.IssueType.Name,
 		IsEpic:         f.IssueType.HierarchyLevel == 1,
 		ProjectKey:     f.Project.Key,
+		ProjectName:    f.Project.Name,
 	}
 	if f.Assignee != nil {
 		is.Assignee = f.Assignee.DisplayName
