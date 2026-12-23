@@ -10,7 +10,7 @@
     <h1>Week of {{.Week.Format "2 January"}}</h1>
     {{if .Next}}<a class="calnav" href="/team/plan?week={{.Next}}" title="Next week" aria-label="Next week">›</a>{{else}}<span class="calnav off" aria-hidden="true">›</span>{{end}}
     {{if not .ThisWeek}}<a class="caltoday" href="/team/plan">This week</a>{{end}}
-    {{template "help" "What everyone plans to work on this week, most important first. Each person plans their own under Tasks, My week. Statuses are the tasks' statuses in Jira now."}}
+    {{template "help" "What everyone plans to work on this week, most important first, then any EPs they're working on as a whole. Each person plans their own under Tasks, My week. Statuses are the tasks' statuses in Jira now."}}
     <span class="r">{{if .People}}{{.Planned}} of {{len .People}} {{if eq (len .People) 1}}person has{{else}}people have{{end}} a plan · {{end}}<a href="/team/plan?week={{.Week.Format "2006-01-02"}}&amp;fresh=1" title="Read everyone's plans from Jira again">Refresh</a></span>
   </div>
   <div class="plans">
@@ -28,7 +28,13 @@
         </li>
         {{end}}
       </ul>
-      {{else}}<p class="empty">No plan for this week yet.</p>{{end}}
+      {{else if not .EPs}}<p class="empty">No plan for this week yet.</p>{{end}}
+      {{if .EPs}}
+      <h3 class="wksub">Whole EPs</h3>
+      <ul class="weeklist small">
+        {{range .EPs}}<li><span class="eptag" aria-hidden="true">EP</span><a class="wname" href="{{call $jira .Key}}" target="_blank" rel="noopener" title="{{.Title}}">{{.Title}}</a></li>{{end}}
+      </ul>
+      {{end}}
       {{if .LastAll}}<p class="lastwk">Week before: {{.LastDone}} of {{.LastAll}} done</p>{{end}}
     </section>
     {{end}}

@@ -1,6 +1,7 @@
 package today
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ const ListDays = 7
 const (
 	PickUpMax     = 5
 	InProgressMax = 8
+	WeekEPMax     = 5
 )
 
 // Wrap-up statuses: what a task worked on today can be moved to.
@@ -52,6 +54,46 @@ type Side struct {
 	InProgress []jira.Issue // the user's In Progress tasks not already in PickUp
 	Open       int          // all the user's open tasks, shown on Tasks
 	General    []jira.Issue // the team's standing tasks
+}
+
+// Week is this week's plan as Today shows it.
+type Week struct {
+	Tasks []jira.Issue // picked and still to do, in the plan's order
+	Done  int          // picked and finished
+	EPs   []WeekEP
+}
+
+// WeekEP is a whole EP in the plan, with the tasks it suggests: the user's
+// open ones that weren't picked themselves.
+type WeekEP struct {
+	N     int
+	Title string
+	Tasks []jira.Issue
+}
+
+// Any reports whether there is anything in the plan to show.
+func (w Week) Any() bool { return len(w.Tasks)+w.Done+len(w.EPs) > 0 }
+
+// First is the suggestions shown straight away, and Rest those behind "more".
+func (e WeekEP) First() []jira.Issue { return e.Tasks[:min(len(e.Tasks), WeekEPMax)] }
+func (e WeekEP) Rest() []jira.Issue  { return e.Tasks[min(len(e.Tasks), WeekEPMax):] }
+
+// TasksOfEP returns the user's own open tasks under an EP, the likeliest to
+// start first, leaving out the keys in skip.
+func TasksOfEP(n int, mine []jira.Issue, tracked map[string]time.Time, skip []string) []jira.Issue {
+	var in []jira.Issue
+	keys := map[string]bool{}
+	for _, is := range mine {
+		if EPNumber(is.ParentSummary) == n && !is.Standing() && !slices.Contains(skip, is.Key) {
+			in = append(in, is)
+			keys[is.Key] = true
+		}
+	}
+	var out []jira.Issue
+	for _, t := range RankWork(in, keys, tracked) {
+		out = append(out, t.Issue)
+	}
+	return out
 }
 
 // List is everything the Today tab shows apart from the side panel.
@@ -141,8 +183,9 @@ func BuildList(entries []timelog.Entry, issues []jira.Issue, now time.Time) List
 }
 
 // BuildSide picks the side panel's tasks. tracked is when each task was
-// last tracked; runningKey is left out, since it's already running.
-func BuildSide(issues []jira.Issue, tracked map[string]time.Time, runningKey string) Side {
+// last tracked; runningKey is left out, since it's already running, and so
+// are the tasks the week's plan shows.
+func BuildSide(issues []jira.Issue, tracked map[string]time.Time, runningKey string, week Week) Side {
 	var s Side
 	byKey := map[string]jira.Issue{}
 	for _, is := range issues {
@@ -163,6 +206,14 @@ func BuildSide(issues []jira.Issue, tracked map[string]time.Time, runningKey str
 		return recent[i].key < recent[j].key
 	})
 	shown := map[string]bool{runningKey: true}
+	for _, is := range week.Tasks {
+		shown[is.Key] = true
+	}
+	for _, ep := range week.EPs {
+		for _, is := range ep.Tasks {
+			shown[is.Key] = true
+		}
+	}
 	for _, r := range recent {
 		is, ok := byKey[r.key] // only open tasks of the user's: finished ones drop off
 		if !ok || shown[r.key] || is.Standing() || is.IsEpic {

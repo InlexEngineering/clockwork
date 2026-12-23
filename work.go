@@ -79,7 +79,7 @@ func (a *app) handleWork(w http.ResponseWriter, r *http.Request) {
 	}
 	tracked := a.recentlyTracked()
 	// A planned task can be a teammate's, or one nobody has.
-	planned := a.plannedNow(jc)
+	planned := a.plannedNow(jc).Tasks
 	known, err := a.issuesFor(jc, planned, issues)
 	if err != nil {
 		log.Printf("reading planned tasks: %v", err)

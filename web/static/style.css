@@ -496,6 +496,26 @@ button.small:hover { border-color: var(--accent); color: var(--accent); }
 .sidecard .sk { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidecard .key { color: var(--muted); }
 .sidecard p { margin: 0; font-size: 14px; }
+/* This week's plan is above the side panel, or above the list in a small
+   window, where the side panel goes below it. */
+.todaygrid.has-week { grid-template-rows: auto 1fr; }
+.has-week .weekside { grid-column: 2; margin-top: 52px; }
+.has-week .daylist { grid-column: 1; grid-row: 1 / span 2; }
+.has-week .side { grid-column: 2; grid-row: 2; margin-top: -8px; }
+.weekside h2 { display: flex; align-items: baseline; gap: 8px; }
+.weekside h2 .muted, .weekside h2 .edit { font-size: 13px; font-weight: 400; }
+.weekside h2 .edit { margin-left: auto; }
+.epsuggest { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.weekside h2 + .epsuggest { margin-top: 0; }
+.epsuggest h3 { margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--muted); }
+.epsuggest p { font-size: 13px; }
+.epsuggest details { margin: 0; color: inherit; }
+.epsuggest summary { font-size: 13px; color: var(--accent); cursor: pointer; }
+@media (max-width: 900px) {
+  .todaygrid.has-week { grid-template-rows: none; }
+  .has-week .weekside, .has-week .daylist, .has-week .side { grid-column: auto; grid-row: auto; margin-top: 0; }
+  .weekside ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); column-gap: 24px; }
+}
 .alltasks { margin: -4px 2px 0; font-size: 13px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 button.chipbtn { font-size: 13px; padding: 4px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); color: var(--text); }
@@ -575,6 +595,9 @@ input.tick, input.tickgroup, #tickall { width: 17px; height: 17px; }
 .grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .num { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--badge); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
 .fin .num { background: var(--run-bg); color: var(--run); }
+.eptag { flex: none; width: 20px; border-radius: 4px; background: var(--badge); font-size: 10px; font-weight: 700; line-height: 20px; text-align: center; }
+.wksub { margin: 0; padding: 8px 12px 6px; border-top: 1px solid var(--line); background: var(--bg); font-size: 12px; color: var(--muted); }
+header + .wksub { border-top: 0; }
 .wbody { flex: 1; min-width: 0; }
 .wname { display: block; overflow-wrap: anywhere; }
 .weeklist .wbody .wname { font-weight: 600; }

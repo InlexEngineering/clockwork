@@ -32,7 +32,22 @@
   {{with .StartAfter}}<span id="startafter" data-id="{{.ID}}" data-end="{{clock .End}}" hidden></span>{{end}}
 
   {{$p := .}}{{$jira := .JiraURL}}{{$run := .List.RunningKey}}
-  <div class="todaygrid">
+  <div class="todaygrid{{if .Week.Any}} has-week{{end}}">
+  {{if .Week.Any}}
+  <section class="card sidecard weekside" id="myweek">
+    <h2>My week {{if or .Week.Tasks .Week.Done}}<span class="muted">{{len .Week.Tasks}} to go, {{.Week.Done}} done</span>{{end}}<a class="edit" href="/tasks/week">Edit</a></h2>
+    {{if .Week.Tasks}}<ul>{{range .Week.Tasks}}<li>{{template "sidetask" (args . $run)}}</li>{{end}}</ul>{{end}}
+    {{range .Week.EPs}}
+    <div class="epsuggest">
+      <h3 title="Your open tasks in {{.Title}}, which is in your week">Suggested from {{.Title}}</h3>
+      {{if .Tasks}}
+      <ul>{{range .First}}<li>{{template "sidetask" (args . $run)}}</li>{{end}}</ul>
+      {{with .Rest}}<details><summary>{{len .}} more</summary><ul>{{range .}}<li>{{template "sidetask" (args . $run)}}</li>{{end}}</ul></details>{{end}}
+      {{else}}<p class="muted">No other open tasks of yours.</p>{{end}}
+    </div>
+    {{end}}
+  </section>
+  {{end}}
   <div class="daylist">
     <div class="summary">
       <span>Tracked today: <strong>{{with dur .List.Today}}{{.}}{{else}}nothing yet{{end}}</strong>
@@ -88,16 +103,16 @@
     {{if .Side.PickUp}}
     <section class="card sidecard">
       <h2>Pick up where you left off</h2>
-      <ul>{{range .Side.PickUp}}<li>{{template "sidetask" .}}</li>{{end}}</ul>
+      <ul>{{range .Side.PickUp}}<li>{{template "sidetask" (args . $run)}}</li>{{end}}</ul>
     </section>
     {{end}}
     {{if .Side.InProgress}}
     <section class="card sidecard">
       <h2>Your tasks in progress</h2>
-      <ul>{{range .Side.InProgress}}<li>{{template "sidetask" .}}</li>{{end}}</ul>
+      <ul>{{range .Side.InProgress}}<li>{{template "sidetask" (args . $run)}}</li>{{end}}</ul>
     </section>
     {{end}}
-    {{if not (or .Side.PickUp .Side.InProgress)}}
+    {{if not (or .Side.PickUp .Side.InProgress .Week.Any)}}
     <section class="card sidecard">
       <h2>No tasks on the go</h2>
       <p class="muted">Type what you're working on in the box at the top. Pick an EP, then <strong>+ New task</strong> makes the task in Jira and starts the timer.</p>
@@ -122,7 +137,7 @@
 {{end}}
 {{template "foot"}}{{end}}
 
-{{define "sidetask"}}
+{{define "sidetask"}}{{$run := index . 1}}{{with index . 0}}
 <span class="sk"><span class="key">{{.Key}}</span> <span class="title" title="{{.Summary}}">{{.Summary}}</span></span>
-<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>
-{{end}}
+{{if eq .Key $run}}<span class="now">Running</span>{{else}}<button class="resume" form="resumeform" name="key" value="{{.Key}}" title="Start a timer on {{.Key}}" aria-label="Start {{.Key}}"><span aria-hidden="true">▶</span></button>{{end}}
+{{end}}{{end}}

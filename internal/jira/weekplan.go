@@ -21,11 +21,14 @@ const PlanIssue = "GEN-1"
 const planPrefix = "clockwork.week."
 
 // WeekPlan is the tasks one person plans to work on in a week, most
-// important first.
+// important first, and the EPs they plan to work on as a whole. The EPs are
+// kept apart from the tasks because older versions of Clockwork read the
+// same plans: they skip a field they don't know.
 type WeekPlan struct {
 	AccountID string   `json:"accountId"`
 	Name      string   `json:"name"`
 	Tasks     []string `json:"tasks"` // issue keys
+	EPs       []int    `json:"eps,omitempty"`
 }
 
 func planPropertyPrefix(week time.Time) string {

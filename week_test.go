@@ -25,7 +25,7 @@ func inOrder(t *testing.T, body string, parts ...string) {
 }
 
 func myKeys(fj *fakeJira, week string) string {
-	return strings.Join(planOf(fj.plans[week], "id-me"), ",")
+	return strings.Join(planOf(fj.plans[week], "id-me").Tasks, ",")
 }
 
 func TestWeekAddReorderRemove(t *testing.T) {
@@ -159,4 +159,75 @@ func TestTeamPlan(t *testing.T) {
 	}
 	body := get(t, a.routes(), "/team/plan").Body.String()
 	inOrder(t, body, "1 of 3 people have a plan", "Test User (you)", "No plan for this week yet", "Alex", "No plan for this week yet", "Week before: 1 of 1 done", "Sam", "1 of 2 done", "Pressure test", "Order seals")
+}
+
+func TestWeekWholeEP(t *testing.T) {
+	a, fj, _ := testApp(t)
+	workJira(fj)
+	fj.issues = append(fj.issues,
+		jira.Issue{Key: "PMP-5", Summary: "Pressure test", Status: "To Do", ProjectKey: "PMP", ParentKey: "PMP-1", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true})
+	h := a.routes()
+	change := func(do string, keys ...string) {
+		post(t, h, "/tasks/week", url.Values{"do": {do}, "key": keys}, here)
+	}
+	eps := func() []int { return planOf(fj.plans["2026-12-21"], "id-me").EPs }
+
+	inOrder(t, get(t, h, "/tasks/week").Body.String(), "Add tasks or EPs", "Whole EPs", "EP-82 Pumps", "2 open tasks of yours", `value="EP-82"`)
+	if got := getWork(t, h, "/tasks/week/find?q=scanner"); len(got.EPs) != 1 || got.EPs[0].N != 17 {
+		t.Errorf("found EPs %+v", got.EPs)
+	}
+	change("add", "EP-82", "PMP-2")
+	change("add", "EP-82")
+	change("add", "EP-999")
+	if got := eps(); len(got) != 1 || got[0] != 82 || myKeys(fj, "2026-12-21") != "PMP-2" {
+		t.Fatalf("plan = %+v", fj.plans)
+	}
+	body := get(t, h, "/tasks/week").Body.String()
+	inOrder(t, body, "EP-999 isn&#39;t an open EP", "1 to go", "Import models", "Whole EPs", "EP-82 Pumps", "Add tasks or EPs")
+	if got := getWork(t, h, "/tasks/week/find?q=ep-82"); len(got.EPs) != 0 {
+		t.Errorf("a planned EP shouldn't be offered: %+v", got.EPs)
+	}
+
+	// Changing the tasks must leave the EPs alone.
+	change("order", "PMP-2")
+	change("remove", "PMP-2")
+	if got := eps(); len(got) != 1 {
+		t.Errorf("EPs = %v", got)
+	}
+	inOrder(t, get(t, h, "/team/plan").Body.String(), "1 of 1 person has", "Test User (you)", "Whole EPs", "EP-82 Pumps")
+	change("remove", "EP-82")
+	if got := eps(); len(got) != 0 {
+		t.Errorf("EPs after removing = %v", got)
+	}
+}
+
+func TestTodayShowsMyWeek(t *testing.T) {
+	a, fj, _ := testApp(t)
+	workJira(fj)
+	for _, k := range []string{"PMP-5", "PMP-6"} {
+		fj.issues = append(fj.issues, jira.Issue{Key: k, Summary: "Task " + k, Status: "In Progress", ProjectKey: "PMP", ParentKey: "PMP-1", ParentSummary: "EP-82 Pump upgrade", ParentIsEpic: true})
+	}
+	fj.byKey = append(fj.byKey, jira.Issue{Key: "ENG-7", Summary: "Finished thing", Status: "Done", StatusCategory: "done", ProjectKey: "ENG"})
+	h := a.routes()
+	if strings.Contains(get(t, h, "/").Body.String(), `id="myweek"`) {
+		t.Error("no plan, no section")
+	}
+	a.plans = nil
+	fj.plans = map[string][]jira.WeekPlan{"2026-12-21": {{AccountID: "id-me", Name: "Me", Tasks: []string{"SCN-3", "PMP-5", "ENG-7"}, EPs: []int{82, 90}}}}
+	body := get(t, h, "/").Body.String()
+	inOrder(t, body, `id="myweek"`, "2 to go, 1 done", "UAT fixes", "Task PMP-5",
+		"Suggested from EP-82 Pumps", "Import models", "Suggested from EP-90 Later one", "No other open tasks of yours")
+	if strings.Contains(body, "Finished thing") {
+		t.Error("finished tasks are only counted")
+	}
+	for _, k := range []string{"PMP-2", "PMP-5", "PMP-6"} {
+		if n := strings.Count(body, `aria-label="Start `+k+`"`); n != 1 {
+			t.Errorf("%s is listed %d times", k, n)
+		}
+	}
+	// Without the plans, Today still works.
+	a.plans, fj.plansErr = nil, errors.New("no")
+	if body := get(t, h, "/").Body.String(); !strings.Contains(body, "Your tasks in progress") || strings.Contains(body, `id="myweek"`) {
+		t.Error("Today should go without the plan")
+	}
 }

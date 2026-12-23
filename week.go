@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,14 +18,18 @@ import (
 )
 
 // Week plans: the tasks each person means to work on in a week, most
-// important first. They're kept in Jira (see jira.PlanIssue), so everyone's
+// important first, and any EPs they plan as a whole. An EP in a plan
+// suggests the person's own open tasks in it on Today. Plans are kept in Jira (see jira.PlanIssue), so everyone's
 // Clockwork can show the whole team's.
 
 const (
 	planCacheFor = 30 * time.Second
 	planMax      = 50 // tasks in one person's week
+	planEPMax    = 20 // whole EPs in one person's week
 	suggestMax   = 5  // tasks suggested under each heading
+	suggestEPs   = 3  // EPs suggested for the week
 	findMax      = 12 // search results
+	findEPMax    = 4  // EPs among them
 )
 
 type plansEntry struct {
@@ -77,35 +82,142 @@ func (a *app) whoAmI(jc config.Jira) (jira.WeekPlan, error) {
 	return me, nil
 }
 
-func planOf(plans []jira.WeekPlan, accountID string) []string {
+func planOf(plans []jira.WeekPlan, accountID string) jira.WeekPlan {
 	for _, p := range plans {
 		if p.AccountID == accountID {
-			return p.Tasks
+			return p
 		}
 	}
-	return nil
+	return jira.WeekPlan{}
 }
 
-// myPlan returns the keys of the tasks in the user's own plan for a week.
-func (a *app) myPlan(jc config.Jira, week time.Time) ([]string, error) {
+// myPlan returns the user's own plan for a week.
+func (a *app) myPlan(jc config.Jira, week time.Time) (jira.WeekPlan, error) {
 	me, err := a.whoAmI(jc)
 	if err != nil {
-		return nil, err
+		return me, err
 	}
 	plans, err := a.weekPlans(jc, week, false)
 	if err != nil {
-		return nil, err
+		return me, err
 	}
 	return planOf(plans, me.AccountID), nil
 }
 
 // plannedNow is this week's plan, for pages that can do without it.
-func (a *app) plannedNow(jc config.Jira) []string {
-	keys, err := a.myPlan(jc, review.WeekStart(a.now()))
+func (a *app) plannedNow(jc config.Jira) jira.WeekPlan {
+	plan, err := a.myPlan(jc, review.WeekStart(a.now()))
 	if err != nil {
 		log.Print(err)
 	}
-	return keys
+	return plan
+}
+
+// weekForToday is this week's plan for the Today tab. Without the plan, the
+// tab goes without it.
+func (a *app) weekForToday(jc config.Jira, mine []jira.Issue) today.Week {
+	var w today.Week
+	plan := a.plannedNow(jc)
+	issues, err := a.issuesFor(jc, plan.Tasks, mine)
+	if err != nil {
+		log.Printf("reading planned tasks: %v", err)
+	}
+	for _, k := range plan.Tasks {
+		if is, ok := issues[k]; !ok {
+			continue
+		} else if is.StatusCategory == "done" {
+			w.Done++
+		} else {
+			w.Tasks = append(w.Tasks, is)
+		}
+	}
+	names := a.epNames(jc, plan.EPs, mine)
+	tracked := a.recentlyTracked()
+	for _, n := range plan.EPs {
+		w.EPs = append(w.EPs, today.WeekEP{N: n, Title: names[n], Tasks: today.TasksOfEP(n, mine, tracked, plan.Tasks)})
+	}
+	return w
+}
+
+// openEPs returns the titles of the EPs that can be planned: those that
+// aren't done, and those of the user's open tasks.
+func (a *app) openEPs(jc config.Jira, mine []jira.Issue) map[int]string {
+	titles := map[int]string{}
+	for _, is := range mine {
+		title := is.ParentSummary
+		if is.IsEpic {
+			title = is.Summary
+		}
+		if n := today.EPNumber(title); n != 0 && titles[n] == "" {
+			titles[n] = title
+		}
+	}
+	// The EP's own title in Jira beats a delivery epic's.
+	for _, ep := range a.cachedEPs(jc) {
+		if n := today.EPNumber(ep.Key); n != 0 {
+			titles[n] = epLabel(n, ep.Summary)
+		}
+	}
+	return titles
+}
+
+// epNames returns the titles of the given EPs, finished ones included.
+func (a *app) epNames(jc config.Jira, eps []int, mine []jira.Issue) map[int]string {
+	if len(eps) == 0 {
+		return nil
+	}
+	titles := a.openEPs(jc, mine)
+	var missing []string
+	for _, n := range eps {
+		if titles[n] == "" {
+			titles[n] = epKey(n)
+			missing = append(missing, epKey(n))
+		}
+	}
+	found, err := a.issuesFor(jc, missing, nil)
+	if err != nil {
+		log.Printf("reading planned EPs: %v", err)
+	}
+	for k, is := range found {
+		n := today.EPNumber(k)
+		titles[n] = epLabel(n, is.Summary)
+	}
+	return titles
+}
+
+func epKey(n int) string { return jira.ProtectedProject + "-" + strconv.Itoa(n) }
+
+// epLabel puts an EP's number in front of its title, unless it's there.
+func epLabel(n int, title string) string {
+	if today.EPNumber(title) == n {
+		return title
+	}
+	return epKey(n) + " " + title
+}
+
+// splitEPs separates the EPs ("EP-82") from the tasks in a list of keys.
+func splitEPs(keys []string) (tasks []string, eps []int) {
+	for _, k := range keys {
+		if rest, ok := strings.CutPrefix(k, jira.ProtectedProject+"-"); ok {
+			if n, err := strconv.Atoi(rest); err == nil && n > 0 {
+				eps = append(eps, n)
+				continue
+			}
+		}
+		tasks = append(tasks, k)
+	}
+	return tasks, eps
+}
+
+// unique drops repeats, keeping the order.
+func unique[T comparable](in []T) []T {
+	var out []T
+	for _, v := range in {
+		if !slices.Contains(out, v) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // canPlan reports whether a week's plan can still be changed: this week's
@@ -117,7 +229,7 @@ func (a *app) canPlan(week time.Time) bool {
 
 // changePlan replaces the user's plan for a week with what change makes of
 // it. It starts from what's in Jira now, not from the cache.
-func (a *app) changePlan(jc config.Jira, week time.Time, change func([]string) []string) error {
+func (a *app) changePlan(jc config.Jira, week time.Time, change func(*jira.WeekPlan)) error {
 	if !a.canPlan(week) {
 		return errors.New("only this week and next week can be planned")
 	}
@@ -131,16 +243,16 @@ func (a *app) changePlan(jc config.Jira, week time.Time, change func([]string) [
 	if err != nil {
 		return err
 	}
-	var keys []string
-	for _, k := range change(slices.Clone(planOf(plans, me.AccountID))) {
-		if !slices.Contains(keys, k) {
-			keys = append(keys, k)
-		}
-	}
-	if len(keys) > planMax {
+	old := planOf(plans, me.AccountID)
+	me.Tasks, me.EPs = slices.Clone(old.Tasks), slices.Clone(old.EPs)
+	change(&me)
+	me.Tasks, me.EPs = unique(me.Tasks), unique(me.EPs)
+	if len(me.Tasks) > planMax {
 		return fmt.Errorf("a week can hold %d tasks", planMax)
 	}
-	me.Tasks = keys
+	if len(me.EPs) > planEPMax {
+		return fmt.Errorf("a week can hold %d EPs", planEPMax)
+	}
 	if err := a.newJira(jc).SaveWeekPlan(week, me); err != nil {
 		return err
 	}
@@ -223,6 +335,15 @@ func weekTasks(keys []string, issues map[string]jira.Issue) (rows []weekTask, do
 	return append(rows, finished...), len(finished)
 }
 
+// weekEP is a whole EP in a plan, or suggested for one.
+type weekEP struct {
+	N     int
+	Key   string
+	Title string
+	Mine  int // the user's open tasks in it
+	Note  string
+}
+
 // --- Tasks: My week -------------------------------------------------------------
 
 type weekPage struct {
@@ -236,6 +357,8 @@ type weekPage struct {
 	CanEdit    bool
 	Tasks      []weekTask
 	ToGo, Done int
+	EPs        []weekEP
+	AddEPs     []weekEP   // suggested
 	Left       []weekTask // not finished last week
 	InProgress []weekTask
 	UpNext     []weekTask
@@ -278,15 +401,16 @@ func (a *app) fillWeek(jc config.Jira, page *weekPage) error {
 	if q, _, err := a.quietScreen(jc, mine, stale.DefaultDays); err == nil {
 		page.Quiet = len(q.Items)
 	}
-	keys, err := a.myPlan(jc, page.Week)
+	plan, err := a.myPlan(jc, page.Week)
 	if err != nil {
 		return err
 	}
-	before, err := a.myPlan(jc, page.Week.AddDate(0, 0, -7))
+	last, err := a.myPlan(jc, page.Week.AddDate(0, 0, -7))
 	if err != nil {
 		return err
 	}
-	page.Planned = len(a.plannedNow(jc))
+	keys, before := plan.Tasks, last.Tasks
+	page.Planned = len(a.plannedNow(jc).Tasks)
 	issues, err := a.issuesFor(jc, slices.Concat(keys, before), mine)
 	if err != nil {
 		return err
@@ -306,9 +430,14 @@ func (a *app) fillWeek(jc config.Jira, page *weekPage) error {
 		t := &page.Tasks[i]
 		t.Tracked, t.Running = tracked[t.Key], t.Key == runningKey
 	}
+	names := a.epNames(jc, plan.EPs, mine)
+	for _, n := range plan.EPs {
+		page.EPs = append(page.EPs, weekEP{N: n, Key: epKey(n), Title: names[n], Mine: len(today.TasksOfEP(n, mine, nil, nil))})
+	}
 	if page.CanEdit = a.canPlan(page.Week); !page.CanEdit {
 		return nil
 	}
+	page.AddEPs = a.suggestEPs(jc, mine, plan.EPs, last.EPs)
 
 	lastWeek, err := a.trackedIn(page.Week.AddDate(0, 0, -7))
 	if err != nil {
@@ -351,6 +480,47 @@ func (a *app) fillWeek(jc config.Jira, page *weekPage) error {
 	return nil
 }
 
+// suggestEPs picks EPs to offer for a week: those planned the week before,
+// then those the user has open tasks in, the ones tracked lately first.
+func (a *app) suggestEPs(jc config.Jira, mine []jira.Issue, planned, before []int) []weekEP {
+	open := a.openEPs(jc, mine)
+	tracked := a.recentlyTracked()
+	last := map[int]time.Time{}
+	count := map[int]int{}
+	for _, is := range mine {
+		n := today.EPNumber(is.ParentSummary)
+		if n == 0 || is.IsEpic || is.Standing() {
+			continue
+		}
+		count[n]++
+		if t := tracked[is.Key]; t.After(last[n]) {
+			last[n] = t
+		}
+	}
+	roadmap := a.cachedRoadmap(jc, false)
+	var eps []today.WorkEP
+	for n := range count {
+		eps = append(eps, today.WorkEP{N: n, Roadmap: roadmap[n]})
+	}
+	today.RankEPs(eps, last, nil)
+	order := slices.Clone(before)
+	for _, e := range eps {
+		order = append(order, e.N)
+	}
+	var out []weekEP
+	for _, n := range unique(order) {
+		if open[n] == "" || slices.Contains(planned, n) || len(out) == suggestEPs {
+			continue
+		}
+		e := weekEP{N: n, Key: epKey(n), Title: open[n], Mine: count[n]}
+		if slices.Contains(before, n) {
+			e.Note = "planned last week"
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
 // openCount is how many open tasks All my tasks lists.
 func openCount(mine []jira.Issue) int {
 	n := 0
@@ -376,7 +546,7 @@ func (a *app) trackedIn(week time.Time) (map[string]time.Duration, error) {
 	return out, nil
 }
 
-// handleWeekChange adds tasks to the user's week, takes one out, or puts
+// handleWeekChange adds tasks and EPs to the user's week, takes one out, or puts
 // them in a new order. The page sends a new order in the background, so
 // that answers with a status alone.
 func (a *app) handleWeekChange(w http.ResponseWriter, r *http.Request) {
@@ -391,11 +561,13 @@ func (a *app) handleWeekChange(w http.ResponseWriter, r *http.Request) {
 		case "add":
 			err = a.addToWeek(jc, week, keys)
 		case "remove":
-			err = a.changePlan(jc, week, func(old []string) []string {
-				return slices.DeleteFunc(old, func(k string) bool { return slices.Contains(keys, k) })
+			tasks, eps := splitEPs(keys)
+			err = a.changePlan(jc, week, func(p *jira.WeekPlan) {
+				p.Tasks = slices.DeleteFunc(p.Tasks, func(k string) bool { return slices.Contains(tasks, k) })
+				p.EPs = slices.DeleteFunc(p.EPs, func(n int) bool { return slices.Contains(eps, n) })
 			})
 		case "order":
-			err = a.changePlan(jc, week, func(old []string) []string { return reorder(old, keys) })
+			err = a.changePlan(jc, week, func(p *jira.WeekPlan) { p.Tasks = reorder(p.Tasks, keys) })
 		default:
 			err = errors.New("nothing to change")
 		}
@@ -437,20 +609,31 @@ func (a *app) addToWeek(jc config.Jira, week time.Time, keys []string) error {
 	if err != nil {
 		return err
 	}
-	found, err := a.issuesFor(jc, keys, mine)
+	tasks, eps := splitEPs(keys)
+	if len(eps) > 0 {
+		open := a.openEPs(jc, mine)
+		for _, n := range eps {
+			if open[n] == "" {
+				return fmt.Errorf("%s isn't an open EP in Jira", epKey(n))
+			}
+		}
+	}
+	found, err := a.issuesFor(jc, tasks, mine)
 	if err != nil {
 		return err
 	}
-	for _, k := range keys {
+	for _, k := range tasks {
 		if is, ok := found[k]; !ok || is.IsEpic || is.ProjectKey == jira.ProtectedProject {
 			return fmt.Errorf("%s isn't a task in Jira you can plan", k)
 		}
 	}
-	return a.changePlan(jc, week, func(old []string) []string { return append(old, keys...) })
+	return a.changePlan(jc, week, func(p *jira.WeekPlan) {
+		p.Tasks, p.EPs = append(p.Tasks, tasks...), append(p.EPs, eps...)
+	})
 }
 
-// handleWeekFind answers with the open tasks, anyone's, that match what's
-// typed in the search box of My week.
+// handleWeekFind answers with the EPs and open tasks, anyone's, that match
+// what's typed in the search box of My week.
 func (a *app) handleWeekFind(w http.ResponseWriter, r *http.Request) {
 	jc, err := config.LoadJira()
 	if err != nil || !jc.Complete() {
@@ -467,22 +650,41 @@ func (a *app) handleWeekFind(w http.ResponseWriter, r *http.Request) {
 		writeWork(w, workReply{Error: err.Error()})
 		return
 	}
-	keys, err := a.myPlan(jc, parseWeek(r.URL.Query().Get("week"), a.now()))
+	plan, err := a.myPlan(jc, parseWeek(r.URL.Query().Get("week"), a.now()))
 	if err != nil {
 		writeWork(w, workReply{Error: err.Error()})
 		return
 	}
 	words := strings.Fields(strings.ToLower(r.URL.Query().Get("q")))
+	matches := func(text string) bool {
+		text = strings.ToLower(text)
+		return len(words) > 0 && !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) })
+	}
+	var eps []today.WorkEP
+	roadmap := a.cachedRoadmap(jc, false)
+	hasMine := map[int]bool{}
+	for _, is := range mine {
+		hasMine[today.EPNumber(is.ParentSummary)] = true
+	}
+	for n, title := range a.openEPs(jc, mine) {
+		if !slices.Contains(plan.EPs, n) && matches(epKey(n)+" "+title) {
+			eps = append(eps, today.WorkEP{N: n, Title: title, Roadmap: roadmap[n]})
+		}
+	}
+	today.RankEPs(eps, nil, hasMine)
+	var reply workReply
+	for _, e := range eps[:min(len(eps), findEPMax)] {
+		reply.EPs = append(reply.EPs, workEP(e))
+	}
 	var found []jira.Issue
 	for _, is := range slices.Concat(mine, team) {
-		text := strings.ToLower(is.Key + " " + is.Summary + " " + is.ParentSummary)
-		if len(words) > 0 && !slices.Contains(keys, is.Key) &&
-			!slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) }) {
+		if !slices.Contains(plan.Tasks, is.Key) && matches(is.Key+" "+is.Summary+" "+is.ParentSummary) {
 			found = append(found, is)
 		}
 	}
 	tasks := workTasks(today.RankWork(found, keysOf(mine), a.recentlyTracked()))
-	writeWork(w, workReply{Tasks: tasks[:min(len(tasks), findMax)]})
+	reply.Tasks = tasks[:min(len(tasks), findMax)]
+	writeWork(w, reply)
 }
 
 // --- Team: Week plan ------------------------------------------------------------
@@ -503,6 +705,7 @@ type personPlan struct {
 	Name     string
 	Me       bool
 	Tasks    []weekTask
+	EPs      []weekEP
 	Done     int
 	LastAll  int // tasks in the week before's plan
 	LastDone int
@@ -529,7 +732,7 @@ func (a *app) handleTeamPlan(w http.ResponseWriter, r *http.Request) {
 		page.JiraError = err.Error()
 	}
 	for _, p := range page.People {
-		if len(p.Tasks) > 0 {
+		if len(p.Tasks)+len(p.EPs) > 0 {
 			page.Planned++
 		}
 	}
@@ -553,9 +756,13 @@ func (a *app) teamPlans(jc config.Jira, week time.Time, fresh bool) ([]personPla
 	}
 	people := []jira.WeekPlan{me}
 	var keys []string
+	var eps []int
+	for _, p := range plans {
+		eps = append(eps, p.EPs...)
+	}
 	for _, p := range slices.Concat(plans, before) {
 		keys = append(keys, p.Tasks...)
-		if len(p.Tasks) > 0 && !slices.ContainsFunc(people, func(o jira.WeekPlan) bool { return o.AccountID == p.AccountID }) {
+		if len(p.Tasks)+len(p.EPs) > 0 && !slices.ContainsFunc(people, func(o jira.WeekPlan) bool { return o.AccountID == p.AccountID }) {
 			people = append(people, p)
 		}
 	}
@@ -566,11 +773,16 @@ func (a *app) teamPlans(jc config.Jira, week time.Time, fresh bool) ([]personPla
 	if err != nil {
 		return nil, err
 	}
+	names := a.epNames(jc, unique(eps), nil)
 	var out []personPlan
 	for i, p := range people {
 		pp := personPlan{Name: p.Name, Me: i == 0}
-		pp.Tasks, pp.Done = weekTasks(planOf(plans, p.AccountID), issues)
-		last, done := weekTasks(planOf(before, p.AccountID), issues)
+		plan := planOf(plans, p.AccountID)
+		pp.Tasks, pp.Done = weekTasks(plan.Tasks, issues)
+		for _, n := range plan.EPs {
+			pp.EPs = append(pp.EPs, weekEP{N: n, Key: epKey(n), Title: names[n]})
+		}
+		last, done := weekTasks(planOf(before, p.AccountID).Tasks, issues)
 		pp.LastAll, pp.LastDone = len(last), done
 		out = append(out, pp)
 	}

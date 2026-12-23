@@ -39,7 +39,7 @@ func TestWeekPlans(t *testing.T) {
 	week := time.Date(2026, 12, 21, 0, 0, 0, 0, time.Local)
 
 	for _, p := range []WeekPlan{
-		{AccountID: "70121:sam", Name: "Sam", Tasks: []string{"PMP-2", "ENG-1"}},
+		{AccountID: "70121:sam", Name: "Sam", Tasks: []string{"PMP-2", "ENG-1"}, EPs: []int{82}},
 		{AccountID: "70121:alex", Name: "alex"},
 	} {
 		if err := c.SaveWeekPlan(week, p); err != nil {
@@ -58,6 +58,13 @@ func TestWeekPlans(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].Name != "alex" || got[1].AccountID != "70121:sam" || strings.Join(got[1].Tasks, ",") != "PMP-2,ENG-1" {
 		t.Errorf("plans = %+v", got)
+	}
+	if len(got[0].EPs) != 0 || len(got[1].EPs) != 1 || got[1].EPs[0] != 82 {
+		t.Errorf("EPs = %v, %v", got[0].EPs, got[1].EPs)
+	}
+	// Versions from before EPs could be planned read the tasks alone.
+	if p := props["clockwork.week.2026-12-21.70121-sam"]; !strings.Contains(p, `"tasks":["PMP-2","ENG-1"]`) {
+		t.Errorf("stored %s", p)
 	}
 	if err := c.SaveWeekPlan(week, WeekPlan{Name: "Nobody"}); err == nil {
 		t.Error("a plan without an account must not be saved")

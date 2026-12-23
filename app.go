@@ -152,6 +152,7 @@ func newApp(port int, storePath string) (*app, error) {
 		"daysago":      daysAgo,
 		"daylabel":     dayLabel,
 		"add":          func(a, b int) int { return a + b },
+		"args":         func(v ...any) []any { return v }, // several values for a template
 		"clock":        func(t time.Time) string { return a.clockText(t) },
 		"clockvalue":   func(s string) string { return a.clockValue(s) },
 		"hourtext":     func(h int) string { return a.hourText(h) },
@@ -296,6 +297,7 @@ type todayPage struct {
 	Version string
 	List    today.List
 	Side    today.Side
+	Week    today.Week // what's planned for this week
 	Running *runningView
 	Away    []awayView
 	// StartAfter is the entry that the next timer should carry on from,
@@ -343,6 +345,13 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		page.JiraError = err.Error()
 	}
+	// The plan is read while the time is, so the page waits for one of them.
+	weekRead := make(chan today.Week, 1)
+	if err == nil {
+		go func() { weekRead <- a.weekForToday(jc, issues) }()
+	} else {
+		weekRead <- today.Week{}
+	}
 	from := startOfDay(now).AddDate(0, 0, 1-today.ListDays)
 	a.syncEntries(jc, from, startOfDay(now).AddDate(0, 0, 1))
 	go a.sendWorklogs(jc) // retry anything that couldn't be sent earlier
@@ -374,7 +383,8 @@ func (a *app) handleToday(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 
 	page.List = today.BuildList(entries, issues, now)
-	page.Side = today.BuildSide(issues, a.recentlyTracked(), page.List.RunningKey)
+	page.Week = <-weekRead
+	page.Side = today.BuildSide(issues, a.recentlyTracked(), page.List.RunningKey, page.Week)
 	page.Update = a.availableUpdate()
 	a.render(w, "today.html", page)
 }
@@ -621,7 +631,7 @@ func (a *app) handleNew(w http.ResponseWriter, r *http.Request) {
 	a.cachedIssues(jc, true)
 	if day := r.FormValue("plan"); day != "" {
 		week := parseWeek(day, a.now())
-		if err := a.changePlan(jc, week, func(keys []string) []string { return append(keys, key) }); err != nil {
+		if err := a.changePlan(jc, week, func(p *jira.WeekPlan) { p.Tasks = append(p.Tasks, key) }); err != nil {
 			a.setFlash("error", "Created "+key+", but couldn't add it to your week: "+err.Error())
 			return
 		}
