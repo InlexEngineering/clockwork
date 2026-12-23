@@ -100,12 +100,24 @@ func (n adfNode) write(b *strings.Builder) {
 		return
 	case "listItem":
 		b.WriteString("\n• ")
+	case "taskItem":
+		var a struct {
+			State string `json:"state"`
+		}
+		_ = json.Unmarshal(n.Attrs, &a)
+		if a.State == "DONE" {
+			b.WriteString("\n☑ ")
+		} else {
+			b.WriteString("\n☐ ")
+		}
+	case "media", "mediaInline":
+		b.WriteString("[image or file]")
 	}
 	for _, c := range n.Content {
 		c.write(b)
 	}
 	switch n.Type {
-	case "paragraph", "heading", "codeBlock", "blockquote", "tableRow", "rule":
+	case "paragraph", "heading", "codeBlock", "blockquote", "tableRow", "rule", "taskList", "mediaSingle":
 		b.WriteString("\n")
 	case "tableCell", "tableHeader":
 		b.WriteString("  ")

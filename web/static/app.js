@@ -1964,3 +1964,127 @@ document.querySelectorAll("form[data-autosubmit]").forEach(function (f) {
 document.querySelectorAll("form[data-confirm]").forEach(function (f) {
   f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
 });
+
+// The task popup: click a task's title to change its status, assignee,
+// priority or description, or to comment on it. The server sends the form with what Jira has now.
+(function () {
+  var dialog = null, opener = null, asked = 0, before = "", stale = false;
+
+  function form() { return dialog.querySelector("form"); }
+  function values() {
+    var f = form();
+    return f ? new URLSearchParams(new FormData(f)).toString() : "";
+  }
+  function message(text) {
+    dialog.textContent = "";
+    var p = document.createElement("p"), b = document.createElement("button");
+    p.className = "hint";
+    p.textContent = text;
+    b.type = "button";
+    b.className = "link";
+    b.textContent = "Close";
+    b.setAttribute("data-close", "");
+    dialog.appendChild(p);
+    dialog.appendChild(b);
+    before = "";
+  }
+  function saving() { var f = form(); return !!f && f.hasAttribute("data-saving"); }
+  function close() {
+    if (saving() || (values() !== before && !confirm("Close without saving your changes?"))) return;
+    dialog.close();
+  }
+  function toast(text) {
+    var old = document.querySelector(".toast");
+    if (old) old.remove();
+    var t = document.createElement("div");
+    t.className = "toast";
+    t.setAttribute("role", "status");
+    t.textContent = text;
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 5000);
+  }
+
+  function make() {
+    dialog = document.createElement("dialog");
+    dialog.className = "caldialog taskdialog";
+    dialog.id = "taskdialog";
+    dialog.setAttribute("aria-label", "Task details");
+    document.body.appendChild(dialog);
+    dialog.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    dialog.addEventListener("close", function () {
+      asked++;
+      dialog.textContent = "";
+      if (stale) { location.reload(); return; } // the lists have changed
+      if (opener) opener.focus();
+    });
+    dialog.addEventListener("click", function (e) {
+      if (e.target.closest("[data-close]")) close();
+    });
+    // What is typed here is saved from here, so the page doesn't count it as
+    // edits of its own.
+    dialog.addEventListener("input", function (e) { e.stopPropagation(); });
+    dialog.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && form()) { e.preventDefault(); form().requestSubmit(); }
+    });
+    dialog.addEventListener("submit", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!saving()) save(form());
+    });
+  }
+
+  function save(f) {
+    var button = f.querySelector("button.start"), problem = f.querySelector("[data-problem]");
+    var body = new URLSearchParams(new FormData(f));
+    f.setAttribute("data-saving", "");
+    button.disabled = true;
+    button.textContent = "Saving…";
+    problem.textContent = "";
+    fetch("/task/" + encodeURIComponent(f.dataset.key), { method: "POST", body: body }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).catch(function () {
+      return { error: "Couldn't save. Is Clockwork still running?" };
+    }).then(function (d) {
+      f.removeAttribute("data-saving");
+      stale = stale || !!d.reload;
+      if (!d.error) {
+        dialog.close();
+        if (!stale) toast(d.text);
+        return;
+      }
+      button.disabled = false;
+      button.textContent = "Save";
+      problem.textContent = d.error;
+      // What is saved already isn't sent again.
+      (d.saved || []).forEach(function (n) { if (f.elements[n]) f.elements[n].disabled = true; });
+    });
+  }
+
+  function open(key) {
+    if (!dialog) make();
+    var mine = ++asked;
+    message("Reading " + key + " from Jira…");
+    dialog.showModal();
+    fetch("/task/" + encodeURIComponent(key), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.text();
+    }).then(function (html) {
+      if (mine !== asked) return; // closed since
+      dialog.innerHTML = html;
+      dialog.scrollTop = 0;
+      before = values();
+      var first = dialog.querySelector("select, textarea, [data-close]");
+      if (first) first.focus();
+    }).catch(function () {
+      if (mine === asked) message("Couldn't open " + key + ". Is Clockwork still running?");
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-task]");
+    if (!b) return;
+    opener = b;
+    open(b.dataset.task);
+  });
+})();

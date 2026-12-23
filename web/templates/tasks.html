@@ -6,7 +6,7 @@
 
   <div class="toolbar">
     {{template "taskstabs" .}}
-    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP), or by Jira space or roadmap column if you choose that under Filter. They're yours, unless you pick someone else there. ▶ begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
+    {{template "help" "Tasks lists open Jira tasks, grouped by Engineering Project (EP), or by Jira space or roadmap column if you choose that under Filter. They're yours, unless you pick someone else there. Click a task's title to change its status, assignee, priority or description, or to comment on it. ▶ begins a timer on the task and moves it to In Progress. Starting another task, or Stop, ends it and logs the time on the task in Jira as a worklog. Times are what you've tracked today on each task."}}
     <div class="tools" id="tools" hidden>
       <input type="search" id="search" placeholder="Search tasks" aria-label="Search tasks">
       {{if .Statuses}}
@@ -78,7 +78,7 @@
       {{range .Tasks}}
       <li class="{{if .Running}}is-running{{end}}" data-status="{{slug .Status}}" data-text="{{lower .Key}} {{lower .Summary}}">
         <a class="key" href="{{call $jira .Key}}" target="_blank" rel="noopener">{{.Key}}</a>
-        <span class="title" title="{{.Summary}}">{{.Summary}}</span>
+        <button type="button" class="title tasklink" data-task="{{.Key}}" title="{{.Summary}}">{{.Summary}}</button>
         {{if eq $who "all"}}<span class="who" title="{{.Assignee}}">{{if .Assignee}}{{.Assignee}}{{else if not .Standing}}Unassigned{{end}}</span>{{end}}
         {{if .Standing}}<span class="status s-standing" title="A standing task the whole team logs time on">Team</span>{{else}}<span class="status s-{{slug .Status}}">{{.Status}}</span>{{end}}
         <span class="ttime">{{dur .Today}}</span>

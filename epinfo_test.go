@@ -113,7 +113,7 @@ func TestTasksGroupedByJiraSpace(t *testing.T) {
 	inOrder(t, rec.Body.String(), "data-by-space",
 		`id="ep-82-in-pmp"`, `data-space-name="Pumps &amp; valves"`, "Import models",
 		`id="ep-82-in-eng"`, `data-space-name="Workshop"`, "Fit pump")
-	if n := strings.Count(rec.Body.String(), "Import models</span>"); n != 1 {
+	if n := strings.Count(rec.Body.String(), `aria-label="Start PMP-2"`); n != 1 {
 		t.Errorf("a task should be listed once, got %d", n)
 	}
 }

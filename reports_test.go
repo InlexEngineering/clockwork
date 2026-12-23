@@ -73,6 +73,17 @@ func TestReportsPage(t *testing.T) {
 		t.Errorf("csv = %q", csv)
 	}
 
+	contains("/team/reports", `value="1" checked`)
+	post(t, h, "/team/reports/toggl/show", url.Values{}, here) // an unticked box sends nothing
+	if body := contains("/team/reports", ">5 h", "which is hidden here", "Include Toggl time"); strings.Contains(body, `value="1" checked`) {
+		t.Error("the Toggl box should be unticked")
+	}
+	if csv := get(t, h, "/team/reports.csv").Body.String(); strings.Contains(csv, "Tracked in Toggl") || !strings.Contains(csv, "Sam Example") {
+		t.Errorf("csv without Toggl = %q", csv)
+	}
+	post(t, h, "/team/reports/toggl/show", url.Values{"show": {"1"}}, here)
+	contains("/team/reports", ">9 h", "includes Toggl time")
+
 	post(t, h, "/team/reports/toggl/remove", url.Values{"year": {"2026"}}, here)
 	if len(fj.history) != 0 {
 		t.Errorf("history left: %+v", fj.history)
