@@ -21,6 +21,7 @@ func subtaskJira(t *testing.T) *Client {
 		var req struct{ JQL string }
 		json.NewDecoder(r.Body).Decode(&req)
 		task := `{"key":"ENG-2","fields":{"summary":"Design work","project":{"key":"ENG"},"issuetype":{"name":"Task","hierarchyLevel":0},
+			"subtasks":[{"key":"ENG-3","fields":{"status":{"statusCategory":{"key":"new"}}}},{"key":"ENG-4","fields":{"status":{"statusCategory":{"key":"done"}}}}],
 			"parent":{"key":"ENG-1","fields":{"summary":"EP-82 Pump upgrade","issuetype":{"hierarchyLevel":1}}}}}`
 		sub := `{"key":"ENG-3","fields":{"summary":"Draw it","project":{"key":"ENG"},"issuetype":{"name":"Sub-task","subtask":true,"hierarchyLevel":-1},
 			"parent":{"key":"ENG-2","fields":{"summary":"Design work","issuetype":{"hierarchyLevel":0}}},
@@ -41,7 +42,7 @@ func subtaskJira(t *testing.T) *Client {
 func TestSubtasksAreNotListed(t *testing.T) {
 	c := subtaskJira(t)
 	for name, list := range map[string]func() ([]Issue, error){"mine": c.MyOpenWork, "team": c.TeamOpenWork} {
-		if is, err := list(); err != nil || len(is) != 1 || is[0].Key != "ENG-2" {
+		if is, err := list(); err != nil || len(is) != 1 || is[0].Key != "ENG-2" || is[0].Subtasks != 2 || is[0].SubtasksDone != 1 {
 			t.Errorf("%s = %+v, %v", name, is, err)
 		}
 	}

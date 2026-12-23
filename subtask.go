@@ -3,9 +3,11 @@ package main
 import (
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/InlexEngineering/clockwork/internal/config"
+	"github.com/InlexEngineering/clockwork/internal/jira"
 )
 
 // A task's subtasks are its checklist, in the task popup. A change to one is
@@ -46,7 +48,23 @@ func (a *app) changeSubtasks(w http.ResponseWriter, r *http.Request, what string
 		http.Error(w, "Couldn't read the task from Jira", http.StatusBadGateway)
 		return
 	}
+	a.countSubtasks(task)
 	w.Header().Set("Cache-Control", "no-store")
 	// The popup only sends changes where the space has subtasks.
 	a.render(w, "subtasks", taskView{Task: task, LinkTo: api.URL, CanAddSubtask: !task.Standing && !task.IsSubtask, SubtaskError: problem})
+}
+
+// countSubtasks corrects a task's count in the lists kept from Jira, whose
+// search takes a moment to notice a change.
+func (a *app) countSubtasks(task jira.Task) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, list := range []*[]jira.Issue{&a.issues, &a.teamOpen} {
+		i := slices.IndexFunc(*list, func(is jira.Issue) bool { return is.Key == task.Key })
+		if i < 0 {
+			continue
+		}
+		*list = slices.Clone(*list) // a page may be reading the old one
+		(*list)[i].Subtasks, (*list)[i].SubtasksDone = len(task.Subtasks), task.SubtasksDone()
+	}
 }

@@ -76,7 +76,7 @@
 
 {{/* A task's checklist. It's sent again by itself after each change to it. */}}
 {{define "subtasks"}}
-<section class="subtasks" data-subtasks="{{.Key}}" aria-label="Subtasks"{{if not (or .Subtasks .CanAddSubtask)}} hidden{{end}}>
+<section class="subtasks" data-subtasks="{{.Key}}" data-done="{{.SubtasksDone}}" data-total="{{len .Subtasks}}" aria-label="Subtasks"{{if not (or .Subtasks .CanAddSubtask)}} hidden{{end}}>
   <h3>Subtasks{{if .Subtasks}} <span class="muted">{{.SubtasksDone}} of {{len .Subtasks}} done</span>{{end}}</h3>
   {{if .Subtasks}}
   <ul>
@@ -97,3 +97,7 @@
   <p class="bad" role="alert" data-subproblem>{{.SubtaskError}}</p>
 </section>
 {{end}}
+
+{{/* How far a task's checklist has got, beside its title in the lists. The
+     popup keeps it up to date, so it's there but hidden without subtasks. */}}
+{{define "subcount"}}<button type="button" class="subcount" data-task="{{.Key}}" data-subcount title="{{.SubtasksDone}} of {{.Subtasks}} subtasks done"{{if not .Subtasks}} hidden{{end}}><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 4 6l2.5-3M2.5 11 4 12.5l2.5-3M9 4.5h5M9 11h5"></path></svg><span class="n">{{.SubtasksDone}}/{{.Subtasks}}</span></button>{{end}}

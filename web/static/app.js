@@ -2029,10 +2029,16 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
       return r.text();
     }).then(function (html) {
       if (mine !== asked) return; // closed since
-      var typed = newSubtask();
+      var typed = newSubtask(), key = list.dataset.subtasks;
       list.insertAdjacentHTML("afterend", html);
       var fresh = list.nextElementSibling;
       list.remove();
+      var done = fresh.dataset.done, total = fresh.dataset.total;
+      document.querySelectorAll('[data-subcount][data-task="' + CSS.escape(key) + '"]').forEach(function (c) {
+        c.hidden = total === "0";
+        c.title = done + " of " + total + " subtasks done";
+        c.querySelector(".n").textContent = done + "/" + total;
+      });
       var box = fresh.querySelector("[data-addsub] input");
       // Keep what was typed, unless it's the subtask that was just added.
       if (box && (!adding || typed !== fields.summary || fresh.querySelector("[data-subproblem]").textContent)) box.value = typed;

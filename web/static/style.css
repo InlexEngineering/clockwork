@@ -766,6 +766,13 @@ textarea:disabled { opacity: .6; }
 .subtasks h3 { margin: 0 0 4px; font-size: 13px; }
 .subtasks ul { list-style: none; margin: 0; padding: 0; }
 .subtasks li { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 5px 0; }
+/* and how far it has got, beside the task's title in a list */
+.tcell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tcell .title { width: auto; }
+.subcount { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 1px 7px; border-color: var(--line); border-radius: 99px; background: none; color: var(--muted); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.subcount[hidden] { display: none; }
+.subcount:hover, .subcount:focus-visible { border-color: var(--accent); color: var(--accent); }
+.subcount path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .addsub { display: flex; gap: 8px; margin-top: 6px; }
 .addsub input { flex: 1; min-width: 0; font-size: 14px; }
 .subtasks > .bad { margin: 6px 0 0; }

@@ -41,7 +41,11 @@ type Issue struct {
 	IsEpic         bool
 	// IsSubtask marks a step of another task. Subtasks are that task's
 	// checklist: they aren't listed, planned or timed themselves.
-	IsSubtask     bool
+	IsSubtask bool
+	// Subtasks is how many steps are in its checklist, and SubtasksDone how
+	// many of those are done.
+	Subtasks      int
+	SubtasksDone  int
 	ProjectKey    string
 	ProjectName   string
 	ParentKey     string
@@ -122,6 +126,7 @@ type rawIssue struct {
 				} `json:"issuetype"`
 			} `json:"fields"`
 		} `json:"parent"`
+		Subtasks   []rawIssue `json:"subtasks"`
 		IssueLinks []struct {
 			Inward  *struct{ Key string } `json:"inwardIssue"`
 			Outward *struct{ Key string } `json:"outwardIssue"`
@@ -152,6 +157,12 @@ func (r rawIssue) issue() Issue {
 	if t, err := time.Parse("2006-01-02T15:04:05.000-0700", f.Created); err == nil {
 		is.Created = t
 	}
+	is.Subtasks = len(f.Subtasks)
+	for _, s := range f.Subtasks {
+		if s.Fields.Status.StatusCategory.Key == "done" {
+			is.SubtasksDone++
+		}
+	}
 	if f.Parent != nil {
 		is.ParentKey = f.Parent.Key
 		is.ParentSummary = f.Parent.Fields.Summary
@@ -162,7 +173,7 @@ func (r rawIssue) issue() Issue {
 
 // Search runs a JQL query and returns every matching issue (up to max).
 func (c *Client) Search(jql string, max int) ([]Issue, error) {
-	raw, err := c.search(jql, max, "summary", "status", "issuetype", "project", "parent", "updated", "created", "assignee")
+	raw, err := c.search(jql, max, "summary", "status", "issuetype", "project", "parent", "updated", "created", "assignee", "subtasks")
 	if err != nil {
 		return nil, err
 	}

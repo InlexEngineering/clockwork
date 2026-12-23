@@ -82,3 +82,18 @@ func TestTickSubtask(t *testing.T) {
 	fj.subtaskErr = errors.New("no")
 	inOrder(t, tick("true"), "0 of 1 done", "Couldn&#39;t change PMP-3: no")
 }
+
+func TestListsShowSubtaskCount(t *testing.T) {
+	a, fj, _ := testApp(t)
+	h := a.routes()
+	fj.issues[1].Subtasks, fj.issues[1].SubtasksDone = 2, 1
+	page := func() string { return get(t, h, "/tasks").Body.String() }
+	inOrder(t, page(), "Import models", "1 of 2 subtasks done", `<span class="n">1/2</span>`)
+	if strings.Count(page(), "data-subcount") != 2 || !strings.Contains(page(), `0 of 0 subtasks done" hidden`) {
+		t.Error("a task without subtasks should keep its count hidden")
+	}
+	// The list is right at once after a change, before Jira is read again.
+	fj.task = jira.Task{Key: "PMP-2", Subtasks: []jira.Subtask{{Key: "PMP-3"}, {Key: "PMP-4", Done: true}}}
+	post(t, h, "/task/PMP-2/subtasks/PMP-3", url.Values{"done": {"true"}}, here)
+	inOrder(t, page(), "Import models", `<span class="n">2/2</span>`)
+}
