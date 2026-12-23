@@ -69,7 +69,7 @@ footer { max-width: 980px; margin: 0 auto; padding: 0 24px 32px; color: var(--mu
 .gtime { color: var(--muted); font-size: 13px; }
 .warn { color: var(--warn); font-size: 12px; }
 .tasks { list-style: none; margin: 0; padding: 0; }
-.tasks li { display: grid; grid-template-columns: 90px 1fr auto 60px 84px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); }
+.tasks li { display: grid; grid-template-columns: 90px 1fr auto 60px 56px; gap: 12px; align-items: center; padding: 8px 16px; border-top: 1px solid var(--line); }
 .tasks li:first-child { border-top: 0; }
 .tasks li.is-running { background: var(--run-bg); }
 .key { font: 13px ui-monospace, Consolas, monospace; text-decoration: none; }
@@ -108,7 +108,7 @@ select { max-width: 260px; }
 .hint { color: var(--muted); font-size: 13px; }
 .steps { padding-left: 20px; }
 @media (max-width: 700px) {
-  .tasks li { grid-template-columns: 80px 1fr 74px; }
+  .tasks li { grid-template-columns: 80px 1fr 56px; }
   .tasks li .status, .tasks li .ttime { display: none; }
 }
 .chip { font-size: 13px; padding: 3px 12px; border-radius: 99px; background: none; border: 1px solid var(--line); color: var(--muted); }
@@ -268,7 +268,7 @@ h1 .help { margin-left: 8px; }
 .epepics .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .epepics .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 .epopen { display: inline-block; margin-top: 2px; }
-.rmbody .group .roadmap { display: none; }
+.rmcol:not(.space) .group .roadmap { display: none; }
 
 /* Team */
 .muted { color: var(--muted); font-weight: 400; }
@@ -544,11 +544,14 @@ input.tick, input.tickgroup, #tickall { width: 17px; height: 17px; }
 .activefilters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .pill { padding: 2px 10px; border: 1px solid var(--accent); border-radius: 99px; background: var(--info-bg); color: var(--text); font-size: 13px; text-align: left; text-decoration: none; }
 .pill:hover { border-color: var(--text); }
-.tasks.with-who li { grid-template-columns: 90px minmax(0, 1fr) 110px auto 60px 84px; }
+.tasks.with-who li { grid-template-columns: 90px minmax(0, 1fr) 110px auto 60px 56px; }
+/* Tall enough to give each task some room, whatever is in the row. */
+#groups .tasks li { min-height: 51px; }
+.tasks form { text-align: center; }
 .tasks .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
 /* In a small window the Gone quiet tab's count says it already. */
 @media (max-width: 900px) { .toolbar ~ .quietnote { display: none; } }
-@media (max-width: 700px) { .tasks.with-who li { grid-template-columns: 80px minmax(0, 1fr) 80px 74px; } }
+@media (max-width: 700px) { .tasks.with-who li { grid-template-columns: 80px minmax(0, 1fr) 80px 56px; } }
 
 /* My week, and everyone's week plans under Team */
 .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

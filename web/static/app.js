@@ -723,7 +723,7 @@ var ClockworkPick = (function () {
 })();
 
 // Tasks page: status and roadmap filters, search, grouping by roadmap
-// column, and the expand / collapse icons. Choices are remembered in this browser.
+// column or Jira space, and the expand / collapse icons. Choices are remembered in this browser.
 (function () {
   var bar = document.getElementById("filters");
   var box = document.getElementById("groups");
@@ -773,6 +773,13 @@ var ClockworkPick = (function () {
   var groups = Array.prototype.slice.call(box.querySelectorAll(":scope > section.group"));
   var groupBy = "ep";
   try { groupBy = localStorage.getItem(GKEY) === "roadmap" && rbar ? "roadmap" : "ep"; } catch (e) {}
+  // An EP can have tasks in several Jira spaces, so the server divides the
+  // list for that grouping. A cookie asks it to, renewed on each visit.
+  var bySpace = box.hasAttribute("data-by-space");
+  if (bySpace) { groupBy = "space"; askBySpace(true); }
+  function askBySpace(on) {
+    document.cookie = "clockwork_group=space; path=/tasks; samesite=lax; max-age=" + (on ? 31536000 : 0);
+  }
 
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
@@ -821,7 +828,7 @@ var ClockworkPick = (function () {
       var visible = 0;
       var roadOff = rbar && !roads.has(g.dataset.roadmap) && !g.querySelector("li.is-running");
       if (roadOff) { g.hidden = true; g.dataset.visible = 0; return; }
-      var inTitle = q && g.querySelector("h2").textContent.toLowerCase().indexOf(q) !== -1;
+      var inTitle = q && (g.querySelector("h2").textContent + " " + (g.dataset.spaceName || "")).toLowerCase().indexOf(q) !== -1;
       g.querySelectorAll("li[data-status]").forEach(function (li) {
         var show = (li.classList.contains("is-running") || statuses.has(li.dataset.status)) &&
           (!q || inTitle || li.dataset.text.indexOf(q) !== -1);
@@ -845,7 +852,7 @@ var ClockworkPick = (function () {
   }
 
   // Expand and collapse work a level at a time when there are roadmap
-  // columns: collapse folds the EPs, then the columns; expand opens the
+  // columns or Jira spaces: collapse folds the EPs, then the columns; expand opens the
   // columns, then the EPs. The icons say what a click will do.
   var collapse = document.querySelector('#folds [data-fold="collapse"]'), expand = document.querySelector('#folds [data-fold="expand"]');
   var COLLAPSE = collapse.querySelector("path").getAttribute("d"), EXPAND = expand.querySelector("path").getAttribute("d");
@@ -862,8 +869,9 @@ var ClockworkPick = (function () {
   function drawFolds() {
     var off = document.body.classList.contains("searching");
     var cols = columns().filter(shown), eps = groups.filter(shown);
-    say(collapse, off ? "" : eps.some(unfolded) ? "Collapse all EPs" : cols.some(unfolded) ? "Collapse all roadmap columns" : "");
-    say(expand, off ? "" : cols.some(folded) ? "Expand all roadmap columns" : eps.some(folded) ? "Expand all EPs" : "");
+    var many = groupBy === "space" ? "Jira spaces" : "roadmap columns";
+    say(collapse, off ? "" : eps.some(unfolded) ? "Collapse all EPs" : cols.some(unfolded) ? "Collapse all " + many : "");
+    say(expand, off ? "" : cols.some(folded) ? "Expand all " + many : eps.some(folded) ? "Expand all EPs" : "");
     cols.forEach(function (c) {
       var b = c.querySelector(".epfold"), close = closing(c), name = c.querySelector("h2").textContent;
       say(b, off ? "" : (close ? "Collapse" : "Expand") + " the EPs in " + name);
@@ -879,21 +887,22 @@ var ClockworkPick = (function () {
     ClockworkFold.setAll(columns().filter(shown).some(folded) ? columns() : groups, false);
   });
 
-  // Grouping by roadmap column wraps the EP boxes in a foldable section per
-  // column, in the roadmap's order. Grouping by EP puts them back.
+  // Grouping by roadmap column or Jira space wraps the EP boxes in a foldable
+  // section for each, in the roadmap's order or the order the server gave the
+  // spaces. Grouping by EP puts them back.
   function regroup() {
     box.querySelectorAll("section.rmcol").forEach(function (c) { c.remove(); });
-    if (groupBy !== "roadmap") {
+    if (groupBy === "ep") {
       groups.forEach(function (g) { box.appendChild(g); });
     } else {
       var cols = {};
       var order = [];
-      rchips.forEach(function (c) { order.push({ slug: c.dataset.roadmap, label: c.dataset.label }); });
+      if (!bySpace) rchips.forEach(function (c) { order.push({ slug: c.dataset.roadmap, label: c.dataset.label }); });
       function col(slug, label) {
         if (cols[slug]) return cols[slug];
         var sec = document.createElement("section");
-        sec.className = "rmcol collapsible";
-        sec.id = "rm-" + slug;
+        sec.className = "rmcol collapsible" + (bySpace ? " space" : "");
+        sec.id = (bySpace ? "space-" : "rm-") + slug;
         var head = document.createElement("header");
         // The arrow folds the column; the icon beside it folds its EPs.
         function foldButton(cls) {
@@ -914,10 +923,14 @@ var ClockworkPick = (function () {
         eps.className = "iconbtn epfold";
         eps.appendChild(document.querySelector("#folds svg").cloneNode(true));
         var h = document.createElement("h2");
-        var badge = document.createElement("span");
-        badge.className = "roadmap r-" + slug;
-        badge.textContent = label;
-        h.appendChild(badge);
+        if (bySpace) {
+          h.textContent = label;
+        } else {
+          var badge = document.createElement("span");
+          badge.className = "roadmap r-" + slug;
+          badge.textContent = label;
+          h.appendChild(badge);
+        }
         var count = document.createElement("span");
         count.className = "rmcount";
         fold.appendChild(h);
@@ -934,7 +947,8 @@ var ClockworkPick = (function () {
       }
       order.forEach(function (o) { box.appendChild(col(o.slug, o.label)); });
       groups.forEach(function (g) {
-        var c = cols[g.dataset.roadmap] || col(g.dataset.roadmap || "other", "Other");
+        var c = bySpace ? col(g.dataset.space, g.dataset.spaceName) :
+          cols[g.dataset.roadmap] || col(g.dataset.roadmap || "other", "Other");
         if (!c.parentNode) box.appendChild(c);
         c.querySelector(".rmbody").appendChild(g);
       });
@@ -970,13 +984,20 @@ var ClockworkPick = (function () {
   if (viewbar) {
     viewbar.querySelectorAll("[data-groupby]").forEach(function (b) {
       b.addEventListener("click", function () {
-        groupBy = b.dataset.groupby;
-        try { localStorage.setItem(GKEY, groupBy); } catch (e) {}
+        var to = b.dataset.groupby;
+        if (to === groupBy) return;
+        if (to !== "space") try { localStorage.setItem(GKEY, to); } catch (e) {}
+        if (to === "space" || bySpace) {
+          askBySpace(to === "space");
+          location.reload();
+          return;
+        }
+        groupBy = to;
         regroup();
       });
     });
   }
-  // Expand / collapse the EPs inside one roadmap column.
+  // Expand / collapse the EPs inside one roadmap column or Jira space.
   box.addEventListener("click", function (e) {
     var b = e.target.closest(".epfold");
     if (!b) return;
@@ -1583,7 +1604,8 @@ var ClockworkPick = (function () {
   var slots = document.querySelectorAll("#groups [data-epbar]");
   if (!slots.length) return;
   var q = new URLSearchParams();
-  slots.forEach(function (s) { q.append("ep", s.dataset.epbar); });
+  // By Jira space, one EP can have a heading in each.
+  new Set(Array.prototype.map.call(slots, function (s) { return s.dataset.epbar; })).forEach(function (ep) { q.append("ep", ep); });
   fetch("/tasks/progress?" + q, { cache: "no-store" }).then(function (r) {
     if (!r.ok) throw new Error(r.status);
     return r.text();
