@@ -1,0 +1,68 @@
+{{define "timeline.html"}}{{template "head" "Timeline"}}
+{{template "nav" "team"}}
+<main>
+  {{template "teamtabs" "timeline"}}
+  {{$p := .}}{{$jira := .JiraURL}}{{$v := .View}}
+  <div class="wkhead">
+    <a class="calnav" href="{{.Prev}}" title="Earlier" aria-label="Earlier">‹</a>
+    <h1>{{$v.Title}}</h1>
+    <a class="calnav" href="{{.Next}}" title="Later" aria-label="Later">›</a>
+    {{with .Now}}<a class="caltoday" href="{{.}}">Today</a>{{end}}
+    {{template "help" "When each Engineering Project (EP) starts and is due, from the Project start and Project target dates in Jira. The bar runs from the start to the end of the target month or quarter. The thin red line runs from a missed target to today. The next EPs due come first, then the ones past their target. To change a date, open the EP in Jira, then press Refresh here."}}
+    <div class="r repright">
+      <nav class="seg tabs2" aria-label="Months shown">
+        <a href="{{.Length 6}}"{{if eq $v.Months 6}} aria-current="page"{{end}}>6 months</a>
+        <a href="{{.Length 12}}"{{if eq $v.Months 12}} aria-current="page"{{end}}>Year</a>
+        <a href="{{.Length 24}}"{{if eq $v.Months 24}} aria-current="page"{{end}}>2 years</a>
+      </nav>
+      <a class="repbtn" href="{{.Fresh}}" title="Read the EPs from Jira again. They're re-read every 10 minutes anyway.">Refresh</a>
+    </div>
+  </div>
+  {{if .JiraError}}<div class="flash error">Couldn't read the EPs from Jira: {{.JiraError}}</div>{{end}}
+  {{if .Columns}}
+  <div class="tlbar">
+    <div class="chips" role="group" aria-label="Roadmap columns">
+      {{range .Columns}}<a class="chip{{if $p.Shows .Name}} on{{end}}" href="{{$p.Toggle .Name}}"{{if $p.Shows .Name}} aria-current="true"{{end}} title="{{if $p.Shows .Name}}Hide{{else}}Show{{end}} {{.Name}}">{{.Name}} <span class="n">{{len .Rows}}</span></a>{{end}}
+    </div>
+    <div class="legend">
+      <span><svg class="key-sw" viewBox="0 0 10 10" aria-hidden="true"><rect class="plan" width="10" height="10" rx="2"></rect></svg>Start to target</span>
+      <span><svg class="key-sw" viewBox="0 0 10 10" aria-hidden="true"><rect class="over" y="3" width="10" height="4"></rect></svg>Past target</span>
+      <span><svg class="key-sw" viewBox="0 0 10 10" aria-hidden="true"><rect class="open" x=".5" y=".5" width="9" height="9" rx="2"></rect></svg>No target set</span>
+    </div>
+  </div>
+  {{end}}
+
+  {{range .Columns}}{{if $p.Shows .Name}}
+  <section class="group tlgroup">
+    <header>
+      <h2><span class="roadmap r-{{slug .Name}}">{{.Name}}</span></h2>
+      <span class="muted">{{len .Rows}} {{if eq (len .Rows) 1}}EP{{else}}EPs{{end}}{{if .Late}} · <span class="bad">{{.Late}} past target</span>{{end}}</span>
+    </header>
+    <div class="tlrow tlhead" aria-hidden="true">
+      <span></span><span class="tlprog">Tasks done</span><span class="tldue">Target</span>
+      <svg class="tltrack">{{range $v.Ticks}}<text{{if .Year}} class="year"{{end}} x="{{printf "%.2f" .Mid}}%" y="15" text-anchor="middle">{{.Label}}</text>{{end}}</svg>
+    </div>
+    <ul>
+      {{range .Rows}}
+      <li class="tlrow">
+        <span class="tlname"><a class="jlink" href="{{call $jira (printf "EP-%d" .N)}}" target="_blank" rel="noopener" data-ep="{{.N}}" aria-label="Open EP-{{.N}} in Jira">EP-{{.N}}</a> <span class="title" title="{{.Summary}}">{{.Summary}}</span></span>
+        <span class="tlprog" data-epbar="{{.N}}">{{template "epheadbar" (index $p.Progress .N)}}</span>
+        <span class="tldue{{if .Late}} bad{{end}}">{{if .Target.IsZero}}–{{else}}{{.Target.To.Format "Jan 2006"}}{{end}}</span>
+        <svg class="tltrack" role="img" aria-label="{{.Dates}}"><title>{{.Dates}}</title>
+          <rect class="hit" width="100%" height="100%"></rect>
+          {{range $v.Ticks}}<line class="grid{{if .Year}} year{{end}}" x1="{{printf "%.2f" .X}}%" x2="{{printf "%.2f" .X}}%" y1="0" y2="100%"></line>{{end}}
+          {{with .Over}}<rect class="over" x="{{printf "%.2f" .X}}%" width="{{printf "%.2f" .Width}}%" y="15" height="4"></rect>{{end}}
+          {{with .Open}}<rect class="open" x="{{printf "%.2f" .X}}%" width="{{printf "%.2f" .Width}}%" y="11" height="12" rx="3"></rect>{{end}}
+          {{with .Plan}}<rect class="plan" x="{{printf "%.2f" .X}}%" width="{{printf "%.2f" .Width}}%" y="11" height="12" rx="3"></rect>{{end}}
+          {{if $v.HasToday}}<line class="today" x1="{{printf "%.2f" $v.Today}}%" x2="{{printf "%.2f" $v.Today}}%" y1="0" y2="100%"></line>{{end}}
+          {{if eq .Beyond "earlier"}}<text x="6" y="21">‹ earlier</text>{{else if eq .Beyond "later"}}<text x="100%" dx="-6" y="21" text-anchor="end">later ›</text>
+          {{else if and .Start.IsZero .Target.IsZero}}<text x="6" y="21">{{.Note}}</text>{{end}}
+        </svg>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}{{end}}
+  {{if and .Empty (not .JiraError)}}<p class="empty">{{if .Columns}}Pick a roadmap column above to see its EPs.{{else}}There are no EPs in Jira.{{end}}</p>{{end}}
+</main>
+{{template "foot"}}{{end}}

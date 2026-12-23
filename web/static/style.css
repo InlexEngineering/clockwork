@@ -687,3 +687,34 @@ input.timebox { font-variant-numeric: tabular-nums; }
 .repmore summary, details.reptoggl summary { color: var(--muted); font-size: 13px; cursor: pointer; }
 .reptoggl { margin: 8px 2px; }
 @media (max-width: 700px) { .heat th, .heat td { padding: 5px 4px; } .heat { font-size: 12px; } }
+
+/* Team: Timeline. The bars are placed in percent, so they follow the width. */
+.tlbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 10px 0; }
+.tlbar .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tlbar a.chip { text-decoration: none; }
+.tlbar .chip .n { opacity: .7; }
+.tlgroup > header { align-items: center; }
+.tlgroup > header .muted { color: var(--muted); font-size: 13px; }
+.tlgroup > header .bad { color: var(--err); }
+.tlgroup ul { list-style: none; margin: 0; padding: 0; }
+.tlrow { display: grid; grid-template-columns: minmax(0, 300px) 92px 64px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 0 16px; border-top: 1px solid var(--line); }
+.tlrow.tlhead { border-top: 0; color: var(--muted); font-size: 12px; }
+.tlname { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tlname .title { font-size: 14px; }
+.tlname .jlink { flex: none; min-width: 54px; text-align: center; }
+.tlprog .n { min-width: 34px; }
+.tldue { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.tldue.bad { color: var(--err); }
+.tltrack { display: block; width: 100%; height: 34px; overflow: hidden; }
+.tlhead .tltrack { height: 22px; }
+.tltrack text { fill: var(--muted); font-size: 12px; }
+.tltrack text.year { fill: var(--text); font-weight: 600; }
+.tltrack .hit { fill: transparent; }
+.tltrack .grid { stroke: var(--line); }
+.tltrack .grid.year { stroke: var(--muted); opacity: .6; }
+.tltrack .today { stroke: var(--text); stroke-width: 1.5; }
+.plan { fill: var(--series-1); }
+.over { fill: var(--err); opacity: .6; }
+.open { fill: none; stroke: var(--series-1); stroke-dasharray: 3 2; }
+@media (max-width: 860px) { .tlrow { grid-template-columns: minmax(0, 240px) 64px minmax(0, 1fr); } .tlprog { display: none; } }
+@media (max-width: 640px) { .tlrow { grid-template-columns: minmax(0, 170px) minmax(0, 1fr); padding: 0 10px; } .tldue { display: none; } .tlhead .tltrack text { font-size: 10px; } }

@@ -120,6 +120,13 @@ the week's tasks come first in **What are you working on?**
 **Team › Week plan**: everyone's week side by side, with each task's status, for the Monday meeting.
 It lists you and whoever has a plan for this week or the one before. Everyone changes only their own.
 
+**Team › Timeline**: when each EP starts and is due, from its **Project start** and **Project target** dates in
+Jira, grouped by roadmap column. Now, Closing and Next show at first; click a column's name to show or hide it.
+A bar runs from the start to the end of the target month or quarter, and a thin red line runs from a missed target to
+today. The next EPs due come first, then the ones past their target, then EPs with no dates in Jira. Switch between 6 months, a year and two years, and use the arrows to
+move. Hover an EP's number for its description and progress, or click it to open it in Jira. Clockwork never
+changes the dates.
+
 **Team › Time logged**: a week of everyone's Jira worklogs. Hours per person per day, time per EP (all of an EP's
 delivery epics together, otherwise the epic or Jira project), and the tasks with the most time.
 Everyone sees the same report. Leave is left

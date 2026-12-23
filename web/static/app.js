@@ -1577,10 +1577,10 @@ var ClockworkPick = (function () {
   });
 })();
 
-// Tasks: the progress bars on the EP headings. The page shows the last known
+// Tasks and Timeline: the EPs' progress bars. The page shows the last known
 // ones; this brings them up to date from Jira without holding the page up.
 (function () {
-  var slots = document.querySelectorAll("#groups [data-epbar]");
+  var slots = document.querySelectorAll("#groups [data-epbar], .tlgroup [data-epbar]");
   if (!slots.length) return;
   var q = new URLSearchParams();
   slots.forEach(function (s) { q.append("ep", s.dataset.epbar); });
@@ -1596,7 +1596,7 @@ var ClockworkPick = (function () {
   }).catch(function () {}); // keep the last known bars
 })();
 
-// EP hover card on Tasks: hovering (or focusing) an EP's "Jira" link shows
+// EP hover card on Tasks and Timeline: hovering (or focusing) an EP's link shows
 // the EP's description and its delivery epics' progress, read from Jira.
 (function () {
   var links = document.querySelectorAll("a.jlink[data-ep]");
