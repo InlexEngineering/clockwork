@@ -164,8 +164,20 @@ person already has time in Jira are skipped. Adding a year again replaces it, an
 The **Auto / Light / Dark** switch in the top bar picks the theme (Auto follows Windows). The **?**
 marks explain each part of a page.
 
+**Reminders** are Windows notifications, each with its own switch in Settings:
+
+- **No timer running** for 30 minutes (you choose) in your working hours. Once each time it happens.
+- **Timer running** for more than 4 hours (you choose). Once per timer.
+- **End of the day**, 15 minutes before your working hours end, if more than 1 hour of them isn't logged (you
+  choose; it leaves room for lunch) or an entry hasn't reached Jira.
+- **New version of Clockwork**, once per version.
+
+The first and third need your working hours to be set. Click a reminder to open Clockwork at what it's about.
+Clockwork's tray icon shows them, or press **Let Edge show them** in Settings to have Edge do it while a Clockwork
+window is open, minimised or not. **Show a test reminder** checks that they get through.
+
 **Settings** (top right): the version and **Check for updates**, **Quit Clockwork**, the time
-format (24-hour, or 12-hour with am and pm), the away check, your working hours, and the Jira connection.
+format (24-hour, or 12-hour with am and pm), the away check, reminders, your working hours, and the Jira connection.
 
 ## Install and run
 
@@ -225,6 +237,10 @@ exe without installing it.
   noticed by the page, with the browser's Idle Detection API (Edge and Chrome), which tells Clockwork
   `idle`, `locked` or `active`. The exe itself doesn't watch the keyboard or mouse, or start itself at
   sign-in: antivirus software can flag apps that do.
+- **Reminders** are decided by the exe, every 30 seconds. Each open page keeps a stream open
+  (`/reminders/stream`) and, if the browser may show notifications, shows them through its service worker
+  (`sw.js`). If no page says it has shown one within 5 seconds, the tray icon shows it. Nothing goes through a
+  push service.
 - **Jira** is read and written with Jira Cloud REST v3, using your email and an API token. Issues
   in project `EP` (Jira Product Discovery) are never changed.
 - **Credentials** live in `%USERPROFILE%\.inlex\jira\clockwork.json` and are never sent to the
