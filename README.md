@@ -120,7 +120,8 @@ Jira is updated when you let go, and **Undo** puts it back. Click a block to cha
 task or times, or delete it, in a small popup. Tasks are listed by title: type any words of the title, or
 the key, to search them. Click a time box to pick the hour and then the minute in steps of 5, use the up and
 down arrow keys, or type an exact time (`9:32`, `0932` or `9:32 am`). When adding time, here or in a day's **Edit**, give
-a start and a **Duration** (`1h 30m`, `1:30`, `1.5` hours or `90` minutes) and the end is worked out, or give the end and the duration is. Set your **working hours** in Settings to have them stand out on the timeline.
+a start and a **Duration** (`1h 30m`, `1:30`, `1.5` hours or `90` minutes) and the end is worked out, or give the end and the duration is.
+Click the box for common lengths, including a full day (7.6 hours). Set your **working hours** in Settings to have them stand out on the timeline.
 
 **Tasks › Gone quiet**: grouped by epic, your In Progress tasks that are older than 14 days (or 7 or 30)
 and have had no time logged in that time, longest-neglected first. All my tasks says how many there

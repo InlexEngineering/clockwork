@@ -182,7 +182,7 @@ var ClockworkTime = (function () {
 // end works out the duration. Changing the start keeps whichever of the two
 // was typed last. Only the times are sent to the server.
 var ClockworkLength = (function () {
-  var LAST = 1439, PICKS = [15, 30, 45, 60, 90, 120, 180, 240];
+  var LAST = 1439, PICKS = [15, 30, 45, 60, 90, 120, 180, 240], FULLDAY = 456; // 7.6 hours
   // text shows a number of minutes as "1h 30m"; parse reads it, or gives null.
   function text(min) {
     var h = Math.floor(min / 60), m = min % 60;
@@ -226,11 +226,12 @@ var ClockworkLength = (function () {
     function draw() {
       var g = document.createElement("div"), hint = document.createElement("div"), len = parse(input.value);
       g.className = "popgrid lens";
-      PICKS.forEach(function (min) {
+      PICKS.concat(FULLDAY).forEach(function (min) {
         var b = document.createElement("button");
         b.type = "button";
         b.tabIndex = -1; // the box itself takes typing and the arrow keys
-        b.textContent = text(min);
+        b.textContent = min === FULLDAY ? "Full day (7.6h)" : text(min);
+        b.classList.toggle("wide", min === FULLDAY);
         b.classList.toggle("on", min === len);
         b.addEventListener("click", function () { pick(min); pop.hide(); });
         g.appendChild(b);

@@ -634,6 +634,7 @@ input.timebox, input.lenbox { font-variant-numeric: tabular-nums; }
 .poptitle:empty { display: none; }
 .popgrid { display: grid; grid-template-columns: repeat(6, 36px); gap: 2px; margin-bottom: 8px; }
 .popgrid.lens { grid-template-columns: repeat(4, 58px); margin-bottom: 6px; }
+.popgrid.lens .wide { grid-column: 1 / -1; }
 .popgrid.two { grid-template-columns: repeat(2, 1fr); }
 .popgrid button { padding: 4px 0; border: 0; background: none; color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
 .popgrid button:hover { background: var(--info-bg); }
