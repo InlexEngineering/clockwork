@@ -481,15 +481,17 @@ var ClockworkPick = (function () {
   });
 })();
 
-// "What are you working on?": search your tasks, or pick an EP and search
-// everyone's in it, and start a timer on the one you choose. The server
+// "What are you working on?": search your tasks, or pick an EP in the box on
+// the left and search everyone's in it, and start a timer on the one you choose. The server
 // sends the suggestions already in order; this only matches what is typed.
 (function () {
   var bar = document.getElementById("work");
   if (!bar) return;
   bar.hidden = false;
   var input = document.getElementById("workq"), list = document.getElementById("worklist");
-  var chip = document.getElementById("workep"), form = document.getElementById("workform");
+  var epBox = document.getElementById("workep"), epClear = document.getElementById("workepx");
+  var box = input; // which of the two boxes the list is for
+  var form = document.getElementById("workform");
   var all = null;  // your tasks and the EPs: {tasks, eps}
   var after = null; // the entry the timer carries on from: {id, end}
   var ep = null;   // the EP picked, and once loaded its {tasks, epics}
@@ -515,22 +517,35 @@ var ClockworkPick = (function () {
 
   function pick(e, keep) {
     ep = { n: e.n, title: e.title, data: null };
-    chip.textContent = "EP-" + e.n + " ✕";
-    chip.title = e.title + ". Click to search everything again.";
-    chip.hidden = false;
     input.value = keep;
     input.placeholder = "Search tasks in EP-" + e.n + ", or type a new one";
+    nameEP();
+    input.focus();
     show();
     var mine = ep;
     load("/work/ep/" + e.n, function (d) { mine.data = d; });
   }
   function unpick() {
-    ep = null;
-    chip.hidden = true;
-    input.placeholder = "What are you working on?";
+    noEP();
     input.focus();
     show();
   }
+  function noEP() {
+    ep = null;
+    input.placeholder = "What are you working on?";
+    nameEP();
+  }
+  // The EP box shows the EP picked, and makes room for typing while in use.
+  function nameEP() {
+    var name = ep ? "EP-" + ep.n + " " + shortTitle(ep) : "";
+    var using = box === epBox;
+    epBox.value = using ? "" : name;
+    epBox.placeholder = using && name || "All EPs";
+    epBox.title = name;
+    epBox.classList.toggle("picked", !!ep);
+    epClear.hidden = !ep;
+  }
+  function shortTitle(e) { return e.title.replace(/^\s*EP[-\s]?\d+\s*[-:–]?\s*/i, "") || e.title; }
   // Typing "EP-17 uat" picks EP-17 and searches it for "uat".
   function splitEP() {
     var m = !ep && all && /^\s*ep[-\s]?(\d+)\s+(.*)$/i.exec(input.value);
@@ -538,7 +553,7 @@ var ClockworkPick = (function () {
     all.eps.forEach(function (e) { if (e.n === Number(m[1])) pick(e, m[2]); });
   }
 
-  function words() { return input.value.toLowerCase().split(/\s+/).filter(Boolean); }
+  function words() { return box.value.toLowerCase().split(/\s+/).filter(Boolean); }
   function matches(text, ws) {
     text = text.toLowerCase();
     return ws.every(function (w) { return text.indexOf(w) >= 0; });
@@ -564,10 +579,10 @@ var ClockworkPick = (function () {
   function mark(i) {
     if (rows[active]) { rows[active].el.classList.remove("on"); rows[active].el.setAttribute("aria-selected", "false"); }
     active = i;
-    if (!rows[i]) { input.removeAttribute("aria-activedescendant"); return; }
+    if (!rows[i]) { box.removeAttribute("aria-activedescendant"); return; }
     rows[i].el.classList.add("on");
     rows[i].el.setAttribute("aria-selected", "true");
-    input.setAttribute("aria-activedescendant", rows[i].el.id);
+    box.setAttribute("aria-activedescendant", rows[i].el.id);
   }
 
   var sent = false;
@@ -582,7 +597,7 @@ var ClockworkPick = (function () {
     hide();
     if (e.defaultPrevented) return; // kept edits on the Review page
     sent = true;
-    input.disabled = true;
+    input.disabled = epBox.disabled = epClear.disabled = true;
   });
 
   function taskRows(tasks) {
@@ -597,8 +612,7 @@ var ClockworkPick = (function () {
   }
   function epRows(eps, keep) {
     eps.forEach(function (e) {
-      var title = e.title.replace(/^\s*EP[-\s]?\d+\s*[-:–]?\s*/i, "") || e.title;
-      row([el("span", "wkey", "EP-" + e.n), el("span", "wtitle", title),
+      row([el("span", "wkey", "EP-" + e.n), el("span", "wtitle", shortTitle(e)),
         e.roadmap && el("span", "roadmap r-" + e.roadmap.toLowerCase().replace(/ /g, "-"), e.roadmap)],
         function () { pick(e, keep); });
     });
@@ -626,6 +640,20 @@ var ClockworkPick = (function () {
     var key = input.value.trim().toUpperCase();
     return tasks.filter(function (t) { return t.key === key; }).concat(tasks.filter(function (t) { return t.key !== key; }));
   }
+  function epsMatching(d, ws) {
+    return d.eps.filter(function (e) { return matches("EP-" + e.n + " EP" + e.n + " " + e.title, ws); });
+  }
+  // The EP box's own list: every EP, with the one picked marked.
+  function drawEPs(d, ws) {
+    if (ep && !ws.length) row([el("span", "wkey", "All EPs"), el("span", "wtitle", "Search all your tasks")], unpick);
+    var n = Number(epBox.value.replace(/^\s*ep[-\s]?/i, ""));
+    var eps = epsMatching(d, ws), first = rows.length;
+    eps = eps.filter(function (e) { return e.n === n; }).concat(eps.filter(function (e) { return e.n !== n; }));
+    epRows(eps, input.value);
+    if (!eps.length) note(ws.length ? "No EPs match." : "No EPs found.");
+    if (!ep || ws.length) return 0;
+    return first + Math.max(0, eps.findIndex(function (e) { return e.n === ep.n; }));
+  }
   function drawAll(d, ws) {
     if (!ws.length) {
       var likely = function (t) { return t.section === "My week" || t.section === "Recent"; };
@@ -635,7 +663,7 @@ var ClockworkPick = (function () {
       return 0;
     }
     var tasks = exactFirst(d.tasks.filter(function (t) { return matches(t.key + " " + t.summary + " " + t.epic, ws); }));
-    var eps = d.eps.filter(function (e) { return matches("EP-" + e.n + " EP" + e.n + " " + e.title, ws); });
+    var eps = epsMatching(d, ws);
     var epFirst = /^\s*(ep[-\s]?)?\d*\s*$/i.test(input.value);
     if (epFirst && eps.length) { head("EPs"); epRows(eps.slice(0, 8), ""); }
     taskRows(tasks);
@@ -654,30 +682,42 @@ var ClockworkPick = (function () {
     list.textContent = "";
     rows = [];
     active = -1;
-    var d = ep ? ep.data : all, first = 0;
+    var picking = box === epBox;
+    var d = ep && !picking ? ep.data : all, first = 0;
     if (!d) note("Loading…");
     else if (d.error) note(d.error);
-    else first = ep ? drawEP(d, words()) : drawAll(d, words());
+    else first = (picking ? drawEPs : ep ? drawEP : drawAll)(d, words());
     list.scrollTop = 0;
-    mark(rows.length ? first : -1);
+    mark(rows[first] ? first : rows.length ? 0 : -1);
+    if (picking && rows[active]) rows[active].el.scrollIntoView({ block: "nearest" });
   }
   function show() {
     open = true;
     list.hidden = false;
-    input.setAttribute("aria-expanded", "true");
+    box.setAttribute("aria-expanded", "true");
     draw();
   }
   function hide() {
     open = false;
     list.hidden = true;
-    input.setAttribute("aria-expanded", "false");
-    input.removeAttribute("aria-activedescendant");
+    box.setAttribute("aria-expanded", "false");
+    box.removeAttribute("aria-activedescendant");
   }
 
-  input.addEventListener("focus", function () { loadAll(); show(); });
-  input.addEventListener("click", function () { if (!open) show(); });
+  function use(b) {
+    if (box !== b) { hide(); box = b; nameEP(); }
+    loadAll();
+    show();
+  }
+  input.addEventListener("focus", function () { use(input); });
+  epBox.addEventListener("focus", function () { use(epBox); });
   input.addEventListener("input", function () { splitEP(); show(); });
-  input.addEventListener("keydown", function (e) {
+  epBox.addEventListener("input", show);
+  [input, epBox].forEach(function (b) {
+    b.addEventListener("click", function () { if (!open) show(); });
+    b.addEventListener("keydown", keys);
+  });
+  function keys(e) {
     if (e.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -690,15 +730,15 @@ var ClockworkPick = (function () {
       if (open && rows[active]) rows[active].go();
     } else if (e.key === "Escape") {
       if (quick) return; // closes the window
-      if (open) hide(); else input.blur();
-    } else if (e.key === "Backspace" && ep && !input.value) {
+      if (open) hide(); else box.blur();
+    } else if (e.key === "Backspace" && ep && !box.value) {
       e.preventDefault();
       unpick();
     }
-  });
+  }
   // Keep the typing in the box when the list is clicked or scrolled.
   list.addEventListener("mousedown", function (e) { e.preventDefault(); });
-  chip.addEventListener("click", unpick);
+  epClear.addEventListener("click", unpick);
   // The calendar asks to start from the end of an entry.
   var since = document.getElementById("workfrom");
   document.addEventListener("clockwork:after", function (e) {
@@ -708,7 +748,10 @@ var ClockworkPick = (function () {
     input.focus();
   });
   since.addEventListener("click", function () { after = null; since.hidden = true; input.focus(); });
-  if (!quick) input.addEventListener("blur", hide);
+  if (!quick) {
+    input.addEventListener("blur", hide);
+    epBox.addEventListener("blur", function () { hide(); box = input; nameEP(); });
+  }
   else {
     // The window is hidden between uses, so read the tasks again each time.
     window.addEventListener("focus", function () {
@@ -716,9 +759,8 @@ var ClockworkPick = (function () {
       load("/work", function (d) { if (!d.error || !all || all.error) all = d; });
     });
     document.addEventListener("clockwork:reset", function () {
-      ep = null;
-      chip.hidden = true;
-      input.placeholder = "What are you working on?";
+      box = input;
+      noEP();
       input.value = "";
       show();
     });

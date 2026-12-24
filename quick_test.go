@@ -53,7 +53,7 @@ func TestTrayClickClosesQuickEntry(t *testing.T) {
 func TestQuickEntryStartsAndSaysSo(t *testing.T) {
 	a, fj, _ := testApp(t)
 	h := a.routes()
-	if body := get(t, h, "/quick").Body.String(); !strings.Contains(body, `id="workq"`) || strings.Contains(body, "data-done") {
+	if body := get(t, h, "/quick").Body.String(); !strings.Contains(body, `id="workq"`) || !strings.Contains(body, `id="workep"`) || strings.Contains(body, "data-done") {
 		t.Error("should show the box")
 	}
 	req := post(t, h, "/work/start", url.Values{"key": {"ENG-319"}}, here)

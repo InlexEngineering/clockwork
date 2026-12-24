@@ -69,11 +69,11 @@ epics, not just yours, and an EP whose epics have no tasks has no bar.
 **Stop**. Click the time it started to change it.
 
 **What are you working on?**: with no timer running, the same place holds a search box. Type to find
-one of your tasks and press Enter to start it. Or pick an EP first (typing `EP-17 uat` does it in one
-go) to search everyone's open tasks in it: the ones you tracked lately come first, then your In
+one of your tasks and press Enter to start it. Or pick an EP first, in the smaller box on its left (typing
+`EP-17 uat` in the main box does it in one go), to search everyone's open tasks in it: the ones you tracked lately come first, then your In
 Progress and Up Next, unassigned ones, your others, and teammates'. Starting an unassigned task
 assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
-typed to that EP and starts it.
+typed to that EP and starts it. **✕** in the EP box goes back to **All EPs**.
 
 **Quick entry**: with no timer running, click the tray icon for the same search box in a small floating
 window. Pick a task and press Enter to start it. Esc, or a click anywhere else, closes it.
