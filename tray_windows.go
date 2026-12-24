@@ -28,6 +28,12 @@ func (a *app) trayLoop(served <-chan struct{}) {
 	systray.SetTooltip("Clockwork")
 	systray.SetOnTapped(a.trayTapped)
 
+	// What's running, which also opens Clockwork.
+	task := systray.AddMenuItem("No timer running", "")
+	task.Disable()
+	epic := systray.AddMenuItem("", "")
+	epic.Hide()
+	systray.AddSeparator()
 	open := systray.AddMenuItem("Open Clockwork", "")
 	stop := systray.AddMenuItem("Stop timer", "")
 	systray.AddSeparator()
@@ -62,8 +68,19 @@ func (a *app) trayLoop(served <-chan struct{}) {
 		systray.SetTooltip(v.Tooltip)
 		if v.Running {
 			stop.Enable()
+			task.Enable()
+			go a.findRunningEpic()
 		} else {
 			stop.Disable()
+			task.Disable()
+		}
+		taskText, epicText := v.Now()
+		task.SetTitle(taskText)
+		if epicText != "" {
+			epic.SetTitle(epicText)
+			epic.Show()
+		} else {
+			epic.Hide()
 		}
 		shown = v.Recent
 		if shown == nil {
@@ -93,6 +110,10 @@ func (a *app) trayLoop(served <-chan struct{}) {
 			systray.Quit()
 			return
 		case <-open.ClickedCh:
+			a.openPage("/")
+		case <-task.ClickedCh:
+			a.openPage("/")
+		case <-epic.ClickedCh:
 			a.openPage("/")
 		case <-stop.ClickedCh:
 			a.trayStop()

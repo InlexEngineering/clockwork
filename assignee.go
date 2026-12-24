@@ -52,6 +52,7 @@ func (a *app) cachedTeamOpen(jc config.Jira) ([]jira.Issue, error) {
 	a.mu.Lock()
 	a.teamOpen, a.teamAt = is, a.now()
 	a.keepSubtaskCounts(is)
+	a.keepEpics(is)
 	a.mu.Unlock()
 	return is, nil
 }

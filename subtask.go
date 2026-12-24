@@ -119,6 +119,7 @@ func (a *app) countTracked(jc config.Jira, entries []timelog.Entry, mine []jira.
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.keepSubtaskCounts(found)
+	a.keepEpics(found)
 	for _, k := range keys { // one that wasn't found isn't asked for again yet
 		c := a.subtaskCounts[k]
 		c.at = a.now()

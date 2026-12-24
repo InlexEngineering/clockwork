@@ -65,7 +65,7 @@ The **bar** on each EP's heading is how far its delivery has got: green is done,
 and the numbers are tasks done out of all of them. It counts everyone's tasks in the EP's delivery
 epics, not just yours, and an EP whose epics have no tasks has no bar.
 
-**Running timer**: whatever tab you are on, a bar at the top shows the task, the time so far and
+**Running timer**: whatever tab you are on, a bar at the top shows the task, its EP, the time so far and
 **Stop**. Click the time it started to change it.
 
 **What are you working on?**: with no timer running, the same place holds a search box. Type to find
@@ -74,6 +74,9 @@ one of your tasks and press Enter to start it. Or pick an EP first, in the small
 Progress and Up Next, unassigned ones, your others, and teammates'. Starting an unassigned task
 assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
 typed to that EP and starts it. **✕** in the EP box goes back to **All EPs**.
+
+**Tray menu**: right-click the tray icon to see the running task and its EP, stop the timer, or switch to a
+recent task.
 
 **Quick entry**: with no timer running, click the tray icon for the same search box in a small floating
 window. Pick a task and press Enter to start it. Esc, or a click anywhere else, closes it.

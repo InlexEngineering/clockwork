@@ -22,6 +22,8 @@ const (
 type trayView struct {
 	Running bool       // a timer is running
 	Tooltip string     // shown when hovering over the icon
+	Task    trayTask   // the running task
+	Epic    string     // the EP or epic it's under, "" if none or not known yet
 	Recent  []trayTask // recent tasks to switch to, newest first
 }
 
@@ -31,7 +33,22 @@ type trayTask struct {
 
 // Label is the task as the menu shows it.
 func (t trayTask) Label() string {
-	return clip(t.Key+"  "+t.Summary, 60)
+	return menuText(t.Key + "  " + t.Summary)
+}
+
+// menuText fits text on a menu line. Windows takes a single & as marking
+// the next letter as a shortcut, so each one is doubled.
+func menuText(s string) string {
+	return strings.ReplaceAll(clip(s, 60), "&", "&&")
+}
+
+// Now is what the top of the menu says about the timer: the running task and
+// the EP or epic it's under, if any.
+func (v trayView) Now() (task, epic string) {
+	if !v.Running {
+		return "No timer running", ""
+	}
+	return v.Task.Label(), menuText(v.Epic)
 }
 
 // trayView works out what the tray icon should show now.
@@ -46,6 +63,10 @@ func (a *app) trayView() trayView {
 		v.Tooltip = "Clockwork: no timer running"
 	default:
 		v.Running = true
+		v.Task = trayTask{Key: run.Key, Summary: run.Summary}
+		a.mu.Lock()
+		v.Epic = a.epics[run.Key]
+		a.mu.Unlock()
 		v.Tooltip = "Clockwork: " + run.Key + " " + run.Summary
 		if d := formatDuration(run.Duration(now)); d != "" {
 			v.Tooltip = clip(v.Tooltip, trayTipMax-len(", ")-len(d)) + ", " + d
