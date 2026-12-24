@@ -611,10 +611,14 @@ var ClockworkPick = (function () {
         function () { send("/work/start", { key: t.key }); });
     });
   }
-  function epRows(eps, keep) {
+  // With heads, the EPs come under their sections: My week, Recent, then the
+  // roadmap's columns, which don't need repeating on each row.
+  function epRows(eps, keep, heads) {
+    var section = "";
     eps.forEach(function (e) {
+      if (heads && e.section !== section) head(section = e.section);
       row([el("span", "wkey", "EP-" + e.n), el("span", "wtitle", shortTitle(e)),
-        e.roadmap && el("span", "roadmap r-" + e.roadmap.toLowerCase().replace(/ /g, "-"), e.roadmap)],
+        e.roadmap && !(heads && e.section === e.roadmap) && el("span", "roadmap r-" + e.roadmap.toLowerCase().replace(/ /g, "-"), e.roadmap)],
         function () { pick(e, keep); });
     });
   }
@@ -650,7 +654,7 @@ var ClockworkPick = (function () {
     var n = Number(epBox.value.replace(/^\s*ep[-\s]?/i, ""));
     var eps = epsMatching(d, ws), first = rows.length;
     eps = eps.filter(function (e) { return e.n === n; }).concat(eps.filter(function (e) { return e.n !== n; }));
-    epRows(eps, input.value);
+    epRows(eps, input.value, true);
     if (!eps.length) note(ws.length ? "No EPs match." : "No EPs found.");
     if (!ep || ws.length) return 0;
     return first + Math.max(0, eps.findIndex(function (e) { return e.n === ep.n; }));

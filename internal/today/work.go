@@ -17,6 +17,8 @@ const (
 	WorkUnassigned = "Unassigned"
 	WorkOther      = "Your other tasks"
 	WorkTeam       = "Teammates' tasks"
+
+	WorkYourEPs = "EPs with your tasks" // only for EPs
 )
 
 var workOrder = map[string]int{WorkRecent: 0, WorkInProgress: 1, WorkUpNext: 2, WorkUnassigned: 3, WorkOther: 4, WorkTeam: 5}
@@ -109,6 +111,7 @@ type WorkEP struct {
 	N       int
 	Title   string
 	Roadmap string
+	Section string
 }
 
 // RankEPs orders EPs: those tracked recently, those with the user's tasks,
@@ -127,4 +130,37 @@ func RankEPs(eps []WorkEP, tracked map[int]time.Time, mine map[int]bool) {
 		}
 		return a.N > b.N
 	})
+}
+
+// SectionEPs groups EPs already in RankEPs order: this week's, in the order
+// given, the last few tracked, those with the user's tasks, then the rest by
+// roadmap column.
+func SectionEPs(eps []WorkEP, planned []int, tracked map[int]time.Time, mine map[int]bool) []WorkEP {
+	var week, recent, yours, rest []WorkEP
+	for _, n := range planned {
+		for _, e := range eps {
+			if e.N == n && !slices.ContainsFunc(week, func(w WorkEP) bool { return w.N == n }) {
+				e.Section = WorkPlanned
+				week = append(week, e)
+			}
+		}
+	}
+	for _, e := range eps {
+		switch {
+		case slices.Contains(planned, e.N):
+		case !tracked[e.N].IsZero() && len(recent) < recentLimit:
+			e.Section = WorkRecent
+			recent = append(recent, e)
+		case mine[e.N]:
+			e.Section = WorkYourEPs
+			yours = append(yours, e)
+		default:
+			if e.Section = e.Roadmap; e.Section == "" {
+				e.Section = NoRoadmap
+			}
+			rest = append(rest, e)
+		}
+	}
+	sort.SliceStable(rest, func(i, j int) bool { return RoadmapRank(rest[i].Roadmap) < RoadmapRank(rest[j].Roadmap) })
+	return slices.Concat(week, recent, yours, rest)
 }

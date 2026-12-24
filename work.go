@@ -37,6 +37,7 @@ type workEP struct {
 	N       int    `json:"n"`
 	Title   string `json:"title"`
 	Roadmap string `json:"roadmap"`
+	Section string `json:"section,omitempty"`
 }
 
 type workEpic struct {
@@ -79,7 +80,8 @@ func (a *app) handleWork(w http.ResponseWriter, r *http.Request) {
 	}
 	tracked := a.recentlyTracked()
 	// A planned task can be a teammate's, or one nobody has.
-	planned := a.plannedNow(jc).Tasks
+	plan := a.plannedNow(jc)
+	planned := plan.Tasks
 	known, err := a.issuesFor(jc, planned, issues)
 	if err != nil {
 		log.Printf("reading planned tasks: %v", err)
@@ -95,9 +97,15 @@ func (a *app) handleWork(w http.ResponseWriter, r *http.Request) {
 			t.Who = known[t.Key].Assignee
 		}
 	}
+	var plannedTasks []jira.Issue
+	for _, k := range planned {
+		if is, ok := known[k]; ok && is.StatusCategory != "done" {
+			plannedTasks = append(plannedTasks, is)
+		}
+	}
 	writeWork(w, workReply{
 		Tasks: tasks,
-		EPs:   a.workEPs(jc, issues, tracked),
+		EPs:   a.workEPs(jc, issues, tracked, plan.EPs, plannedTasks),
 	})
 }
 
@@ -189,8 +197,9 @@ func workTasks(ranked []today.WorkTask) []workTask {
 	return out
 }
 
-// workEPs lists the EPs that aren't done, likeliest first.
-func (a *app) workEPs(jc config.Jira, issues []jira.Issue, tracked map[string]time.Time) []workEP {
+// workEPs lists the EPs that aren't done, in sections: this week's first,
+// both those planned as a whole and those of the tasks planned.
+func (a *app) workEPs(jc config.Jira, issues []jira.Issue, tracked map[string]time.Time, planned []int, plannedTasks []jira.Issue) []workEP {
 	titles := map[int]string{}
 	mine := map[int]bool{}
 	last := map[int]time.Time{}
@@ -218,6 +227,13 @@ func (a *app) workEPs(jc config.Jira, issues []jira.Issue, tracked map[string]ti
 			mine[n] = true
 		}
 	}
+	planned = slices.Clone(planned)
+	for _, is := range plannedTasks {
+		note(is)
+		if n := today.EPNumber(is.ParentSummary); n != 0 {
+			planned = append(planned, n)
+		}
+	}
 	// Tasks tracked lately that are finished, or a teammate's.
 	var others []string
 	for k := range tracked {
@@ -242,6 +258,7 @@ func (a *app) workEPs(jc config.Jira, issues []jira.Issue, tracked map[string]ti
 		eps = append(eps, today.WorkEP{N: n, Title: title, Roadmap: roadmap[n]})
 	}
 	today.RankEPs(eps, last, mine)
+	eps = today.SectionEPs(eps, planned, last, mine)
 	out := make([]workEP, 0, len(eps))
 	for _, e := range eps {
 		out = append(out, workEP(e))
