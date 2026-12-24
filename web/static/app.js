@@ -177,6 +177,105 @@ var ClockworkTime = (function () {
   return { text: text, parse: parse, set: set };
 })();
 
+// Duration boxes, between a start and an end time box in the same form (named
+// by data-from and data-to). Typing a duration works out the end; typing an
+// end works out the duration. Changing the start keeps whichever of the two
+// was typed last. Only the times are sent to the server.
+var ClockworkLength = (function () {
+  var LAST = 1439, PICKS = [15, 30, 45, 60, 90, 120, 180, 240];
+  // text shows a number of minutes as "1h 30m"; parse reads it, or gives null.
+  function text(min) {
+    var h = Math.floor(min / 60), m = min % 60;
+    return [h ? h + "h" : "", m || !h ? m + "m" : ""].filter(Boolean).join(" ");
+  }
+  // Reads 1h 30m, 1h30, 1:30, 1.5h, 1.5 (hours), 90m and 90 (minutes).
+  function parse(s) {
+    s = s.trim().toLowerCase().replace(",", ".");
+    var p, min = null;
+    if ((p = /^(\d+):([0-5]\d)$/.exec(s))) min = p[1] * 60 + Number(p[2]);
+    else if ((p = /^(\d+)\s*(?:m|mins?|minutes?)?$/.exec(s))) min = Number(p[1]);
+    else if ((p = /^(\d*\.\d+|\d+(?=\s*h))\s*(?:h|hrs?|hours?)?$/.exec(s))) min = Math.round(p[1] * 60);
+    else if ((p = /^(\d+)\s*(?:h|hrs?|hours?)\s*(\d+)\s*(?:m|mins?|minutes?)?$/.exec(s))) min = p[1] * 60 + Number(p[2]);
+    return min > 0 ? min : null;
+  }
+  var boxes = [];
+  document.querySelectorAll("input.lenbox").forEach(function (input) {
+    var from = input.form.elements[input.dataset.from], to = input.form.elements[input.dataset.to];
+    var typed = false; // the duration was typed after the end was
+    var pop = null;
+    function fromEnd() {
+      var a = ClockworkTime.parse(from.value), b = ClockworkTime.parse(to.value);
+      typed = false;
+      input.value = a !== null && b > a ? text(b - a) : "";
+      input.setCustomValidity("");
+    }
+    function toEnd() {
+      var a = ClockworkTime.parse(from.value), len = parse(input.value);
+      typed = !!input.value.trim();
+      var past = a !== null && len !== null && a + len > LAST;
+      input.setCustomValidity(typed && len === null ? "Type a duration, such as 1h 30m or 45m." :
+        past ? "That runs past midnight. Add the rest on the next day." : "");
+      if (past) ClockworkTime.set(to, "");
+      else if (a !== null && len !== null) ClockworkTime.set(to, ClockworkTime.text(a + len));
+    }
+    function pick(min) {
+      input.value = text(min);
+      toEnd();
+      if (pop && !pop.el.hidden) draw();
+    }
+    function draw() {
+      var g = document.createElement("div"), hint = document.createElement("div"), len = parse(input.value);
+      g.className = "popgrid lens";
+      PICKS.forEach(function (min) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.tabIndex = -1; // the box itself takes typing and the arrow keys
+        b.textContent = text(min);
+        b.classList.toggle("on", min === len);
+        b.addEventListener("click", function () { pick(min); pop.hide(); });
+        g.appendChild(b);
+      });
+      hint.className = "pophint";
+      hint.textContent = "Or type one, like 1h 20m, 1:20 or 80";
+      pop.el.textContent = "";
+      pop.el.appendChild(g);
+      pop.el.appendChild(hint);
+    }
+    function open() {
+      if (!pop) pop = ClockworkPop(input, "lenpop");
+      if (!pop.el.hidden) return;
+      draw();
+      pop.show();
+    }
+    input.addEventListener("click", open);
+    input.addEventListener("input", function () {
+      toEnd();
+      if (pop && !pop.el.hidden) draw();
+    });
+    input.addEventListener("blur", function () {
+      var len = parse(input.value);
+      if (len !== null) input.value = text(len);
+      else if (!input.value.trim()) fromEnd();
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      if (e.altKey) return open();
+      var len = parse(input.value) || 0; // to the next 5 minutes that way
+      pick(Math.max(5, Math.min(LAST, e.key === "ArrowUp" ? Math.floor(len / 5) * 5 + 5 : Math.ceil(len / 5) * 5 - 5)));
+    });
+    from.addEventListener("input", function () { if (typed) toEnd(); else fromEnd(); });
+    to.addEventListener("input", fromEnd);
+    boxes.push({ form: input.form, sync: fromEnd });
+    fromEnd();
+  });
+  return {
+    text: text,
+    // sync shows the duration again after a script sets the times.
+    sync: function (form) { boxes.forEach(function (b) { if (b.form === form) b.sync(); }); }
+  };
+})();
+
 // Task boxes: a list of tasks by title, searched by any words of the title
 // or the key. The tasks come from the page's datalist. A box marked "full"
 // then shows the key and title; the server reads the key at its start.
@@ -1245,8 +1344,7 @@ var ClockworkPick = (function () {
     else if (e.clientY > box.bottom - 24) scroll.scrollTop += 12;
   }
   function lengthText(sec) {
-    var m = Math.floor(sec / 60), h = Math.floor(m / 60);
-    return (h ? h + "h " : "") + (m % 60 || !h ? m % 60 + "m" : "");
+    return ClockworkLength.text(Math.floor(sec / 60));
   }
   function show(b, from, to) {
     b.el.style.paddingTop = b.el.style.paddingBottom = "";
@@ -1504,6 +1602,7 @@ var ClockworkPick = (function () {
     if (s) {
       ClockworkTime.set(form.elements.add_from, clock(s.from));
       ClockworkTime.set(form.elements.add_to, clock(s.to));
+      ClockworkLength.sync(form);
     }
     dialog.showModal();
     form.elements.add_task.focus();
