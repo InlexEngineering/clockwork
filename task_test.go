@@ -105,6 +105,25 @@ func TestTaskSaveStatusAndAssignee(t *testing.T) {
 	}
 }
 
+func TestMarkAsDone(t *testing.T) {
+	fj, save, show := taskApp(t)
+	if !strings.Contains(show(), `data-finish="In Progress"`) {
+		t.Error("the popup should offer to mark it as done")
+	}
+	r := save(url.Values{"status": {"Done"}, "was_status": {"In Progress"}})
+	if r.Error != "" || !r.Reload || r.Text != "Moved PMP-2 to Done in Jira." || strings.Join(fj.transitions, ",") != "PMP-2->Done" {
+		t.Errorf("reply = %+v, transitions %v", r, fj.transitions)
+	}
+	fj.task.Status = "Done"
+	if strings.Contains(show(), "data-finish=") {
+		t.Error("offered on a task that is done")
+	}
+	fj.task.Status, fj.task.Standing = "In Progress", true
+	if strings.Contains(show(), "data-finish=") {
+		t.Error("offered on a General task")
+	}
+}
+
 func TestStandingTaskKeepsStatusAndAssignee(t *testing.T) {
 	fj, _, show := taskApp(t)
 	fj.task.Standing = true

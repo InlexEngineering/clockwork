@@ -34,6 +34,11 @@ type taskView struct {
 // Older is how many comments aren't shown.
 func (v taskView) Older() int { return v.Total - len(v.Comments) }
 
+// CanFinish says if Jira lets it be moved to Done from where it is.
+func (v taskView) CanFinish() bool {
+	return slices.ContainsFunc(v.Statuses, func(s string) bool { return strings.EqualFold(s, "Done") })
+}
+
 // handleTask answers with the popup's contents.
 func (a *app) handleTask(w http.ResponseWriter, r *http.Request) {
 	key := strings.ToUpper(r.PathValue("key"))
@@ -194,9 +199,12 @@ func (a *app) saveTask(r *http.Request) taskReply {
 		out.Reload = true
 	}
 	a.refreshAfter(jc, out.Reload)
-	if len(out.Saved) == 0 {
+	switch {
+	case len(out.Saved) == 0:
 		out.Text = "Nothing was changed on " + key + "."
-	} else {
+	case len(out.Saved) == 1 && out.Saved[0] == "status":
+		out.Text = "Moved " + key + " to " + form.Get("status") + " in Jira."
+	default:
 		out.Text = "Saved the " + wordList(out.Saved) + " on " + key + " in Jira."
 	}
 	return out

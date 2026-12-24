@@ -2078,7 +2078,9 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     dialog.addEventListener("click", function (e) {
       var b = e.target.closest("[data-edit]"), tick = e.target.closest("[data-subtask]");
       if (tick) changeSubtasks("/" + tick.dataset.subtask, { done: tick.getAttribute("aria-checked") !== "true" });
+      else if (saving()) return;
       else if (b) edit(true, b.dataset.edit);
+      else if (e.target.closest("[data-finish]")) finish(e.target.closest("[data-finish]"));
       else if (e.target.closest("[data-close]")) leave(true);
       else if (e.target.closest("[data-cancel]")) leave(false);
     });
@@ -2096,6 +2098,34 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     });
   }
 
+  // finish moves the task to Done from its details, without the form.
+  function finish(button) {
+    if (newSubtask() && !confirm("Leave without adding the subtask you typed?")) return;
+    var f = form(), problem = dialog.querySelector("[data-finishproblem]");
+    f.setAttribute("data-saving", "");
+    button.disabled = true;
+    button.textContent = "Saving…";
+    problem.textContent = "";
+    send(f.dataset.key, new URLSearchParams({ status: "Done", was_status: button.dataset.finish })).then(function (d) {
+      f.removeAttribute("data-saving");
+      stale = stale || !!d.reload;
+      if (!d.error) { dialog.close(); return; }
+      button.disabled = false;
+      button.textContent = "Mark as done";
+      problem.textContent = d.error;
+    });
+  }
+
+  // send saves changes to a task, and answers with what came of it.
+  function send(key, body) {
+    return fetch("/task/" + encodeURIComponent(key), { method: "POST", body: body }).then(function (r) {
+      if (!r.ok) throw new Error("status " + r.status);
+      return r.json();
+    }).catch(function () {
+      return { error: "Couldn't save. Is Clockwork still running?" };
+    });
+  }
+
   function save(f) {
     var button = f.querySelector("button.start"), problem = f.querySelector("[data-problem]");
     var body = new URLSearchParams(new FormData(f));
@@ -2103,12 +2133,7 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     button.disabled = true;
     button.textContent = "Saving…";
     problem.textContent = "";
-    fetch("/task/" + encodeURIComponent(f.dataset.key), { method: "POST", body: body }).then(function (r) {
-      if (!r.ok) throw new Error("status " + r.status);
-      return r.json();
-    }).catch(function () {
-      return { error: "Couldn't save. Is Clockwork still running?" };
-    }).then(function (d) {
+    send(f.dataset.key, body).then(function (d) {
       f.removeAttribute("data-saving");
       stale = stale || !!d.reload;
       if (!d.error) {

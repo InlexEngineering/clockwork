@@ -19,7 +19,9 @@
   <div class="calbuttons">
     <button type="button" class="start" data-edit="">Edit</button>
     <button type="button" class="plain" data-edit="comment">Add a comment</button>
+    {{if .CanFinish}}<button type="button" class="plain" data-finish="{{.Status}}" title="Move {{.Key}} to Done in Jira">Mark as done</button>{{end}}
     <button type="button" class="link" data-close>Close</button>
+    <span class="bad" role="alert" data-finishproblem></span>
   </div>
 </div>
 <form data-key="{{.Key}}" hidden>
