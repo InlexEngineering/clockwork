@@ -62,6 +62,19 @@ type app struct {
 	planMu     sync.Mutex // one change to the week plan at a time
 	deliveryMu sync.Mutex // one read of the EPs' progress at a time
 	sync       syncState  // reading the user's time back from Jira
+	remindMu   sync.Mutex // one check of the reminders at a time
+
+	// trayNotify shows a notification from the tray icon; tests replace it.
+	trayNotify func(n notice) bool
+	noticeWait time.Duration // how long pages have to show one
+
+	noticeMu    sync.Mutex      // guards the ones below
+	streams     []*noticeStream // the open pages, in the order they were opened
+	lastNotice  int64
+	noticeID    int64         // the notification waiting to be shown
+	noticeShown chan struct{} // closed once a page has shown it
+	goTo        string        // where the last click on one leads, until a page is there
+	goBy        time.Time     // when to give up on that
 
 	clock12 atomic.Bool // show times as 3:04 pm, not 15:04
 
@@ -182,6 +195,14 @@ func newApp(port int, storePath string) (*app, error) {
 		updates:  newUpdater(),
 		launch:   launchExe,
 		trayPoke: make(chan struct{}, 1),
+
+		noticeWait: noticeTakes,
+	}
+	a.trayNotify = func(n notice) bool {
+		return showTrayNotice(n.Title, n.Body, func() {
+			a.userHere()
+			a.openNotice(n.Kind)
+		})
 	}
 	a.loadClock()
 	a.openPage = func(path string) { openBrowser(fmt.Sprintf("http://localhost:%d%s", port, path)) }
@@ -206,6 +227,12 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /setup", a.handleSetupSave)
 	mux.HandleFunc("POST /setup/hours", a.handleHoursSave)
 	mux.HandleFunc("POST /setup/clock", a.handleClockSave)
+	mux.HandleFunc("POST /setup/reminders", a.handleRemindersSave)
+	mux.HandleFunc("GET /reminders/stream", a.handleNoticeStream)
+	mux.HandleFunc("POST /reminders/shown", a.handleNoticeShown)
+	mux.HandleFunc("POST /reminders/open", a.handleNoticeOpen)
+	mux.HandleFunc("POST /reminders/test", a.handleNoticeTest)
+	mux.HandleFunc("GET /sw.js", a.handleServiceWorker)
 	mux.HandleFunc("POST /start", a.handleStart)
 	mux.HandleFunc("POST /timer/start", a.handleTimerStart)
 	mux.HandleFunc("GET /work", a.handleWork)
@@ -287,7 +314,7 @@ func (a *app) guard(next http.Handler) http.Handler {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			if r.URL.Path != "/activity" {
+			if r.URL.Path != "/activity" && r.URL.Path != "/reminders/shown" { // sent by the page, not the user
 				a.userHere()
 			}
 		}
@@ -711,16 +738,19 @@ type setupPage struct {
 	Notice   flash // until Jira is connected it is kept, so Today shows it too
 	Unsent   int   // stopped entries not yet in Jira
 	Update   *update.Release
+
+	Reminders reminderSettings
 }
 
 func (a *app) setupPage() setupPage {
 	jc, _ := config.LoadJira()
 	p := setupPage{
-		Version:  version,
-		Jira:     config.Jira{Site: jc.Site, Email: jc.Email},
-		HasToken: jc.APIToken != "",
-		Hours:    a.workingHours(),
-		TokenURL: "https://id.atlassian.com/manage-profile/security/api-tokens",
+		Version:   version,
+		Jira:      config.Jira{Site: jc.Site, Email: jc.Email},
+		HasToken:  jc.APIToken != "",
+		Hours:     a.workingHours(),
+		Reminders: a.reminderSettings(),
+		TokenURL:  "https://id.atlassian.com/manage-profile/security/api-tokens",
 	}
 	if p.Jira.Site == "" {
 		p.Jira.Site = config.DefaultJiraSite

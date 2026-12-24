@@ -821,3 +821,11 @@ textarea:disabled { opacity: .6; }
 .checks .checks { margin: 0 0 0 24px; }
 .box.done { color: var(--run); }
 .toast { position: fixed; z-index: 50; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 14px; box-shadow: var(--shadow); }
+
+/* Settings: reminders. */
+.reminders > div { margin: 8px 0; font-size: 14px; line-height: 2.2; }
+.card .reminders label { display: inline; margin: 0 4px 0 0; font-weight: 600; }
+.card .reminders label input { display: inline-block; width: auto; margin: 0 4px 0 0; vertical-align: -2px; }
+.reminders input[type="number"] { line-height: 1.4; width: 4.6em; padding: 3px 6px; font: inherit; }
+.reminders .unsent { margin: 12px 0 0; font-size: 14px; }
+#remindhow { margin: 18px 0 0; font-size: 14px; }

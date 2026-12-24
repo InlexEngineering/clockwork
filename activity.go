@@ -33,6 +33,7 @@ type activity struct {
 func (a *app) watchActivity() {
 	for {
 		a.checkActivity(a.now())
+		go a.checkReminders(a.now())
 		time.Sleep(activityEvery)
 	}
 }

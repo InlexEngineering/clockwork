@@ -8,6 +8,7 @@
   {{template "about" .}}
   {{template "clock" .}}
   {{template "awaycheck" .}}
+  {{template "reminders" .}}
   {{template "hours" .}}
   {{template "jiraform" .}}
   {{else}}
@@ -48,6 +49,27 @@
     <p id="awaystate" role="status"></p>
     <div><button type="button" class="start" id="awayon" hidden>Turn on</button><button type="button" class="plain" id="awayoff" hidden>Turn off</button></div>
     <p class="hint">After 10 minutes with no keyboard or mouse use, or with the screen locked, Clockwork asks what to do with the time when you're back. It only works while a Clockwork window is open. Clockwork is told that you're away or back, never what you type or click.</p>
+  </section>
+{{end}}
+
+{{define "reminders"}}
+  <section class="card" id="reminders">
+    <h2>Reminders</h2>
+    <form method="post" action="/setup/reminders" class="reminders">
+      <div><label><input type="checkbox" name="no_timer" value="1" {{if .Reminders.NoTimer}}checked{{end}}> No timer running</label>
+        <span>for <input type="number" name="no_timer_mins" value="{{.Reminders.NoTimerMins}}" min="5" max="480" step="1" required aria-label="Minutes with no timer"> minutes, in your working hours</span></div>
+      <div><label><input type="checkbox" name="long_timer" value="1" {{if .Reminders.LongTimer}}checked{{end}}> Timer running</label>
+        <span>for more than <input type="number" name="long_hours" value="{{.Reminders.LongHours}}" min="0.5" max="24" step="0.5" required aria-label="Hours a timer runs"> hours</span></div>
+      <div><label><input type="checkbox" name="day_end" value="1" {{if .Reminders.DayEnd}}checked{{end}}> End of the day</label>
+        <span>if more than <input type="number" name="missing_hours" value="{{.Reminders.MissingHours}}" min="0" max="12" step="0.5" required aria-label="Hours not logged"> hours aren't logged, or an entry isn't in Jira</span></div>
+      <div><label><input type="checkbox" name="update" value="1" {{if .Reminders.Update}}checked{{end}}> New version of Clockwork</label></div>
+      {{if not .Hours.Set}}<p class="unsent">No timer running and End of the day need your <a href="#hours">working hours</a>, which aren't set yet.</p>{{end}}
+      <p class="hint">End of the day comes 15 minutes before your working hours end. Reminders only come while Clockwork is running.</p>
+      <button class="start">Save reminders</button>
+    </form>
+    <p id="remindhow" role="status">Clockwork's tray icon shows reminders.</p>
+    <div class="aboutbuttons"><button type="button" class="plain" id="remindon" hidden>Let the browser show them</button><button type="button" class="plain" id="remindoff" hidden>Use the tray icon only</button>
+      <form method="post" action="/reminders/test"><button class="plain">Show a test reminder</button></form></div>
   </section>
 {{end}}
 

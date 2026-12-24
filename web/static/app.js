@@ -442,6 +442,7 @@ var ClockworkPick = (function () {
       (document.getElementById("workq") || {}).value ||
       document.querySelector('dialog[open], #startform:not([hidden]), form[action="/review/apply"]');
   }
+  window.ClockworkBusy = busy;
   function catchUp() {
     if (asking || busy()) return;
     asking = true;
@@ -2317,4 +2318,63 @@ document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     opener = b;
     open(b.dataset.task);
   });
+})();
+
+// Reminders: Clockwork decides when, and each page keeps a stream open to
+// hear about them. The browser shows them if it's allowed to; otherwise
+// Clockwork's tray icon does. sw.js handles clicks on them.
+(function () {
+  var KEY = "clockwork.browserreminders"; // "off" to leave them to the tray icon
+  var TAKES = 5000; // matches noticeTakes in notify.go
+  var $ = function (id) { return document.getElementById(id); };
+  if ($("quick") || !window.EventSource || document.title === "Closed · Clockwork") return;
+  var supported = "Notification" in window && "serviceWorker" in navigator;
+  var stream = null, worker = null;
+  var how = $("remindhow"), on = $("remindon"), off = $("remindoff");
+  var browser = /\bEdg\//.test(navigator.userAgent) ? "Edge" : "Your browser";
+
+  function isOff() { try { return localStorage.getItem(KEY) === "off"; } catch (e) { return false; } }
+  function setOff(v) { try { if (v) localStorage.setItem(KEY, "off"); else localStorage.removeItem(KEY); } catch (e) {} }
+  function shows() { return supported && Notification.permission === "granted" && !isOff(); }
+
+  function show(n) {
+    if (Date.now() - n.at > TAKES - 500 || !shows()) return; // the tray icon has it
+    worker.then(function () { return navigator.serviceWorker.ready; }).then(function (reg) {
+      return reg.showNotification(n.title, { body: n.body, icon: "/static/icon-192.png", tag: n.kind, renotify: true, data: { kind: n.kind } });
+    }).then(function () {
+      return fetch("/reminders/shown", { method: "POST", keepalive: true, body: new URLSearchParams({ id: n.id }) });
+    }).catch(function () {});
+  }
+  function listen() {
+    if (stream) stream.close();
+    if (shows() && !worker) worker = navigator.serviceWorker.register("/sw.js");
+    stream = new EventSource("/reminders/stream?shows=" + (shows() ? "1" : "0") + "&at=" + encodeURIComponent(location.pathname));
+    stream.onmessage = function (e) {
+      var n = JSON.parse(e.data);
+      if (!n.go) show(n);
+      else if (location.pathname !== n.go && !(window.ClockworkBusy && window.ClockworkBusy())) location.href = n.go;
+    };
+  }
+  function tell() {
+    if (!how) return;
+    var blocked = supported && Notification.permission === "denied";
+    on.hidden = !supported || blocked || shows();
+    off.hidden = !shows();
+    on.textContent = "Let " + (browser === "Edge" ? "Edge" : "the browser") + " show them";
+    how.textContent = shows() ? browser + " shows reminders while a Clockwork window is open, minimised or not. With no window open, Clockwork's tray icon does." :
+      "Clockwork's tray icon shows reminders." + (blocked ? " " + browser + " is blocking them: to use it instead, allow notifications for " + location.host + " in the browser's site permissions." : "");
+  }
+  if (on) on.addEventListener("click", function () {
+    Notification.requestPermission().then(function (p) {
+      if (p === "granted") setOff(false);
+      listen();
+      tell();
+    });
+  });
+  if (off) off.addEventListener("click", function () { setOff(true); listen(); tell(); });
+
+  window.addEventListener("pagehide", function () { if (stream) stream.close(); });
+  window.addEventListener("pageshow", function (e) { if (e.persisted) listen(); });
+  listen();
+  tell();
 })();
