@@ -31,7 +31,10 @@
 <section class="timerbar" aria-label="Running timer">
   <div class="timerin">
     <span class="dot" aria-hidden="true"></span>
-    <span class="desc" title="{{.Description}}">{{.Description}}</span>
+    <div class="what">
+      <span class="desc" title="{{.Description}}">{{.Description}}</span>
+      {{with .Epic}}<span class="under" title="{{.}}">{{.}}</span>{{end}}
+    </div>
     {{template "subcount" .}}
     {{if .Away}}<a href="/">You were idle</a>
     <span class="meta"><span class="word">started </span>{{clock .Start}}</span>

@@ -396,7 +396,10 @@ button.plain:hover { border-color: var(--accent); }
 .timerbar { background: var(--run-bg); border-bottom: 1px solid var(--line); }
 .timerin { display: flex; align-items: center; gap: 12px; max-width: 980px; margin: 0 auto; padding: 7px 24px; }
 .timerbar .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--run); flex: none; animation: pulse 1.6s infinite; }
-.timerbar .desc { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timerbar .what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
+.timerbar .desc, .timerbar .under { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timerbar .desc { font-weight: 600; }
+.timerbar .under { color: var(--muted); font-size: 13px; }
 .timerbar .meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .timerbar a { font-size: 13px; color: var(--warn); white-space: nowrap; }
 .timerbar .elapsed { font: 600 18px/1 ui-monospace, Consolas, monospace; }
@@ -407,7 +410,10 @@ button.plain:hover { border-color: var(--accent); }
 #startform { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 #startform input.timebox { width: 5.6em; padding: 3px 8px; font-size: 14px; }
 #startform button.start { width: auto; padding: 3px 12px; }
-@media (max-width: 700px) { .timerbar .word { display: none; } }
+@media (max-width: 700px) {
+  .timerbar .word { display: none; }
+  .timerbar .what { flex-direction: column; align-items: stretch; gap: 0; }
+}
 
 /* "What are you working on?", in the same place while nothing is running */
 .workbar { background: var(--card); border-bottom: 1px solid var(--line); }

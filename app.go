@@ -83,6 +83,7 @@ type app struct {
 	issuesAt      time.Time
 	teamOpen      []jira.Issue            // everyone's open tasks, for the assignee filter
 	subtaskCounts map[string]subtaskCount // by task, for the timer bar
+	epics         map[string]string       // the EP or epic each task is under, for the timer bar and tray
 	teamAt        time.Time
 	roadmap       map[int]string // EP number -> roadmap column, nil until loaded
 	roadmapAt     time.Time
@@ -350,7 +351,8 @@ type runningView struct {
 	Description string
 	Start       time.Time
 	Key         string
-	Away        bool // waiting for an answer about time away
+	Epic        string // the EP or epic it's under, "" if none or not known yet
+	Away        bool   // waiting for an answer about time away
 
 	Subtasks, SubtasksDone int // as last read from Jira
 }
@@ -363,9 +365,9 @@ func (a *app) runningTimer() *runningView {
 		return nil
 	}
 	a.mu.Lock()
-	n := a.subtaskCounts[run.Key]
+	n, epic := a.subtaskCounts[run.Key], a.epics[run.Key]
 	a.mu.Unlock()
-	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Away: run.Away(), Subtasks: n.total, SubtasksDone: n.done}
+	return &runningView{ID: run.ID, Description: run.Description(), Start: run.Start, Key: run.Key, Epic: epic, Away: run.Away(), Subtasks: n.total, SubtasksDone: n.done}
 }
 
 // handleToday shows the day's time as a list, newest first, with the days
@@ -452,6 +454,7 @@ func (a *app) cachedIssues(jc config.Jira, force bool) ([]jira.Issue, error) {
 	a.mu.Lock()
 	a.issues, a.issuesAt = is, a.now()
 	a.keepSubtaskCounts(is)
+	a.keepEpics(is)
 	if force {
 		a.teamOpen = nil // something changed, or Refresh was pressed
 		for ep, e := range a.deliveries {
@@ -527,6 +530,11 @@ func (a *app) start(jc config.Jira, task jira.Issue, move bool, at time.Time) {
 	if err != nil {
 		a.setFlash("error", "Couldn't start the timer: "+err.Error())
 		return
+	}
+	if task.ParentKey != "" { // a recent task from the tray may come without
+		a.mu.Lock()
+		a.keepEpics([]jira.Issue{task})
+		a.mu.Unlock()
 	}
 	msg := "Started " + task.Key + "."
 	if a.now().Sub(at) >= time.Minute {
