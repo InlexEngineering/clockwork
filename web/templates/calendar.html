@@ -66,8 +66,9 @@
       <input type="hidden" name="day" value="{{.DayValue}}">
       <datalist id="tasks">{{range .Tasks}}<option value="{{.Key}}" data-title="{{.Summary}}" data-status="{{.Status}}">{{.Summary}} ({{.Status}})</option>{{end}}</datalist>
       <label>Task <input name="add_task" value="{{.Add.AddKey}}" list="tasks" data-pick="full" placeholder="Search your tasks by title or key" autocomplete="off" spellcheck="false" required></label>
-      <div class="calspan">
+      <div class="calspan add">
         <label>From <input class="timebox" name="add_from" value="{{clockvalue .Add.AddFrom}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
+        <label>Duration <input class="lenbox" data-from="add_from" data-to="add_to" placeholder="1h 30m" maxlength="16" autocomplete="off" spellcheck="false"></label>
         <label>To <input class="timebox" name="add_to" value="{{clockvalue .Add.AddTo}}" maxlength="8" autocomplete="off" spellcheck="false" required></label>
       </div>
       {{with .AddProblem}}<p class="bad" role="alert">{{.}}</p>{{end}}

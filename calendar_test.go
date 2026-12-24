@@ -27,6 +27,7 @@ func TestCalendarPage(t *testing.T) {
 		`href="/review?day=2026-12-21#key-eng-319"`,
 		`data-now="61200"`,
 		`href="/calendar?day=2026-12-20"`,
+		`class="lenbox" data-from="add_from" data-to="add_to"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("calendar should contain %q", want)

@@ -74,7 +74,8 @@
       <div class="answer">
         <label>Task <input name="add_task" value="{{.Form.AddKey}}" list="tasks" data-pick="full" placeholder="Search your tasks by title or key" size="38" autocomplete="off" spellcheck="false"></label>
         <label>From <input class="timebox" name="add_from" value="{{clockvalue .Form.AddFrom}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
-        <label>to <input class="timebox" name="add_to" value="{{clockvalue .Form.AddTo}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
+        <label>Duration <input class="lenbox" data-from="add_from" data-to="add_to" placeholder="1h 30m" maxlength="16" autocomplete="off" spellcheck="false"></label>
+        <label>To <input class="timebox" name="add_to" value="{{clockvalue .Form.AddTo}}" maxlength="8" autocomplete="off" spellcheck="false"></label>
       </div>
       {{with index .Problems "add"}}<p class="problem">{{.}}</p>{{end}}
     </section>
