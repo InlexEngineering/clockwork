@@ -73,7 +73,8 @@ one of your tasks and press Enter to start it. Or pick an EP first, in the small
 `EP-17 uat` in the main box does it in one go), to search everyone's open tasks in it: the ones you tracked lately come first, then your In
 Progress and Up Next, unassigned ones, your others, and teammates'. Starting an unassigned task
 assigns it to you. Starting a teammate's only tracks your time on it. **+ New task** adds what you
-typed to that EP and starts it. **✕** in the EP box goes back to **All EPs**.
+typed to that EP and starts it. The EP box lists the EPs in **My week** first (planned as a whole, or with a task
+you planned), then the ones you tracked lately, those with your open tasks, then the rest by roadmap column. **✕** in the EP box goes back to **All EPs**.
 
 **Quick entry**: with no timer running, click the tray icon for the same search box in a small floating
 window. Pick a task and press Enter to start it. Esc, or a click anywhere else, closes it.

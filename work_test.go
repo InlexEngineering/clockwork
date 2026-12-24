@@ -68,6 +68,21 @@ func TestWorkSuggestions(t *testing.T) {
 	}
 }
 
+func TestWorkEPsOfTheWeekComeFirst(t *testing.T) {
+	a, fj, _ := testApp(t)
+	workJira(fj)
+	fj.byKey[1].ParentSummary = "EP-17 Scanner"
+	// EP-90 as a whole, and a task of EP-17 that isn't the user's.
+	fj.plans = map[string][]jira.WeekPlan{"2026-12-21": {{AccountID: "id-me", Name: "Me", Tasks: []string{"SCN-2"}, EPs: []int{90}}}}
+	var got []string
+	for _, e := range getWork(t, a.routes(), "/work").EPs {
+		got = append(got, strconv.Itoa(e.N)+" "+e.Section)
+	}
+	if s := strings.Join(got, ", "); s != "90 My week, 17 My week, 103 EPs with your tasks, 82 EPs with your tasks" {
+		t.Errorf("EPs = %s", s)
+	}
+}
+
 func TestWorkBoxOnlyWhileNothingRuns(t *testing.T) {
 	a, _, _ := testApp(t)
 	h := a.routes()

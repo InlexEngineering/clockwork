@@ -1,6 +1,7 @@
 package today
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,17 @@ func TestRankWork(t *testing.T) {
 	want := "ENG-7 Recent,ENG-5 In Progress,ENG-4 Up Next,ENG-3 Unassigned,ENG-6 Your other tasks,ENG-2 Your other tasks,ENG-1 Teammates' tasks"
 	if strings.Join(s, ",") != want {
 		t.Errorf("got  %s\nwant %s", strings.Join(s, ","), want)
+	}
+}
+
+func TestSectionEPs(t *testing.T) {
+	eps := []WorkEP{{N: 1, Roadmap: "Next"}, {N: 2}, {N: 3, Roadmap: "Later"}, {N: 4, Roadmap: "Now"}, {N: 5, Roadmap: "Later"}}
+	got := ""
+	for _, e := range SectionEPs(eps, []int{5, 9, 1, 5}, map[int]time.Time{1: time.Unix(2, 0), 2: time.Unix(1, 0)}, map[int]bool{1: true, 3: true}) {
+		got += fmt.Sprintf("%d %s, ", e.N, e.Section)
+	}
+	if want := "5 My week, 1 My week, 2 Recent, 3 EPs with your tasks, 4 Now, "; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
